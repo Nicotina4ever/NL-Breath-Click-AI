@@ -1,0 +1,96 @@
+========================================================================
+  INCIDENTE - editor_window.cpp TRONCATO
+  16/10/2026, ore 19:11
+========================================================================
+
+  COSA E' SUCCESSO
+
+  Una mia rimozione automatica di righe ha sbagliato i conti e il file
+  editor/editor_window.cpp e' passato da 1584 a 635 righe. La seconda meta'
+  e' andata persa.
+
+  Non e' recuperabile: nessuna copia shadow, File History non attivo,
+  cestino vuoto, nessun backup su nessun disco, git vuoto (non avevo mai
+  committato il progetto).
+
+  COSA E' ANDATO PERSO
+
+  Solo il corpo di editor_window.cpp. In particolare 53 dei 57 metodi:
+
+      runMessageLoop        layoutChildren        handleMessage
+      loadFile              updateTitle           updateStatusBar
+      updateCommandState    renderIfNeeded        onCommand
+      onContextMenu         markDocumentChanged   setStatusMessage
+      ensurePlayerOpen      refreshDeviceStatus   adoptBuffer
+      askOpenPath           askSavePath
+      commandOpen/SaveAs/Export/Analyze/DetectionSettings
+      commandApplyRegionsToDocument
+      commandUndo/Redo/DeleteSelection/CutSelection/ShowShortcuts
+      commandSilenceSelection/CropToSelection/SelectAll/InsertSilence
+      commandRegionDelete/ToggleEnabled/SetKind/Gain/GainReset
+      commandRegionToggleRepair/ShortenRegions/AddAtSelection
+      commandZoomIn/Out/Fit/Selection
+      commandPlay/PlaySelection/Stop/GoToStart/GoToEnd
+      commandFade/ClearFade/About
+      openInitialFile
+
+  Cosa e' SOPRAVVISSUTO nel file (righe 1-635):
+      le funzioni di supporto (toWide, toUtf8, formatSeconds, formatTimecode)
+      resolveModelPath, setControlFont, updateSettingsLabels
+      settingsProc, showSettingsDialog
+      buildMenu, EditorWindow::create, windowProc
+      createChildren  (INTEGRO: pulsanti, cursore, etichette, barra di stato)
+      createMenus     (le voci di menu, fino alla riga 635)
+
+  COSA E' INTATTO E NON VA TOCCATO
+
+      editor/editor_window.h          5018 byte - TUTTE le dichiarazioni
+      editor/editor_commands.h        1741 byte - tutti gli ID
+      editor/waveform_view.cpp/h      36 KB - la vista onda
+      editor/audio_player.cpp/h        14 KB - il lettore
+      core/src/edit/audio_document.cpp 34 KB - il documento
+      core/src/detect/offline_analyzer.cpp 29 KB
+      cli/main.cpp                    51 KB
+      tutto il resto del progetto
+
+  Le modifiche fatte oggi sono TUTTE salve (verificate, 9 su 9):
+      waveform_view.cpp  selezione con dragAnchor + Alt per le regioni
+      editor_commands.h  kEditCut, kHelpShortcuts, kRegionShortenHalf
+      audio_document     struct Correction + exportCorrections
+      detection.h        sensibilita 0.8
+      silence_gate       isteresi
+
+  COME SI RICOSTRUISCE
+
+  L'header e' il progetto: dichiara tutti e 53 i metodi con le firme giuste.
+  Servono inoltre, come riferimento:
+
+      waveform_view.h    per l'API della vista (selezione, testina, zoom)
+      audio_document.h   per l'API del documento (regioni, undo, render)
+      audio_player.h     per l'API del lettore (open, play, stop)
+      editor_commands.h  per gli ID dei comandi
+      le righe 500-635   per createChildren e createMenus, che sono interi
+
+  I comandi sono in gran parte involucri sottili sulle API di documento,
+  vista e lettore: non c'e' logica nuova da inventare, solo da ricollegare.
+
+  COME SI VERIFICA
+
+      ctest -C Release        (9 prove, fra cui editor_smoke e
+                               editor_functional con 21 controlli)
+      editor/test_guadagno.ps1  (8 controlli sul cursore)
+
+  Sono le prove che passavano PRIMA dell'incidente: se tornano verdi, la
+  ricostruzione e' corretta. Non basta che compili.
+
+  COSA NON FARE PIU'
+
+  - Non modificare file sorgente con script che rimuovono righe per numero
+    o per modello: gli indici slittano e si porta via piu' del previsto.
+    Per togliere un blocco: leggere, individuare inizio e fine ESATTI,
+    verificare quante righe si stanno togliendo, e controllare il risultato.
+  - Committare il progetto in git. Non e' mai stato fatto: un commit prima
+    di ogni modifica strutturale avrebbe reso l'incidente una perdita di
+    dieci secondi.
+
+========================================================================

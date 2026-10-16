@@ -1,0 +1,55 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="17.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <ClCompile Include="K:\AI\Auto_Editing\AI_BreathClick\core\src\inference\device_policy.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="K:\AI\Auto_Editing\AI_BreathClick\core\src\inference\inference_session.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="K:\AI\Auto_Editing\AI_BreathClick\core\src\inference\library_diagnostics.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="K:\AI\Auto_Editing\AI_BreathClick\core\src\dsp\frame_features.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="K:\AI\Auto_Editing\AI_BreathClick\core\src\dsp\resampler.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="K:\AI\Auto_Editing\AI_BreathClick\core\src\dsp\breath_detector.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="K:\AI\Auto_Editing\AI_BreathClick\core\src\dsp\click_detector.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="K:\AI\Auto_Editing\AI_BreathClick\core\src\ai\vad_detector.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="K:\AI\Auto_Editing\AI_BreathClick\core\src\detect\offline_analyzer.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="K:\AI\Auto_Editing\AI_BreathClick\core\src\edit\wav_io.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="K:\AI\Auto_Editing\AI_BreathClick\core\src\edit\region_editor.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="K:\AI\Auto_Editing\AI_BreathClick\core\src\edit\audio_document.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="K:\AI\Auto_Editing\AI_BreathClick\core\src\util\logger.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="K:\AI\Auto_Editing\AI_BreathClick\core\src\force_link.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <CustomBuild Include="K:\AI\Auto_Editing\AI_BreathClick\core\CMakeLists.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{65F5C703-7F14-3313-BD5D-EC97187E14EE}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>

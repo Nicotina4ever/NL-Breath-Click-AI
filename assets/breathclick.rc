@@ -1,0 +1,11 @@
+// ============================================================================
+//  breathclick.rc - Risorsa icona
+//
+//  L'icona dell'applicazione. Il primo ID deve restare 1: e' il valore che
+//  Windows usa come icona predefinita dell'eseguibile, e l'editor lo carica
+//  esplicitamente per la barra delle applicazioni e per il titolo.
+// ============================================================================
+
+#include <windows.h>
+
+1 ICON "breathclick.ico"

@@ -1,0 +1,14 @@
+K:\AI\Auto_Editing\AI_BreathClick\core\src\inference\device_policy.cpp;K:\AI\Auto_Editing\AI_BreathClick\build_reaper\core\ai_breathclick_core.dir\Release\device_policy.obj
+K:\AI\Auto_Editing\AI_BreathClick\core\src\inference\inference_session.cpp;K:\AI\Auto_Editing\AI_BreathClick\build_reaper\core\ai_breathclick_core.dir\Release\inference_session.obj
+K:\AI\Auto_Editing\AI_BreathClick\core\src\inference\library_diagnostics.cpp;K:\AI\Auto_Editing\AI_BreathClick\build_reaper\core\ai_breathclick_core.dir\Release\library_diagnostics.obj
+K:\AI\Auto_Editing\AI_BreathClick\core\src\dsp\frame_features.cpp;K:\AI\Auto_Editing\AI_BreathClick\build_reaper\core\ai_breathclick_core.dir\Release\frame_features.obj
+K:\AI\Auto_Editing\AI_BreathClick\core\src\dsp\resampler.cpp;K:\AI\Auto_Editing\AI_BreathClick\build_reaper\core\ai_breathclick_core.dir\Release\resampler.obj
+K:\AI\Auto_Editing\AI_BreathClick\core\src\dsp\breath_detector.cpp;K:\AI\Auto_Editing\AI_BreathClick\build_reaper\core\ai_breathclick_core.dir\Release\breath_detector.obj
+K:\AI\Auto_Editing\AI_BreathClick\core\src\dsp\click_detector.cpp;K:\AI\Auto_Editing\AI_BreathClick\build_reaper\core\ai_breathclick_core.dir\Release\click_detector.obj
+K:\AI\Auto_Editing\AI_BreathClick\core\src\ai\vad_detector.cpp;K:\AI\Auto_Editing\AI_BreathClick\build_reaper\core\ai_breathclick_core.dir\Release\vad_detector.obj
+K:\AI\Auto_Editing\AI_BreathClick\core\src\detect\offline_analyzer.cpp;K:\AI\Auto_Editing\AI_BreathClick\build_reaper\core\ai_breathclick_core.dir\Release\offline_analyzer.obj
+K:\AI\Auto_Editing\AI_BreathClick\core\src\edit\wav_io.cpp;K:\AI\Auto_Editing\AI_BreathClick\build_reaper\core\ai_breathclick_core.dir\Release\wav_io.obj
+K:\AI\Auto_Editing\AI_BreathClick\core\src\edit\region_editor.cpp;K:\AI\Auto_Editing\AI_BreathClick\build_reaper\core\ai_breathclick_core.dir\Release\region_editor.obj
+K:\AI\Auto_Editing\AI_BreathClick\core\src\edit\audio_document.cpp;K:\AI\Auto_Editing\AI_BreathClick\build_reaper\core\ai_breathclick_core.dir\Release\audio_document.obj
+K:\AI\Auto_Editing\AI_BreathClick\core\src\util\logger.cpp;K:\AI\Auto_Editing\AI_BreathClick\build_reaper\core\ai_breathclick_core.dir\Release\logger.obj
+K:\AI\Auto_Editing\AI_BreathClick\core\src\force_link.cpp;K:\AI\Auto_Editing\AI_BreathClick\build_reaper\core\ai_breathclick_core.dir\Release\force_link.obj

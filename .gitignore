@@ -1,0 +1,13 @@
+build/
+dist/
+package/
+third_party/
+da_eliminare/
+*.exe
+*.dll
+*.lib
+*.obj
+*.pdb
+*.zip
+*.pt
+*.onnx

@@ -1,0 +1,10 @@
+^K:\AI\AUTO_EDITING\AI_BREATHCLICK\CORE\CMAKELISTS.TXT
+setlocal
+K:\AI\Auto_Editing\AI_BreathClick\cmake-3.28.6-windows-x86_64\bin\cmake.exe -SK:/AI/Auto_Editing/AI_BreathClick -BK:/AI/Auto_Editing/AI_BreathClick/build_reaper --check-stamp-file K:/AI/Auto_Editing/AI_BreathClick/build_reaper/core/CMakeFiles/generate.stamp
+if %errorlevel% neq 0 goto :cmEnd
+:cmEnd
+endlocal & call :cmErrorLevel %errorlevel% & goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd

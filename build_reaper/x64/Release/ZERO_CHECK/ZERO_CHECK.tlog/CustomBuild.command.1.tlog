@@ -1,0 +1,10 @@
+^K:\AI\AUTO_EDITING\AI_BREATHCLICK\BUILD_REAPER\CMAKEFILES\3E7506B50790080D9D22B2F2D794360C\GENERATE.STAMP.RULE
+setlocal
+K:\AI\Auto_Editing\AI_BreathClick\cmake-3.28.6-windows-x86_64\bin\cmake.exe -SK:/AI/Auto_Editing/AI_BreathClick -BK:/AI/Auto_Editing/AI_BreathClick/build_reaper --check-stamp-list CMakeFiles/generate.stamp.list --vs-solution-file K:/AI/Auto_Editing/AI_BreathClick/build_reaper/AI_BreathClick.sln
+if %errorlevel% neq 0 goto :cmEnd
+:cmEnd
+endlocal & call :cmErrorLevel %errorlevel% & goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd

@@ -1,0 +1,67 @@
+# ============================================================================
+#  tests — verifica automatica del motore
+# ============================================================================
+project(bc_tests LANGUAGES CXX)
+
+add_executable(bc_tests test_core.cpp)
+
+target_include_directories(bc_tests PRIVATE
+    "${CMAKE_SOURCE_DIR}"
+    "${CMAKE_SOURCE_DIR}/core/include")
+
+target_link_libraries(bc_tests PRIVATE ai_breathclick_core)
+
+if(MSVC)
+    target_link_options(bc_tests PRIVATE "/WHOLEARCHIVE:ai_breathclick_core")
+endif()
+
+set_target_properties(bc_tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+    FOLDER "tests")
+
+bc_deploy_runtime_dependencies(bc_tests)
+
+# Il modello VAD serve alle prove che usano il gate vocale.
+if(EXISTS "${MODELS_DIR}/breath-detector.onnx")
+    add_custom_command(TARGET bc_tests POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:bc_tests>/models"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${MODELS_DIR}/breath-detector.onnx"
+            "$<TARGET_FILE_DIR:bc_tests>/models/"
+        COMMENT "Copia il modello VAD per i test")
+endif()
+
+add_test(NAME bc_tests COMMAND bc_tests)
+set_tests_properties(bc_tests PROPERTIES
+    WORKING_DIRECTORY "$<TARGET_FILE_DIR:bc_tests>"
+    TIMEOUT 600)
+
+# ---------------------------------------------------------------------------
+#  Prove del documento dell'editor (modello di editing e cronologia)
+# ---------------------------------------------------------------------------
+add_executable(bc_document_tests test_document.cpp)
+
+target_include_directories(bc_document_tests PRIVATE
+    "${CMAKE_SOURCE_DIR}"
+    "${CMAKE_SOURCE_DIR}/core/include")
+
+target_link_libraries(bc_document_tests PRIVATE ai_breathclick_core)
+
+if(MSVC)
+    target_link_options(bc_document_tests PRIVATE "/WHOLEARCHIVE:ai_breathclick_core")
+endif()
+
+set_target_properties(bc_document_tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+    FOLDER "tests")
+
+bc_deploy_runtime_dependencies(bc_document_tests)
+
+add_test(NAME bc_document_tests COMMAND bc_document_tests)
+set_tests_properties(bc_document_tests PROPERTIES
+    WORKING_DIRECTORY "$<TARGET_FILE_DIR:bc_document_tests>"
+    TIMEOUT 600)

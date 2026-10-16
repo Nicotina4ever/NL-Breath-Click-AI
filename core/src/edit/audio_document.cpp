@@ -1,0 +1,900 @@
+#include "core/edit/audio_document.h"
+
+#include <algorithm>
+#include <cmath>
+#include <fstream>
+#include <iomanip>
+#include <string>
+
+namespace bc {
+
+namespace {
+
+float dbToGain(float db) {
+    return std::pow(10.0f, db / 20.0f);
+}
+
+// Forme del fade. Il coseno rialzato e' il valore predefinito perche' non ha
+// discontinuita' nella derivata: un fade lineare agli estremi produce un
+// "ginocchio" udibile su materiale con molta dinamica.
+float fadeShapeValue(FadeShape shape, float t) {
+    const float clamped = std::max(0.0f, std::min(1.0f, t));
+    switch (shape) {
+        case FadeShape::Linear:
+            return clamped;
+        case FadeShape::Exponential:
+            return clamped * clamped;
+        case FadeShape::Cosine:
+        default:
+            return 0.5f * (1.0f - std::cos(3.14159265358979323846f * clamped));
+    }
+}
+
+size_t recordBytes(const std::vector<float>& samples) {
+    return samples.size() * sizeof(float) + sizeof(void*) * 4;
+}
+
+} // namespace
+
+// ===========================================================================
+//  Caricamento
+// ===========================================================================
+bool AudioDocument::load(const std::string& path, std::string* error) {
+    AudioBuffer loaded;
+    if (!readWav(path, loaded, error)) {
+        return false;
+    }
+
+    // Il nome mostrato e' il nome del file senza cartella.
+    std::string name = path;
+    const size_t slash = name.find_last_of("\\/");
+    if (slash != std::string::npos) {
+        name = name.substr(slash + 1);
+    }
+
+    if (!adopt(std::move(loaded), name)) {
+        if (error) *error = "Il file non contiene audio utilizzabile.";
+        return false;
+    }
+
+    sourcePath_ = path;
+    return true;
+}
+
+bool AudioDocument::adopt(AudioBuffer buffer, const std::string& displayName) {
+    if (buffer.samples.empty() || buffer.channels <= 0 || buffer.sampleRate <= 0) {
+        return false;
+    }
+
+    buffer_ = std::move(buffer);
+    displayName_ = displayName;
+    sourcePath_.clear();
+    loaded_ = true;
+    modified_ = false;
+
+    regions_.clear();
+    fade_ = FadeSettings{};
+    masterGainDb_ = 0.0f;
+    clearHistory();
+    rebuildFrameCount();
+    return true;
+}
+
+bool AudioDocument::save(const std::string& path,
+                         WavFormat format,
+                         const EditSettings& settings,
+                         std::string* error) const {
+    if (!loaded_) {
+        if (error) *error = "Nessun documento caricato.";
+        return false;
+    }
+
+    const AudioBuffer result = render(settings);
+    return writeWav(path, result, format, error);
+}
+
+double AudioDocument::durationSeconds() const {
+    return buffer_.sampleRate > 0
+               ? static_cast<double>(frameCount_) / static_cast<double>(buffer_.sampleRate)
+               : 0.0;
+}
+
+void AudioDocument::rebuildFrameCount() {
+    const int channels = std::max(1, buffer_.channels);
+    frameCount_ = static_cast<int64_t>(buffer_.samples.size()) / channels;
+}
+
+// ===========================================================================
+//  Cronologia
+// ===========================================================================
+size_t AudioDocument::historyBytes() const {
+    size_t total = 0;
+    for (const UndoRecord& record : undoStack_) total += record.bytes;
+    for (const UndoRecord& record : redoStack_) total += record.bytes;
+    return total;
+}
+
+AudioDocument::UndoRecord AudioDocument::captureState(const std::string& label) const {
+    UndoRecord record;
+    record.label = label;
+    record.regions = regions_;
+    record.fade = fade_;
+    record.masterGainDb = masterGainDb_;
+    return record;
+}
+
+void AudioDocument::pushUndo(UndoRecord record) {
+    record.bytes = 0;
+    for (const InverseStep& step : record.steps) {
+        record.bytes += recordBytes(step.samples);
+    }
+
+    undoStack_.push_back(std::move(record));
+
+    // La cronologia non deve crescere senza limite: si scartano i passi piu'
+    // vecchi finche' non rientra nel budget.
+    while (!undoStack_.empty() && historyBytes() > historyByteLimit_ &&
+           undoStack_.size() > 1) {
+        undoStack_.erase(undoStack_.begin());
+    }
+
+    redoStack_.clear();
+    modified_ = true;
+}
+
+AudioDocument::InverseStep AudioDocument::applyInverseStep(const InverseStep& step) {
+    InverseStep inverse;
+    const int channels = std::max(1, buffer_.channels);
+    const int64_t totalFrames = static_cast<int64_t>(buffer_.samples.size()) / channels;
+
+    const int64_t position = std::max<int64_t>(0, std::min(step.position, totalFrames));
+    const size_t positionSamples = static_cast<size_t>(position) * static_cast<size_t>(channels);
+
+    switch (step.mode) {
+        case InverseStep::Mode::Replace: {
+            const int64_t frames = static_cast<int64_t>(step.samples.size()) /
+                                   static_cast<size_t>(channels);
+            const int64_t end = std::min(totalFrames, position + frames);
+
+            // Cio' che sta li' adesso e' esattamente cio' che serve per rifare
+            // la modifica.
+            inverse.mode = InverseStep::Mode::Replace;
+            inverse.position = position;
+            inverse.samples.assign(
+                buffer_.samples.begin() + static_cast<std::ptrdiff_t>(positionSamples),
+                buffer_.samples.begin() +
+                    static_cast<std::ptrdiff_t>(positionSamples + step.samples.size()));
+
+            const size_t copySamples = static_cast<size_t>(end - position) *
+                                       static_cast<size_t>(channels);
+            std::copy_n(step.samples.begin(), static_cast<std::ptrdiff_t>(copySamples),
+                        buffer_.samples.begin() + static_cast<std::ptrdiff_t>(positionSamples));
+            break;
+        }
+
+        case InverseStep::Mode::Insert: {
+            const int64_t frames = static_cast<int64_t>(step.samples.size()) /
+                                   static_cast<size_t>(channels);
+            inverse.mode = InverseStep::Mode::Remove;
+            inverse.position = position;
+            inverse.frames = frames;
+
+            buffer_.samples.insert(
+                buffer_.samples.begin() + static_cast<std::ptrdiff_t>(positionSamples),
+                step.samples.begin(), step.samples.end());
+            break;
+        }
+
+        case InverseStep::Mode::Remove: {
+            const int64_t frames = std::max<int64_t>(0, step.frames);
+            const int64_t end = std::min(totalFrames, position + frames);
+            const size_t removeSamples = static_cast<size_t>(end - position) *
+                                         static_cast<size_t>(channels);
+
+            inverse.mode = InverseStep::Mode::Insert;
+            inverse.position = position;
+            inverse.samples.assign(
+                buffer_.samples.begin() + static_cast<std::ptrdiff_t>(positionSamples),
+                buffer_.samples.begin() + static_cast<std::ptrdiff_t>(positionSamples + removeSamples));
+
+            buffer_.samples.erase(
+                buffer_.samples.begin() + static_cast<std::ptrdiff_t>(positionSamples),
+                buffer_.samples.begin() + static_cast<std::ptrdiff_t>(positionSamples + removeSamples));
+            break;
+        }
+    }
+
+    rebuildFrameCount();
+    return inverse;
+}
+
+bool AudioDocument::applyHistoryStep(std::vector<UndoRecord>& from,
+                                     std::vector<UndoRecord>& to) {
+    if (from.empty()) {
+        return false;
+    }
+
+    UndoRecord record = std::move(from.back());
+    from.pop_back();
+
+    // Il passo inverso si costruisce mentre si disfa: quello che il buffer
+    // contiene prima del ripristino e' esattamente cio' che serve per rifare.
+    UndoRecord reverse;
+    reverse.label = record.label;
+    reverse.regions = regions_;
+    reverse.fade = fade_;
+    reverse.masterGainDb = masterGainDb_;
+    reverse.steps.reserve(record.steps.size());
+
+    // L'inverso di una sequenza si applica in ordine contrario.
+    for (auto it = record.steps.rbegin(); it != record.steps.rend(); ++it) {
+        reverse.steps.push_back(applyInverseStep(*it));
+    }
+    for (const InverseStep& step : reverse.steps) {
+        reverse.bytes += recordBytes(step.samples);
+    }
+
+    regions_ = record.regions;
+    fade_ = record.fade;
+    masterGainDb_ = record.masterGainDb;
+
+    rebuildFrameCount();
+    clampRegionsToBuffer();
+
+    to.push_back(std::move(reverse));
+    modified_ = true;
+    return true;
+}
+
+bool AudioDocument::undo() { return applyHistoryStep(undoStack_, redoStack_); }
+bool AudioDocument::redo() { return applyHistoryStep(redoStack_, undoStack_); }
+
+const std::string& AudioDocument::undoLabel() const {
+    static const std::string empty;
+    return undoStack_.empty() ? empty : undoStack_.back().label;
+}
+
+const std::string& AudioDocument::redoLabel() const {
+    static const std::string empty;
+    return redoStack_.empty() ? empty : redoStack_.back().label;
+}
+
+void AudioDocument::clearHistory() {
+    undoStack_.clear();
+    redoStack_.clear();
+}
+
+// ===========================================================================
+//  Adeguamento delle regioni dopo un cambio di lunghezza
+// ===========================================================================
+void AudioDocument::clampRegionsToBuffer() {
+    regions_.erase(
+        std::remove_if(regions_.begin(), regions_.end(),
+                       [this](const EditRegion& region) {
+                           return region.endSample <= 0 || region.startSample >= frameCount_ ||
+                                  region.endSample <= region.startSample;
+                       }),
+        regions_.end());
+
+    for (EditRegion& region : regions_) {
+        region.startSample = std::max<int64_t>(0, std::min(region.startSample, frameCount_));
+        region.endSample = std::max<int64_t>(region.startSample, std::min(region.endSample, frameCount_));
+    }
+}
+
+namespace {
+
+// Sposta/adatta le regioni dopo che l'intervallo [removedStart, removedEnd) e'
+// stato eliminato: quello che stava dopo scorre indietro della durata tolta.
+// Le regioni che cadono dentro l'intervallo spariscono, quelle che lo
+// attraversano vengono accorciate.
+void shiftRegionsAfterDeletion(std::vector<EditRegion>& regions,
+                               int64_t removedStart,
+                               int64_t removedEnd) {
+    const int64_t removed = removedEnd - removedStart;
+    if (removed <= 0) return;
+
+    std::vector<EditRegion> result;
+    result.reserve(regions.size());
+
+    for (EditRegion region : regions) {
+        if (region.endSample <= removedStart) {
+            result.push_back(region);              // interamente prima: intatta
+        } else if (region.startSample >= removedEnd) {
+            region.startSample -= removed;         // interamente dopo: scorre
+            region.endSample -= removed;
+            result.push_back(region);
+        } else {
+            // Sovrapposta: si tiene la parte che sopravvive.
+            const int64_t newStart = std::min(region.startSample, removedStart);
+            const int64_t newEnd = std::max<int64_t>(removedStart,
+                                                     region.endSample - removed);
+            if (newEnd > newStart) {
+                region.startSample = newStart;
+                region.endSample = newEnd;
+                result.push_back(region);
+            }
+        }
+    }
+
+    regions.swap(result);
+}
+
+void shiftRegionsAfterInsertion(std::vector<EditRegion>& regions,
+                                int64_t atFrame,
+                                int64_t inserted) {
+    if (inserted <= 0) return;
+    for (EditRegion& region : regions) {
+        if (region.startSample >= atFrame) {
+            region.startSample += inserted;
+            region.endSample += inserted;
+        } else if (region.endSample > atFrame) {
+            region.endSample += inserted;
+        }
+    }
+}
+
+} // namespace
+
+// ===========================================================================
+//  Operazioni sul buffer
+// ===========================================================================
+bool AudioDocument::deleteRange(int64_t startFrame, int64_t endFrame) {
+    if (!loaded_) return false;
+
+    const int channels = std::max(1, buffer_.channels);
+    int64_t start = std::max<int64_t>(0, std::min(startFrame, frameCount_));
+    int64_t end = std::max<int64_t>(0, std::min(endFrame, frameCount_));
+    if (end <= start) return false;
+
+    UndoRecord record = captureState("Elimina intervallo");
+
+    InverseStep step;
+    step.mode = InverseStep::Mode::Insert;
+    step.position = start;
+    step.samples.assign(
+        buffer_.samples.begin() + static_cast<std::ptrdiff_t>(start * channels),
+        buffer_.samples.begin() + static_cast<std::ptrdiff_t>(end * channels));
+    record.steps.push_back(std::move(step));
+
+    buffer_.samples.erase(
+        buffer_.samples.begin() + static_cast<std::ptrdiff_t>(start * channels),
+        buffer_.samples.begin() + static_cast<std::ptrdiff_t>(end * channels));
+
+    rebuildFrameCount();
+    shiftRegionsAfterDeletion(regions_, start, end);
+    clampRegionsToBuffer();
+    pushUndo(std::move(record));
+    return true;
+}
+
+// ---------------------------------------------------------------------------
+//  Accorciamento delle regioni in una sola operazione annullabile
+// ---------------------------------------------------------------------------
+int AudioDocument::shortenRegions(DetectionKind kind, float fraction, bool keepHead) {
+    if (!loaded_) return 0;
+    if (fraction <= 0.0f) return 0;
+    fraction = std::min(0.99f, fraction);
+
+    const int channels = std::max(1, buffer_.channels);
+
+    // Si calcolano PRIMA tutti gli intervalli da togliere, poi si applicano
+    // dall'ultimo al primo.
+    //
+    // L'ordine e' obbligatorio: ogni taglio sposta indietro tutto cio' che
+    // segue, quindi procedendo in avanti le posizioni calcolate in precedenza
+    // non varrebbero piu'. Andando al contrario, un taglio non tocca mai le
+    // posizioni che devono ancora essere usate.
+    std::vector<std::pair<int64_t, int64_t>> cuts;
+    cuts.reserve(regions_.size());
+
+    for (const EditRegion& region : regions_) {
+        if (region.kind != kind || !region.enabled) continue;
+
+        const int64_t length = region.endSample - region.startSample;
+        if (length <= 1) continue;
+
+        int64_t remove = static_cast<int64_t>(std::llround(static_cast<double>(length) * fraction));
+        if (remove < 1) remove = 1;
+        if (remove >= length) remove = length - 1;   // almeno un campione resta
+
+        // keepHead: si toglie la coda. Il punto di giunzione cade nella parte
+        // finale del respiro, che e' la piu' quieta; togliendo la testa si
+        // attaccherebbe la pausa a un attacco forte, e si sentirebbe.
+        const int64_t cutStart = keepHead ? (region.endSample - remove) : region.startSample;
+        cuts.emplace_back(cutStart, cutStart + remove);
+    }
+
+    if (cuts.empty()) return 0;
+
+    UndoRecord record = captureState("Accorcia le regioni");
+
+    int shortened = 0;
+    for (auto it = cuts.rbegin(); it != cuts.rend(); ++it) {
+        const int64_t start = std::max<int64_t>(0, std::min(it->first, frameCount_));
+        const int64_t end = std::max<int64_t>(0, std::min(it->second, frameCount_));
+        if (end <= start) continue;
+
+        InverseStep step;
+        step.mode = InverseStep::Mode::Insert;
+        step.position = start;
+        step.samples.assign(
+            buffer_.samples.begin() + static_cast<std::ptrdiff_t>(start * channels),
+            buffer_.samples.begin() + static_cast<std::ptrdiff_t>(end * channels));
+        record.steps.push_back(std::move(step));
+
+        buffer_.samples.erase(
+            buffer_.samples.begin() + static_cast<std::ptrdiff_t>(start * channels),
+            buffer_.samples.begin() + static_cast<std::ptrdiff_t>(end * channels));
+
+        rebuildFrameCount();
+        shiftRegionsAfterDeletion(regions_, start, end);
+        clampRegionsToBuffer();
+        ++shortened;
+    }
+
+    if (shortened == 0) return 0;
+
+    // Un solo record per tutti i tagli: un Ctrl+Z annulla l'intero
+    // accorciamento, non un respiro per volta.
+    pushUndo(std::move(record));
+    return shortened;
+}
+
+bool AudioDocument::silenceRange(int64_t startFrame, int64_t endFrame) {    if (!loaded_) return false;
+
+    const int channels = std::max(1, buffer_.channels);
+    int64_t start = std::max<int64_t>(0, std::min(startFrame, frameCount_));
+    int64_t end = std::max<int64_t>(0, std::min(endFrame, frameCount_));
+    if (end <= start) return false;
+
+    UndoRecord record = captureState("Silenzia intervallo");
+
+    InverseStep step;
+    step.mode = InverseStep::Mode::Replace;
+    step.position = start;
+    step.samples.assign(
+        buffer_.samples.begin() + static_cast<std::ptrdiff_t>(start * channels),
+        buffer_.samples.begin() + static_cast<std::ptrdiff_t>(end * channels));
+    record.steps.push_back(std::move(step));
+
+    std::fill(buffer_.samples.begin() + static_cast<std::ptrdiff_t>(start * channels),
+              buffer_.samples.begin() + static_cast<std::ptrdiff_t>(end * channels),
+              0.0f);
+
+    pushUndo(std::move(record));
+    return true;
+}
+
+bool AudioDocument::cropToRange(int64_t startFrame, int64_t endFrame) {
+    if (!loaded_) return false;
+
+    const int channels = std::max(1, buffer_.channels);
+    int64_t start = std::max<int64_t>(0, std::min(startFrame, frameCount_));
+    int64_t end = std::max<int64_t>(0, std::min(endFrame, frameCount_));
+    if (end <= start) return false;
+    if (start == 0 && end == frameCount_) return false;   // nulla da ritagliare
+
+    UndoRecord record = captureState("Ritaglia");
+
+    // Per tornare indietro si reinserisce prima la testa e poi la coda: la coda
+    // va inserita alla fine del blocco conservato, non alla sua posizione
+    // originale.
+    if (start > 0) {
+        InverseStep head;
+        head.mode = InverseStep::Mode::Insert;
+        head.position = 0;
+        head.samples.assign(
+            buffer_.samples.begin(),
+            buffer_.samples.begin() + static_cast<std::ptrdiff_t>(start * channels));
+        record.steps.push_back(std::move(head));
+    }
+
+    if (end < frameCount_) {
+        InverseStep tail;
+        tail.mode = InverseStep::Mode::Insert;
+        tail.position = end - start;
+        tail.samples.assign(
+            buffer_.samples.begin() + static_cast<std::ptrdiff_t>(end * channels),
+            buffer_.samples.end());
+        record.steps.push_back(std::move(tail));
+    }
+
+    buffer_.samples.erase(
+        buffer_.samples.begin() + static_cast<std::ptrdiff_t>(end * channels),
+        buffer_.samples.end());
+    buffer_.samples.erase(
+        buffer_.samples.begin(),
+        buffer_.samples.begin() + static_cast<std::ptrdiff_t>(start * channels));
+
+    // Le regioni seguono la stessa trasformazione della selezione.
+    std::vector<EditRegion> kept;
+    for (EditRegion region : regions_) {
+        if (region.endSample <= start || region.startSample >= end) continue;
+        region.startSample = std::max<int64_t>(0, region.startSample - start);
+        region.endSample = std::min<int64_t>(end - start, region.endSample - start);
+        if (region.endSample > region.startSample) {
+            kept.push_back(region);
+        }
+    }
+    regions_.swap(kept);
+
+    rebuildFrameCount();
+    clampRegionsToBuffer();
+    pushUndo(std::move(record));
+    return true;
+}
+
+bool AudioDocument::insertSilence(int64_t atFrame, int64_t frames) {
+    if (!loaded_ || frames <= 0) return false;
+
+    const int channels = std::max(1, buffer_.channels);
+    const int64_t at = std::max<int64_t>(0, std::min(atFrame, frameCount_));
+
+    UndoRecord record = captureState("Inserisci silenzio");
+
+    InverseStep step;
+    step.mode = InverseStep::Mode::Remove;
+    step.position = at;
+    step.frames = frames;
+    record.steps.push_back(std::move(step));
+
+    buffer_.samples.insert(
+        buffer_.samples.begin() + static_cast<std::ptrdiff_t>(at * channels),
+        static_cast<size_t>(frames) * static_cast<size_t>(channels),
+        0.0f);
+
+    rebuildFrameCount();
+    shiftRegionsAfterInsertion(regions_, at, frames);
+    clampRegionsToBuffer();
+    pushUndo(std::move(record));
+    return true;
+}
+
+bool AudioDocument::applyGainToRange(int64_t startFrame, int64_t endFrame, float db) {
+    if (!loaded_) return false;
+
+    const int channels = std::max(1, buffer_.channels);
+    int64_t start = std::max<int64_t>(0, std::min(startFrame, frameCount_));
+    int64_t end = std::max<int64_t>(0, std::min(endFrame, frameCount_));
+    if (end <= start) return false;
+
+    const float gain = dbToGain(db);
+    if (std::abs(gain - 1.0f) < 1.0e-6f) return false;
+
+    UndoRecord record = captureState("Guadagno sull'intervallo");
+
+    InverseStep step;
+    step.mode = InverseStep::Mode::Replace;
+    step.position = start;
+    step.samples.assign(
+        buffer_.samples.begin() + static_cast<std::ptrdiff_t>(start * channels),
+        buffer_.samples.begin() + static_cast<std::ptrdiff_t>(end * channels));
+    record.steps.push_back(std::move(step));
+
+    for (int64_t i = start * channels; i < end * channels; ++i) {
+        buffer_.samples[static_cast<size_t>(i)] *= gain;
+    }
+
+    pushUndo(std::move(record));
+    return true;
+}
+
+// ===========================================================================
+//  Regioni
+// ===========================================================================
+int AudioDocument::addRegion(EditRegion region) {
+    if (!region.fromDetection) {
+        // L'utente ha aggiunto a mano: "qui c'e' un evento".
+        recordCorrection(region.kind, region.startSample, region.endSample,
+                        true, "aggiunta");
+    }
+    if (!loaded_) return -1;
+    if (region.endSample <= region.startSample) return -1;
+
+    region.startSample = std::max<int64_t>(0, std::min(region.startSample, frameCount_));
+    region.endSample = std::max<int64_t>(region.startSample, std::min(region.endSample, frameCount_));
+    if (region.endSample <= region.startSample) return -1;
+
+    UndoRecord record = captureState("Aggiungi regione");
+    regions_.push_back(region);
+    pushUndo(std::move(record));
+    return static_cast<int>(regions_.size()) - 1;
+}
+
+bool AudioDocument::updateRegion(int index, const EditRegion& region) {
+    if (index < 0 || index >= static_cast<int>(regions_.size())) return false;
+
+    UndoRecord record = captureState("Modifica regione");
+
+    EditRegion updated = region;
+    updated.startSample = std::max<int64_t>(0, std::min(updated.startSample, frameCount_));
+    updated.endSample = std::max<int64_t>(updated.startSample, std::min(updated.endSample, frameCount_));
+    if (updated.endSample <= updated.startSample) return false;
+
+    regions_[static_cast<size_t>(index)] = updated;
+    pushUndo(std::move(record));
+    return true;
+}
+
+bool AudioDocument::removeRegion(int index) {
+    if (index < 0 || index >= static_cast<int>(regions_.size())) return false;
+
+    UndoRecord record = captureState("Elimina regione");
+    regions_.erase(regions_.begin() + index);
+    pushUndo(std::move(record));
+    return true;
+}
+
+bool AudioDocument::setRegionEnabled(int index, bool enabled) {
+    if (index < 0 || index >= static_cast<int>(regions_.size())) return false;
+
+    UndoRecord record = captureState(enabled ? "Attiva regione" : "Disattiva regione");
+    regions_[static_cast<size_t>(index)].enabled = enabled;
+    pushUndo(std::move(record));
+    return true;
+}
+
+void AudioDocument::clearRegions() {
+    if (regions_.empty()) return;
+    UndoRecord record = captureState("Cancella regioni");
+    regions_.clear();
+    pushUndo(std::move(record));
+}
+
+void AudioDocument::setRegionsFromDetections(const std::vector<Detection>& detections,
+                                             const EditSettings& settings) {
+    if (!loaded_) return;
+
+    UndoRecord record = captureState("Rilevamento automatico");
+
+    regions_.clear();
+    regions_.reserve(detections.size());
+
+    for (const Detection& detection : detections) {
+        EditRegion region;
+        region.kind = detection.kind;
+        region.startSample = std::max<int64_t>(0, detection.startSample);
+        region.endSample = std::min<int64_t>(frameCount_, detection.endSample);
+        if (region.endSample <= region.startSample) continue;
+
+        region.reductionDb = detection.kind == DetectionKind::Breath
+                                 ? settings.breathReductionDb
+                                 : settings.clickReductionDb;
+        region.repair = detection.kind == DetectionKind::Click && settings.repairClicks;
+        region.enabled = true;
+        region.score = detection.peakScore;
+        region.fromDetection = true;
+        regions_.push_back(region);
+    }
+
+    pushUndo(std::move(record));
+}
+
+int AudioDocument::regionIndexAt(int64_t sample) const {
+    for (size_t i = 0; i < regions_.size(); ++i) {
+        if (sample >= regions_[i].startSample && sample < regions_[i].endSample) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+int AudioDocument::regionIndexNearEdge(int64_t sample, int64_t tolerance, int* edge) const {
+    if (tolerance < 0) tolerance = 0;
+
+    int best = -1;
+    int64_t bestDistance = tolerance + 1;
+    int bestEdge = 0;
+
+    for (size_t i = 0; i < regions_.size(); ++i) {
+        const int64_t distanceStart = std::abs(regions_[i].startSample - sample);
+        const int64_t distanceEnd = std::abs(regions_[i].endSample - sample);
+
+        if (distanceStart <= tolerance && distanceStart < bestDistance) {
+            bestDistance = distanceStart;
+            best = static_cast<int>(i);
+            bestEdge = -1;
+        }
+        if (distanceEnd <= tolerance && distanceEnd < bestDistance) {
+            bestDistance = distanceEnd;
+            best = static_cast<int>(i);
+            bestEdge = 1;
+        }
+    }
+
+    if (edge) *edge = bestEdge;
+    return best;
+}
+
+// ===========================================================================
+//  Fade e guadagno generale
+// ===========================================================================
+void AudioDocument::setFade(const FadeSettings& fade) {
+    if (!loaded_) return;
+    UndoRecord record = captureState("Fade");
+    fade_ = fade;
+    pushUndo(std::move(record));
+}
+
+void AudioDocument::setMasterGainDb(float db) {
+    if (!loaded_) return;
+    UndoRecord record = captureState("Guadagno generale");
+    masterGainDb_ = db;
+    pushUndo(std::move(record));
+}
+
+// ===========================================================================
+//  Rendering
+// ===========================================================================
+std::vector<float> AudioDocument::gainCurve(const EditSettings& settings) const {
+    std::vector<float> curve;
+    if (!loaded_ || frameCount_ <= 0) {
+        return curve;
+    }
+
+    std::vector<RegionOperation> operations;
+    operations.reserve(regions_.size());
+    for (const EditRegion& region : regions_) {
+        if (!region.enabled) continue;
+        RegionOperation operation;
+        operation.kind = region.kind;
+        operation.startSample = region.startSample;
+        operation.endSample = region.endSample;
+        operation.reductionDb = region.reductionDb;
+        operation.repair = region.repair;
+        operations.push_back(operation);
+    }
+
+    curve = RegionEditor::buildGainCurve(frameCount_,
+                                          static_cast<double>(buffer_.sampleRate),
+                                          operations,
+                                          settings);
+
+    // Fade di ingresso / uscita.
+    const double sampleRate = static_cast<double>(buffer_.sampleRate);
+    if (fade_.inEnabled && fade_.inSeconds > 0.0) {
+        const int64_t length = std::min<int64_t>(
+            frameCount_, static_cast<int64_t>(std::llround(fade_.inSeconds * sampleRate)));
+        for (int64_t i = 0; i < length; ++i) {
+            const float t = static_cast<float>(i) / static_cast<float>(length);
+            curve[static_cast<size_t>(i)] *= fadeShapeValue(fade_.inShape, t);
+        }
+    }
+
+    if (fade_.outEnabled && fade_.outSeconds > 0.0) {
+        const int64_t length = std::min<int64_t>(
+            frameCount_, static_cast<int64_t>(std::llround(fade_.outSeconds * sampleRate)));
+        for (int64_t i = 0; i < length; ++i) {
+            const int64_t index = frameCount_ - length + i;
+            const float t = static_cast<float>(length - i) / static_cast<float>(length);
+            curve[static_cast<size_t>(index)] *= fadeShapeValue(fade_.outShape, t);
+        }
+    }
+
+    // Guadagno generale: la stessa curva che disegna l'editor e' quella che
+    // viene applicata, cosi' non possono divergere.
+    const float master = dbToGain(std::min(0.0f, masterGainDb_));
+    if (master < 0.9999f) {
+        for (float& value : curve) {
+            value *= master;
+        }
+    }
+
+    return curve;
+}
+
+AudioBuffer AudioDocument::render(const EditSettings& settings) const {
+    AudioBuffer output = buffer_;
+
+    const std::vector<float> curve = gainCurve(settings);
+    if (curve.empty()) {
+        return output;
+    }
+
+    // I click da riparare vanno interpolati PRIMA di applicare la curva: la
+    // riparazione lavora sul segnale originale.
+    std::vector<RegionOperation> repairOnly;
+    for (const EditRegion& region : regions_) {
+        if (!region.enabled || !region.repair) continue;
+        if (region.kind != DetectionKind::Click) continue;
+
+        RegionOperation operation;
+        operation.kind = region.kind;
+        operation.startSample = region.startSample;
+        operation.endSample = region.endSample;
+        operation.reductionDb = region.reductionDb;
+        operation.repair = true;
+        repairOnly.push_back(operation);
+    }
+
+    if (!repairOnly.empty()) {
+        // applyOperations applicherebbe anche la curva: qui interessa solo la
+        // riparazione, quindi si azzera l'attenuazione passando un guadagno
+        // unitario tramite una copia delle impostazioni con rampe nulle.
+        EditSettings repairSettings = settings;
+        repairSettings.attackMs = 0.0f;
+        repairSettings.releaseMs = 0.0f;
+        repairSettings.prePadMs = 0.0f;
+        repairSettings.postPadMs = 0.0f;
+
+        for (RegionOperation& operation : repairOnly) {
+            operation.reductionDb = 0.0f;
+        }
+        RegionEditor::applyOperations(output.samples,
+                                      output.channels,
+                                      static_cast<double>(output.sampleRate),
+                                      repairOnly,
+                                      repairSettings);
+    }
+
+    const int channels = std::max(1, output.channels);
+    const int64_t frames = std::min<int64_t>(
+        curve.size(), static_cast<int64_t>(output.samples.size()) / channels);
+
+    for (int64_t frame = 0; frame < frames; ++frame) {
+        const float gain = curve[static_cast<size_t>(frame)];
+        if (gain >= 0.9999f) continue;
+        for (int channel = 0; channel < channels; ++channel) {
+            output.samples[static_cast<size_t>(frame * channels + channel)] *= gain;
+        }
+    }
+
+    return output;
+}
+
+
+
+// ---------------------------------------------------------------------------
+//  Correzione dell'utente
+// ---------------------------------------------------------------------------
+void AudioDocument::recordCorrection(DetectionKind kind, int64_t start, int64_t end,
+                                     bool positive, const std::string& source) {
+    Correction c;
+    c.kind = kind;
+    c.startSample = start;
+    c.endSample = end;
+    c.positive = positive;
+    c.source = source;
+    corrections_.push_back(c);
+}
+
+bool AudioDocument::exportCorrections(const std::string& path, std::string* error) const {
+    std::ofstream file(path, std::ios::binary);
+    if (!file) {
+        if (error) *error = "impossibile creare " + path;
+        return false;
+    }
+
+    // JSON scritto a mano: una dipendenza in meno e il formato resta leggibile
+    // dagli script di addestramento senza librerie.
+    file << "{\n";
+    file << "  \"file\": \"" << displayName_ << "\",\n";
+    file << "  \"sample_rate\": " << buffer_.sampleRate << ",\n";
+    file << "  \"correzioni\": [\n";
+
+    for (size_t i = 0; i < corrections_.size(); ++i) {
+        const Correction& c = corrections_[i];
+        file << "    {"
+             << "\"tipo\": \"" << (c.kind == DetectionKind::Breath ? "respiro" : "click") << "\", "
+             << "\"positivo\": " << (c.positive ? "true" : "false") << ", "
+             << "\"motivo\": \"" << c.source << "\", "
+             << "\"inizio_s\": " << std::fixed << std::setprecision(6)
+             << (buffer_.sampleRate > 0
+                     ? static_cast<double>(c.startSample) / buffer_.sampleRate : 0.0)
+             << ", "
+             << "\"fine_s\": "
+             << (buffer_.sampleRate > 0
+                     ? static_cast<double>(c.endSample) / buffer_.sampleRate : 0.0)
+             << "}";
+        if (i + 1 < corrections_.size()) file << ",";
+        file << "\n";
+    }
+
+    file << "  ]\n";
+    file << "}\n";
+
+    if (error) error->clear();
+    return true;
+}
+} // namespace bc
