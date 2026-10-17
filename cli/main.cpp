@@ -23,6 +23,7 @@
 #include "core/detect/offline_analyzer.h"
 #include "core/dsp/silence_gate.h"
 #include "core/model/model_profile.h"
+#include "core/model/regions_json.h"
 #include "core/dsp/breath_detector.h"
 #include <fstream>
 #include "core/edit/region_editor.h"
@@ -1147,6 +1148,7 @@ int commandSelftest(const Options& options) {
 // Definita in fondo al file: dichiarata qui perche' il dispatch dei comandi
 // la richiama prima della sua definizione.
 int commandSilence(const Options& options);
+int commandRegioni(const Options& options);
 
 int main(int argc, char** argv) {
 #ifdef _WIN32
@@ -1195,6 +1197,7 @@ int main(int argc, char** argv) {
     if (command == "selftest") return commandSelftest(options);
     if (command == "silence") return commandSilence(options);
     if (command == "gen-test") return commandGenerateTest(options);
+    if (command == "regioni") return commandRegioni(options);
 
     std::cerr << "Comando sconosciuto: " << command << "\n\n";
     printUsage();
@@ -1303,6 +1306,64 @@ int commandSilence(const Options& options) {
             std::cout << "\nCSV scritto in " << options.csvPath << "\n";
         }
     }
+
+    return 0;
+}
+
+
+// ---------------------------------------------------------------------------
+//  Legge le regioni prodotte dall'analisi AI
+//
+//  Il rilevamento con la rete neurale gira in Python; il risultato arriva
+//  qui come JSON. Questo comando e' il punto di verifica del ponte: se le
+//  regioni si leggono, il resto del programma puo' applicarle.
+// ---------------------------------------------------------------------------
+int commandRegioni(const Options& options) {
+    if (options.input.empty()) {
+        std::cerr << "Errore: indicare un file JSON di regioni.\n";
+        return 1;
+    }
+
+    AiRegions regioni;
+    std::string errore;
+    if (!readAiRegions(options.input, &regioni, &errore)) {
+        std::cerr << "Errore: " << errore << "\n";
+        return 1;
+    }
+
+    std::cout << "\nFile regioni   : " << options.input << "\n";
+    std::cout << "Versione        : " << regioni.version << "\n";
+    if (!regioni.sourceFile.empty()) {
+        std::cout << "Audio           : " << regioni.sourceFile << "\n";
+    }
+    if (regioni.durationSeconds > 0.0) {
+        std::printf("Durata          : %.3f s\n", regioni.durationSeconds);
+    }
+    if (regioni.sampleRate > 0) {
+        std::cout << "Frequenza       : " << regioni.sampleRate << " Hz\n";
+    }
+    if (!regioni.source.empty()) {
+        std::cout << "Sorgente        : " << regioni.source << "\n";
+    }
+
+    const int fiati = regioni.countOf(AiRegion::Kind::Breath);
+    const int click = regioni.countOf(AiRegion::Kind::Click);
+
+    std::cout << "\nREGIONI TROVATE: " << regioni.regions.size()
+              << "  (" << fiati << " fiati, " << click << " click)\n";
+
+    std::cout << "\n   #   Tipo    Inizio        Fine          Durata\n";
+    std::cout << "  --- ------- ------------- ------------- -----------\n";
+    int indice = 0;
+    for (const AiRegion& r : regioni.regions) {
+        ++indice;
+        const char* tipo = (r.kind == AiRegion::Kind::Breath) ? "fiato"
+                          : (r.kind == AiRegion::Kind::Click) ? "click" : "?";
+        std::printf("  %3d %-7s %13.3f %13.3f %10.1f ms\n",
+                    indice, tipo, r.startSeconds, r.endSeconds,
+                    (r.endSeconds - r.startSeconds) * 1000.0);
+    }
+    std::cout << "\n";
 
     return 0;
 }

@@ -18,6 +18,7 @@ set(CORE_SOURCES
     # rilevamento
     src/detect/offline_analyzer.cpp
     src/model/model_profile.cpp
+    src/model/regions_json.cpp
     # editing
     src/edit/wav_io.cpp
     src/edit/region_editor.cpp
