@@ -103,6 +103,18 @@ private:
     void commandClearFade();
     void commandAbout();
 
+    // --- tracce multiple ---------------------------------------------------
+    //
+    // Piu' file aperti contemporaneamente, come le tracce di Audition.
+    // Si lavora su UNA traccia alla volta, quella attiva. Cambiare traccia
+    // non copia audio: si scambiano contenitori, quindi e' istantaneo anche
+    // su file da mezz'ora.
+    void addTrackAndLoad(const std::string& path);
+    void switchToTrack(int index);
+    void closeActiveTrack();
+    void rebuildTrackMenu();
+    void refreshActiveTrack();
+
     // --- comodita' ---------------------------------------------------------
     bool loadFile(const std::string& path);
     void adoptBuffer(AudioBuffer buffer, const std::string& name);
@@ -141,6 +153,23 @@ private:
     AudioDocument document_;
     WaveformView view_;
     AudioPlayer player_;
+
+    // ---------------------------------------------------------------------
+    //  Tracce aperte.
+    //
+    //  La traccia ATTIVA vive in document_: tutto il resto del codice la usa
+    //  con quel nome, e riscriverlo in 197 punti sarebbe stato un rischio
+    //  inutile. Il posto della traccia attiva in questo vettore contiene un
+    //  documento vuoto, che fa da segnaposto per tenere gli indici allineati.
+    //
+    //  Cambiare traccia: si sposta document_ nella sua cella e si preleva
+    //  quella di destinazione. Sono spostamenti di vettori e stringhe, non
+    //  copie dell'audio.
+    // ---------------------------------------------------------------------
+    std::vector<AudioDocument> tracks_;
+    std::vector<std::string> trackNames_;
+    int activeTrack_ = -1;
+    HMENU trackMenu_ = nullptr;
 
     std::shared_ptr<const std::vector<float>> renderedAudio_;
     bool renderPending_ = false;

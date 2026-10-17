@@ -573,6 +573,8 @@ void EditorWindow::createMenus() {
 
     const MenuEntry fileEntries[] = {
         {MF_STRING, EditorCommand::kFileOpen, L"Apri...\tCtrl+O"},
+        {MF_STRING, EditorCommand::kFileOpenInTrack, L"Apri come nuova traccia..."},
+        {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kFileSaveAs, L"Salva con nome...\tCtrl+S"},
         {MF_STRING, EditorCommand::kFileExport, L"Esporta audio corretto...\tCtrl+E"},
         {MF_SEPARATOR, 0, nullptr},
@@ -673,7 +675,15 @@ void EditorWindow::createMenus() {
     // aggiornare in due posti.
     regionMenu_ = buildMenu(regionEntries, std::size(regionEntries));
 
+    // Il menu delle tracce si riempie a runtime: il numero di voci dipende da
+    // quanti file sono aperti, quindi non puo' stare in un array statico.
+    trackMenu_ = CreatePopupMenu();
+    AppendMenuW(mainMenu_, MF_POPUP, reinterpret_cast<UINT_PTR>(trackMenu_),
+                L"Traccia");
+
     SetMenu(window_, mainMenu_);
+
+    rebuildTrackMenu();
 }
 
 // ---------------------------------------------------------------------------
@@ -863,6 +873,16 @@ void EditorWindow::updateTitle() {
         if (document_.isModified()) {
             titolo += L" *";
         }
+    }
+
+    // Con piu' tracce aperte si dice quale si sta guardando: senza, dopo un
+    // cambio si perde il conto di dove si e' finiti.
+    if (trackNames_.size() > 1) {
+        titolo += L"   [traccia ";
+        titolo += std::to_wstring(activeTrack_ + 1);
+        titolo += L" di ";
+        titolo += std::to_wstring(trackNames_.size());
+        titolo += L"]";
     }
 
     SetWindowTextW(window_, titolo.c_str());
@@ -1070,9 +1090,13 @@ void EditorWindow::onCommand(int commandId) {
     switch (commandId) {
         // --- file ---------------------------------------------------------
         case EditorCommand::kFileOpen: commandOpen(); break;
+        case EditorCommand::kFileOpenInTrack: addTrackAndLoad(askOpenPath()); break;
         case EditorCommand::kFileSaveAs: commandSaveAs(); break;
         case EditorCommand::kFileExport: commandExport(); break;
         case EditorCommand::kFileExit: PostMessageW(window_, WM_CLOSE, 0, 0); break;
+
+        // --- tracce -------------------------------------------------------
+        case EditorCommand::kTrackClose: closeActiveTrack(); break;
 
         // --- modifica -----------------------------------------------------
         case EditorCommand::kEditUndo: commandUndo(); break;
@@ -1139,6 +1163,12 @@ void EditorWindow::onCommand(int commandId) {
         case EditorCommand::kHelpAbout: commandAbout(); break;
 
         default:
+            // Le tracce non hanno un case ciascuna: il loro identificatore e'
+            // kTrackSwitchBase + indice, e la fascia e' riservata.
+            if (commandId >= EditorCommand::kTrackSwitchBase &&
+                commandId <= EditorCommand::kTrackSwitchMax) {
+                switchToTrack(commandId - EditorCommand::kTrackSwitchBase);
+            }
             break;
     }
 }
@@ -1163,9 +1193,7 @@ void EditorWindow::onContextMenu(int screenX, int screenY) {
 //  Apertura e salvataggio
 // ---------------------------------------------------------------------------
 void EditorWindow::openInitialFile(const std::string& path) {
-    if (!path.empty()) {
-        loadFile(path);
-    }
+    addTrackAndLoad(path);
 }
 
 std::string EditorWindow::askOpenPath() {
@@ -1267,13 +1295,147 @@ void EditorWindow::adoptBuffer(AudioBuffer buffer, const std::string& name) {
 }
 
 // ===========================================================================
-//  Comandi: file
+//  Tracce multiple
 // ===========================================================================
-void EditorWindow::commandOpen() {
-    const std::string percorso = askOpenPath();
-    if (!percorso.empty()) {
-        loadFile(percorso);
+void EditorWindow::addTrackAndLoad(const std::string& path) {
+    if (path.empty()) return;
+
+    // Si carica PRIMA in un documento a parte, poi si riorganizza.
+    //
+    // L'ordine conta: caricando direttamente in document_ e fallendo
+    // l'apertura, resterebbe rovinata la traccia di prima. Cosi' un file
+    // illeggibile non tocca nulla.
+    AudioDocument nuovo;
+    std::string error;
+    if (!nuovo.load(path, &error)) {
+        MessageBoxW(window_, toWide("Impossibile aprire il file:\n\n" + error).c_str(),
+                    L"BreathClick", MB_OK | MB_ICONERROR);
+        setStatusMessage("apertura non riuscita: " + error);
+        return;
     }
+
+    // La traccia attuale torna nella sua cella.
+    if (activeTrack_ >= 0 && activeTrack_ < static_cast<int>(tracks_.size())) {
+        tracks_[activeTrack_] = std::move(document_);
+    }
+
+    // Nuova cella per la traccia che si apre, che diventa quella attiva.
+    tracks_.push_back(AudioDocument{});
+    trackNames_.push_back(nuovo.displayName());
+    activeTrack_ = static_cast<int>(tracks_.size()) - 1;
+
+    document_ = std::move(nuovo);
+    view_.setDocument(&document_);
+    refreshActiveTrack();
+    rebuildTrackMenu();
+
+    char messaggio[256];
+    snprintf(messaggio, sizeof(messaggio), "aperto %s - %d tracce aperte",
+             document_.displayName().c_str(),
+             static_cast<int>(trackNames_.size()));
+    setStatusMessage(messaggio);
+}
+
+void EditorWindow::switchToTrack(int index) {
+    if (index < 0 || index >= static_cast<int>(tracks_.size())) return;
+    if (index == activeTrack_) return;
+
+    player_.stop();
+
+    // Il documento attivo va nella sua cella, quello di destinazione prende
+    // il suo posto. Sono spostamenti di vettori e stringhe: nessun campione
+    // viene copiato, quindi il cambio e' immediato anche su file lunghi.
+    tracks_[activeTrack_] = std::move(document_);
+    document_ = std::move(tracks_[index]);
+    activeTrack_ = index;
+
+    refreshActiveTrack();
+    rebuildTrackMenu();
+}
+
+void EditorWindow::closeActiveTrack() {
+    if (activeTrack_ < 0) return;
+
+    player_.stop();
+
+    document_ = AudioDocument{};
+    tracks_.erase(tracks_.begin() + activeTrack_);
+    trackNames_.erase(trackNames_.begin() + activeTrack_);
+
+    if (tracks_.empty()) {
+        activeTrack_ = -1;
+        view_.setDocument(nullptr);
+    } else {
+        activeTrack_ = std::min(activeTrack_, static_cast<int>(tracks_.size()) - 1);
+        document_ = std::move(tracks_[activeTrack_]);
+        view_.setDocument(&document_);
+    }
+
+    refreshActiveTrack();
+    rebuildTrackMenu();
+}
+
+void EditorWindow::rebuildTrackMenu() {
+    if (!trackMenu_) return;
+
+    while (GetMenuItemCount(trackMenu_) > 0) {
+        DeleteMenu(trackMenu_, 0, MF_BYPOSITION);
+    }
+
+    const int massimo = EditorCommand::kTrackSwitchMax -
+                        EditorCommand::kTrackSwitchBase + 1;
+
+    for (int i = 0; i < static_cast<int>(trackNames_.size()) && i < massimo; ++i) {
+        wchar_t testo[260] = {};
+        swprintf(testo, 260, L"%d. %s%s", i + 1,
+                 toWide(trackNames_[static_cast<size_t>(i)]).c_str(),
+                 i == activeTrack_ ? L"   (attiva)" : L"");
+        AppendMenuW(trackMenu_,
+                    MF_STRING | (i == activeTrack_ ? MF_CHECKED : MF_UNCHECKED),
+                    EditorCommand::kTrackSwitchBase + i, testo);
+    }
+
+    if (!trackNames_.empty()) {
+        AppendMenuW(trackMenu_, MF_SEPARATOR, 0, nullptr);
+        AppendMenuW(trackMenu_, MF_STRING, EditorCommand::kTrackClose,
+                    L"Chiudi questa traccia");
+    }
+
+    DrawMenuBar(window_);
+}
+
+void EditorWindow::refreshActiveTrack() {
+    if (!document_.isLoaded()) {
+        view_.clearSelection();
+        updateTitle();
+        updateStatusBar();
+        updateCommandState();
+        return;
+    }
+
+    view_.setDocument(&document_);
+    view_.refreshDocument(true);
+    view_.zoomToFit();
+    view_.setPlayhead(0);
+    view_.clearSelection();
+
+    // Il guadagno generale appartiene al documento, non alla finestra: si
+    // riporta il cursore sul valore della traccia appena aperta.
+    const float db = document_.masterGainDb();
+    wchar_t etichetta[32] = {};
+    swprintf(etichetta, 32, L"%.1f dB", static_cast<double>(db));
+    SetWindowTextW(gainValue_, etichetta);
+    SendMessageW(gainSlider_, TBM_SETPOS, TRUE,
+                 static_cast<LPARAM>(-db * 10.0f));
+
+    updateTitle();
+    updateStatusBar();
+    updateCommandState();
+    renderIfNeeded(true);
+}
+
+void EditorWindow::commandOpen() {
+    addTrackAndLoad(askOpenPath());
 }
 
 void EditorWindow::commandSaveAs() {

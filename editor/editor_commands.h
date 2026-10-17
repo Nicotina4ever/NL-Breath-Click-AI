@@ -18,9 +18,11 @@ enum Id : int {
     kHelpShortcuts = 1701,
 
     kFileOpen = 1001,
-    kFileSaveAs,
-    kFileExport,
-    kFileExit,
+    kFileSaveAs = 1002,
+    kFileExport = 1003,
+    kFileExit = 1004,
+    // Apre un altro file accanto a quello gia' aperto, come seconda traccia.
+    kFileOpenInTrack = 1005,
 
     // -------------------------------------------------------------------
     //  Gli identificatori dei comandi edit hanno TUTTI il valore esplicito.
@@ -78,6 +80,18 @@ enum Id : int {
 
     kFadeSet = 1600,
     kFadeClear,
+
+    // -------------------------------------------------------------------
+    //  Tracce multiple.
+    //
+    //  La traccia N si attiva col comando kTrackSwitchBase + N, quindi la
+    //  fascia 1800-1898 e' riservata. Il menu viene ricostruito ogni volta
+    //  che si apre o si chiude una traccia, cosi' gli indici restano
+    //  allineati al vettore senza doverli cercare.
+    // -------------------------------------------------------------------
+    kTrackSwitchBase = 1800,
+    kTrackSwitchMax = 1898,
+    kTrackClose = 1899,
 
     kHelpAbout = 1700
 };

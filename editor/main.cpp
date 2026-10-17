@@ -5,6 +5,7 @@
 // ============================================================================
 #include <iostream>
 #include <string>
+#include <vector>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -42,11 +43,18 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     int argumentCount = 0;
     LPWSTR* arguments = CommandLineToArgvW(GetCommandLineW(), &argumentCount);
 
-    std::string initialFile;
-    if (arguments && argumentCount > 1) {
-        initialFile = toUtf8(arguments[1]);
-    }
+    // Si accettano PIU' file: ognuno diventa una traccia. E' comodo per
+    // aprire in un colpo solo i take della stessa battuta, ed e' anche
+    // l'unico modo per provare la multi-traccia in automatico (il dialogo
+    // di apertura non e' pilotabile da un test).
+    std::vector<std::string> initialFiles;
     if (arguments) {
+        for (int i = 1; i < argumentCount; ++i) {
+            const std::string percorso = toUtf8(arguments[i]);
+            if (!percorso.empty()) {
+                initialFiles.push_back(percorso);
+            }
+        }
         LocalFree(arguments);
     }
 
@@ -57,8 +65,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         return 1;
     }
 
-    if (!initialFile.empty()) {
-        window.openInitialFile(initialFile);
+    for (const std::string& percorso : initialFiles) {
+        window.openInitialFile(percorso);
     }
 
     return window.runMessageLoop();

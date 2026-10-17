@@ -87,4 +87,12 @@ if(BC_BUILD_CLI AND WIN32)
     set_tests_properties(editor_gain PROPERTIES
         TIMEOUT 180
         FOLDER "editor")
+
+    # Multi-traccia: piu' file aperti, cambio traccia.
+    add_test(NAME editor_tracce
+            COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+                    -File "${CMAKE_CURRENT_SOURCE_DIR}/test_tracce.ps1")
+    set_tests_properties(editor_tracce PROPERTIES
+        TIMEOUT 180
+        FOLDER "editor")
 endif()
