@@ -54,7 +54,8 @@ set_target_properties(BreathClickVST3 PROPERTIES
     FOLDER "vst3")
 
 # Le DLL delle dipendenze devono stare accanto alla DLL del plugin, dentro il
-# bundle: onnxruntime.dll, il provider CUDA e cuDNN quando presenti.
+# bundle. Oggi il plugin non ha dipendenze di inferenza: il rilevamento e' DSP
+# puro. Il pacchetto AI aggiunge onnxruntime.dll in un secondo momento.
 bc_deploy_runtime_dependencies(BreathClickVST3)
 
 # Modello VAD accanto al plugin.
@@ -83,21 +84,13 @@ install(TARGETS BreathClickVST3
     LIBRARY DESTINATION "${VST3_BUNDLE_DIR}")
 
 # Dipendenze di runtime dentro il bundle.
+#
+# onnxruntime.dll serve solo al pacchetto AI: qui e' OPTIONAL apposta, cosi'
+# l'installazione base resta senza runtime di inferenza e non trascina 13 MB
+# che non usa.
 install(FILES
     "${CMAKE_BINARY_DIR}/bin/Release/onnxruntime.dll"
     DESTINATION "${VST3_BUNDLE_DIR}" OPTIONAL)
-
-if(BC_HAS_CUDA AND BC_DEPLOY_GPU_RUNTIME)
-    install(FILES
-        "${CMAKE_BINARY_DIR}/bin/Release/onnxruntime_providers_cuda.dll"
-        "${CMAKE_BINARY_DIR}/bin/Release/onnxruntime_providers_shared.dll"
-        DESTINATION "${VST3_BUNDLE_DIR}" OPTIONAL)
-    foreach(dll IN LISTS BC_CUDNN_DLLS)
-        get_filename_component(dllName "${dll}" NAME)
-        install(FILES "${CMAKE_BINARY_DIR}/bin/Release/${dllName}"
-            DESTINATION "${VST3_BUNDLE_DIR}" OPTIONAL)
-    endforeach()
-endif()
 
 if(EXISTS "${MODELS_DIR}/breath-detector.onnx")
     install(FILES "${MODELS_DIR}/breath-detector.onnx"

@@ -57,28 +57,12 @@ install(TARGETS reaper_breathclick
     LIBRARY DESTINATION "${REAPER_INSTALL_DIR}"
     RUNTIME DESTINATION "${REAPER_INSTALL_DIR}")
 
-# Le dipendenze di runtime vanno installate INSIEME alla DLL, non solo copiate
-# accanto ai binari di compilazione.
+# Le dipendenze di runtime vanno installate INSIEME alla DLL.
 #
-# Senza questo, `cmake --install` produceva una cartella con la sola
-# reaper_breathclick.dll: REAPER la caricava, non trovava onnxruntime.dll e
-# l'estensione falliva in blocco. Le azioni non comparivano e non c'era modo di
-# capire perche', perche' l'errore avviene prima che l'estensione possa
-# scrivere qualcosa nella console.
+# onnxruntime.dll serve solo al pacchetto AI: OPTIONAL apposta, cosi'
+# l'installazione base resta senza runtime di inferenza.
 install(FILES "${CMAKE_BINARY_DIR}/bin/Release/onnxruntime.dll"
         DESTINATION "${REAPER_INSTALL_DIR}" OPTIONAL)
-
-if(BC_HAS_CUDA AND BC_DEPLOY_GPU_RUNTIME)
-    install(FILES
-        "${CMAKE_BINARY_DIR}/bin/Release/onnxruntime_providers_cuda.dll"
-        "${CMAKE_BINARY_DIR}/bin/Release/onnxruntime_providers_shared.dll"
-        DESTINATION "${REAPER_INSTALL_DIR}" OPTIONAL)
-    foreach(dll IN LISTS BC_CUDNN_DLLS)
-        get_filename_component(dllName "${dll}" NAME)
-        install(FILES "${CMAKE_BINARY_DIR}/bin/Release/${dllName}"
-                DESTINATION "${REAPER_INSTALL_DIR}" OPTIONAL)
-    endforeach()
-endif()
 
 # Il modello VAD sta in una sottocartella: l'estensione lo cerca come
 # <cartella dell'estensione>/models/breath-detector.onnx.
