@@ -48,6 +48,8 @@ enum Id : int {
     kAnalyze = 1200,
     kAnalyzeSettings,
     kClearRegions,
+    // Importa le regioni prodotte dall'analisi AI (file JSON).
+    kAnalyzeImportAi = 1203,
 
     kRegionDelete = 1300,
     kRegionToggleEnabled,

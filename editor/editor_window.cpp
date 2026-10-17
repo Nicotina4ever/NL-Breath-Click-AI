@@ -622,7 +622,8 @@ void EditorWindow::createMenus() {
         {MF_STRING, EditorCommand::kAnalyze, L"Analizza\tCtrl+R"},
         {MF_STRING, EditorCommand::kAnalyzeSettings, L"Impostazioni di rilevamento..."},
         {MF_SEPARATOR, 0, nullptr},
-        {MF_STRING, EditorCommand::kClearRegions, L"Cancella tutte le regioni"}};
+        {MF_STRING, EditorCommand::kClearRegions, L"Cancella tutte le regioni"},
+        {MF_STRING, EditorCommand::kAnalyzeImportAi, L"Importa regioni AI..."}};
 
     const MenuEntry regionEntries[] = {
         {MF_STRING, EditorCommand::kRegionAddAtSelection, L"Aggiungi regione sulla selezione"},
@@ -1162,6 +1163,7 @@ void EditorWindow::onCommand(int commandId) {
         // --- rilevamento --------------------------------------------------
         case EditorCommand::kAnalyze: commandAnalyze(); break;
         case EditorCommand::kAnalyzeSettings: commandDetectionSettings(); break;
+        case EditorCommand::kAnalyzeImportAi: commandImportAiRegions(); break;
         case EditorCommand::kClearRegions:
             document_.clearRegions();
             view_.setSelectedRegion(-1);
@@ -1668,6 +1670,107 @@ void EditorWindow::commandAnalyze() {
     statusMessage_ = analysisSummary_;
 
     markDocumentChanged(false);
+    updateStatusBar();
+}
+
+// ---------------------------------------------------------------------------
+//  Importa le regioni dall'analisi AI
+//
+//  Il rilevamento con la rete neurale gira in Python: produce un file JSON
+//  con le posizioni di fiati e click. Qui si legge e si trasforma in regioni
+//  modificabili, esattamente come se fossero state trovate dal DSP.
+//
+//  La differenza rispetto ad "Analizza" e' che quelle regioni sono state
+//  trovate da un modello addestrato, non da soglie: l'utente puo' comunque
+//  correggerle a mano, e ogni correzione e' registrata per il riaddestramento.
+// ---------------------------------------------------------------------------
+void EditorWindow::commandImportAiRegions() {
+    if (!document_.isLoaded()) {
+        setStatusMessage("aprire prima un file audio");
+        return;
+    }
+
+    wchar_t percorso[MAX_PATH] = {};
+    OPENFILENAMEW ofn = {};
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = window_;
+    ofn.lpstrFilter = L"Regioni AI (*.json)\0*.json\0Tutti i file (*.*)\0*.*\0";
+    ofn.lpstrFile = percorso;
+    ofn.nMaxFile = MAX_PATH;
+    ofn.lpstrTitle = L"Importa le regioni trovate dall'analisi AI";
+    ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+
+    if (!GetOpenFileNameW(&ofn)) return;
+
+    const std::string utf8 = toUtf8(percorso);
+
+    AiRegions importate;
+    std::string errore;
+    if (!readAiRegions(utf8, &importate, &errore)) {
+        MessageBoxW(window_, toWide("Regioni non leggibili:\n\n" + errore).c_str(),
+                    L"BreathClick", MB_OK | MB_ICONERROR);
+        setStatusMessage("importazione non riuscita: " + errore);
+        return;
+    }
+
+    const double sr = document_.sampleRate();
+    const int64_t campioni = document_.frameCount();
+
+    std::vector<Detection> rilevamenti;
+    rilevamenti.reserve(importate.regions.size());
+
+    for (const AiRegion& r : importate.regions) {
+        Detection d;
+        d.kind = (r.kind == AiRegion::Kind::Click) ? DetectionKind::Click
+                                                   : DetectionKind::Breath;
+
+        // I secondi del file AI diventano campioni del documento. Se la
+        // frequenza non coincide (file ricampionato) le posizioni sarebbero
+        // sbagliate: si segnala invece di applicare correzioni a caso.
+        if (importate.sampleRate > 0 &&
+            std::abs(importate.sampleRate - static_cast<int>(sr)) > 1) {
+            MessageBoxW(window_,
+                        toWide("Le regioni sono state calcolate a " +
+                               std::to_string(importate.sampleRate) +
+                               " Hz, ma il file aperto e' a " +
+                               std::to_string(static_cast<int>(sr)) +
+                               " Hz.\n\nRiaprire il file originale.").c_str(),
+                        L"BreathClick", MB_OK | MB_ICONWARNING);
+            setStatusMessage("frequenza diversa: regioni non importate");
+            return;
+        }
+
+        d.startSample = static_cast<int64_t>(std::llround(r.startSeconds * sr));
+        d.endSample = static_cast<int64_t>(std::llround(r.endSeconds * sr));
+        d.startSample = std::max<int64_t>(0, std::min(d.startSample, campioni));
+        d.endSample = std::max<int64_t>(d.startSample,
+                                        std::min(d.endSample, campioni));
+        if (d.endSample <= d.startSample) continue;
+
+        d.peakScore = r.confidence;
+        d.meanScore = r.confidence;
+        rilevamenti.push_back(d);
+    }
+
+    if (rilevamenti.empty()) {
+        setStatusMessage("il file non contiene regioni utilizzabili");
+        return;
+    }
+
+    player_.stop();
+    document_.setRegionsFromDetections(rilevamenti, editSettings_);
+    view_.setSelectedRegion(-1);
+    view_.refreshDocument(false);
+    markDocumentChanged(false);
+
+    char messaggio[256];
+    snprintf(messaggio, sizeof(messaggio),
+             "importate %d regioni (%d fiati, %d click)",
+             static_cast<int>(rilevamenti.size()),
+             importate.countOf(AiRegion::Kind::Breath),
+             importate.countOf(AiRegion::Kind::Click));
+    statusMessage_ = messaggio;
+    analysisSummary_ = messaggio;
     updateStatusBar();
 }
 

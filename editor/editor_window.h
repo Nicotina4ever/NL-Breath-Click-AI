@@ -28,6 +28,7 @@
 #include "core/detect/detection.h"
 #include "core/edit/audio_document.h"
 #include "core/model/model_profile.h"
+#include "core/model/regions_json.h"
 #include "waveform_view.h"
 
 namespace bc {
@@ -63,6 +64,8 @@ private:
     void commandSaveAs();
     void commandExport();
     void commandAnalyze();
+    // Importa le regioni da un file JSON prodotto dall'analisi AI.
+    void commandImportAiRegions();
     void commandDetectionSettings();
     void commandApplyRegionsToDocument(bool createRegions);
 
