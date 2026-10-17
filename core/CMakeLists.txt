@@ -17,6 +17,7 @@ set(CORE_SOURCES
     src/dsp/click_detector.cpp
     # rilevamento
     src/detect/offline_analyzer.cpp
+    src/model/model_profile.cpp
     # editing
     src/edit/wav_io.cpp
     src/edit/region_editor.cpp

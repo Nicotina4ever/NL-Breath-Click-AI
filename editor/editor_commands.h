@@ -93,6 +93,17 @@ enum Id : int {
     kTrackSwitchMax = 1898,
     kTrackClose = 1899,
 
+    // -------------------------------------------------------------------
+    //  Profili di modello.
+    //
+    //  Il profilo N si attiva con kModelSwitchBase + N: la fascia
+    //  1910-1999 e' riservata. 1900 e' il ritorno al profilo di partenza.
+    // -------------------------------------------------------------------
+    kModelResetToBase = 1900,
+    kModelSwitchBase = 1910,
+    kModelSwitchMax = 1999,
+    kModelReload = 1901,
+
     kHelpAbout = 1700
 };
 

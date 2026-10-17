@@ -95,4 +95,12 @@ if(BC_BUILD_CLI AND WIN32)
     set_tests_properties(editor_tracce PROPERTIES
         TIMEOUT 180
         FOLDER "editor")
+
+    # Profili di modello: elenco, selezione, ritorno al base.
+    add_test(NAME editor_profili
+            COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+                    -File "${CMAKE_CURRENT_SOURCE_DIR}/test_profili.ps1")
+    set_tests_properties(editor_profili PROPERTIES
+        TIMEOUT 180
+        FOLDER "editor")
 endif()

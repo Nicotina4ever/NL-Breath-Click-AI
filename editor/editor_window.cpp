@@ -101,6 +101,30 @@ std::wstring resolveModelPath() {
     return full.substr(0, slash) + L"\\models\\breath-detector.onnx";
 }
 
+// Cartella dei profili, accanto all'eseguibile.
+//
+// Accanto e non nel progetto: i profili sono dati dell'utente, creati man
+// mano o addestrati, e devono seguire il programma installato, non la
+// cartella dei sorgenti.
+std::string resolveModelsRoot() {
+    wchar_t path[MAX_PATH] = {};
+    const DWORD length = GetModuleFileNameW(nullptr, path, MAX_PATH);
+    if (length == 0 || length >= MAX_PATH) return {};
+
+    std::wstring full(path, length);
+    const size_t slash = full.find_last_of(L"\\/");
+    if (slash == std::wstring::npos) return {};
+
+    const std::wstring cartella = full.substr(0, slash) + L"\\models";
+    const int needed = WideCharToMultiByte(CP_UTF8, 0, cartella.c_str(), -1,
+                                           nullptr, 0, nullptr, nullptr);
+    if (needed <= 1) return {};
+    std::string risultato(static_cast<size_t>(needed - 1), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, cartella.c_str(), -1, risultato.data(),
+                        needed, nullptr, nullptr);
+    return risultato;
+}
+
 // ---------------------------------------------------------------------------
 //  Finestra delle impostazioni di rilevamento
 //
@@ -681,9 +705,16 @@ void EditorWindow::createMenus() {
     AppendMenuW(mainMenu_, MF_POPUP, reinterpret_cast<UINT_PTR>(trackMenu_),
                 L"Traccia");
 
+    // Anche il menu dei profili e' dinamico: dipende da cosa c'e' nella
+    // cartella dei modelli.
+    modelMenu_ = CreatePopupMenu();
+    AppendMenuW(mainMenu_, MF_POPUP, reinterpret_cast<UINT_PTR>(modelMenu_),
+                L"Modello");
+
     SetMenu(window_, mainMenu_);
 
     rebuildTrackMenu();
+    rebuildModelMenu();
 }
 
 // ---------------------------------------------------------------------------
@@ -771,6 +802,8 @@ LRESULT EditorWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
         case WM_CREATE:
             createChildren();
             createMenus();
+            loadModelProfiles();
+            rebuildModelMenu();
             // La testina si aggiorna spesso, il rendering differito meno: sono
             // due cose diverse e due timer diversi.
             SetTimer(window_, kTimerPlayhead, 40, nullptr);
@@ -937,6 +970,13 @@ void EditorWindow::updateStatusBar() {
     testo += "  |  " + std::to_string(respiri) + " respiri, " +
              std::to_string(click) + " click";
 
+    // Il profilo attivo si vede sempre: cambiandolo si cambia il modo in cui
+    // il programma riconosce gli eventi, e senza l'indicazione non si capisce
+    // perche' due analisi dello stesso file danno risultati diversi.
+    if (!activeProfile_.empty()) {
+        testo += "  |  profilo: " + activeProfile_;
+    }
+
     if (!deviceStatus_.empty()) {
         testo += "  |  " + deviceStatus_;
     }
@@ -1097,6 +1137,12 @@ void EditorWindow::onCommand(int commandId) {
 
         // --- tracce -------------------------------------------------------
         case EditorCommand::kTrackClose: closeActiveTrack(); break;
+        case EditorCommand::kModelResetToBase: applyModelProfile("base"); break;
+        case EditorCommand::kModelReload:
+            loadModelProfiles();
+            rebuildModelMenu();
+            setStatusMessage("elenco dei profili ricaricato");
+            break;
 
         // --- modifica -----------------------------------------------------
         case EditorCommand::kEditUndo: commandUndo(); break;
@@ -1168,6 +1214,13 @@ void EditorWindow::onCommand(int commandId) {
             if (commandId >= EditorCommand::kTrackSwitchBase &&
                 commandId <= EditorCommand::kTrackSwitchMax) {
                 switchToTrack(commandId - EditorCommand::kTrackSwitchBase);
+            } else if (commandId >= EditorCommand::kModelSwitchBase &&
+                       commandId <= EditorCommand::kModelSwitchMax) {
+                const int indice = commandId - EditorCommand::kModelSwitchBase;
+                const auto& elenco = models_.profiles();
+                if (indice >= 0 && indice < static_cast<int>(elenco.size())) {
+                    applyModelProfile(elenco[static_cast<size_t>(indice)].name);
+                }
             }
             break;
     }
@@ -1432,6 +1485,92 @@ void EditorWindow::refreshActiveTrack() {
     updateStatusBar();
     updateCommandState();
     renderIfNeeded(true);
+}
+
+// ===========================================================================
+//  Profili di modello
+// ===========================================================================
+void EditorWindow::loadModelProfiles() {
+    std::string avviso;
+    const std::string radice = resolveModelsRoot();
+
+    if (radice.empty()) {
+        // Senza cartella si resta sul profilo incorporato: il programma
+        // funziona lo stesso, con i valori predefiniti.
+        activeProfile_ = "base";
+        return;
+    }
+
+    models_.scan(radice, &avviso);
+    activeProfile_ = "base";
+
+    // Si parte dal profilo base: un profilo addestrato scelto in una sessione
+    // precedente non deve imporsi da solo, perche' potrebbe essere stato
+    // pensato per un altro materiale.
+    applyProfile(models_.base(), detectorSettings_);
+}
+
+void EditorWindow::rebuildModelMenu() {
+    if (!modelMenu_) return;
+
+    while (GetMenuItemCount(modelMenu_) > 0) {
+        DeleteMenu(modelMenu_, 0, MF_BYPOSITION);
+    }
+
+    const auto& elenco = models_.profiles();
+    const int massimo = EditorCommand::kModelSwitchMax -
+                        EditorCommand::kModelSwitchBase + 1;
+
+    for (int i = 0; i < static_cast<int>(elenco.size()) && i < massimo; ++i) {
+        const ModelProfile& profilo = elenco[static_cast<size_t>(i)];
+
+        // Il materiale si mostra accanto al nome: aiuta a scegliere quello
+        // giusto per un file gia' trattato invece di indovinare.
+        wchar_t testo[300] = {};
+        swprintf(testo, 300, L"%s   [%s]", toWide(profilo.name).c_str(),
+                 toWide(profilo.materialType).c_str());
+
+        AppendMenuW(modelMenu_,
+                    MF_STRING | (profilo.name == activeProfile_ ? MF_CHECKED
+                                                                : MF_UNCHECKED),
+                    EditorCommand::kModelSwitchBase + i, testo);
+    }
+
+    AppendMenuW(modelMenu_, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(modelMenu_, MF_STRING, EditorCommand::kModelResetToBase,
+                L"Ripristina il profilo base");
+    AppendMenuW(modelMenu_, MF_STRING, EditorCommand::kModelReload,
+                L"Ricarica l'elenco dei profili");
+
+    DrawMenuBar(window_);
+}
+
+void EditorWindow::applyModelProfile(const std::string& name) {
+    const ModelProfile* profilo = models_.find(name);
+    if (!profilo) {
+        // Ripiego sul base invece di rifiutare: se il profilo e' sparito
+        // dalla cartella, meglio i valori predefiniti che niente.
+        applyProfile(models_.base(), detectorSettings_);
+        activeProfile_ = "base";
+        rebuildModelMenu();
+        updateStatusBar();
+        return;
+    }
+
+    applyProfile(*profilo, detectorSettings_);
+    activeProfile_ = profilo->name;
+
+    rebuildModelMenu();
+    updateStatusBar();
+
+    char messaggio[320];
+    snprintf(messaggio, sizeof(messaggio),
+             "profilo '%s' (%s): fiati %.3f, click %.2f%s",
+             profilo->name.c_str(), profilo->materialType.c_str(),
+             static_cast<double>(profilo->breathThreshold),
+             static_cast<double>(profilo->clickThreshold),
+             profilo->hasBreathModel() ? ", con modello addestrato" : "");
+    setStatusMessage(messaggio);
 }
 
 void EditorWindow::commandOpen() {

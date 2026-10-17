@@ -27,6 +27,7 @@
 #include "audio_player.h"
 #include "core/detect/detection.h"
 #include "core/edit/audio_document.h"
+#include "core/model/model_profile.h"
 #include "waveform_view.h"
 
 namespace bc {
@@ -115,6 +116,15 @@ private:
     void rebuildTrackMenu();
     void refreshActiveTrack();
 
+    // --- profili di modello ------------------------------------------------
+    //
+    // Un profilo e' un assetto di rilevamento salvato con un nome (soglie, e
+    // se ci sono i modelli addestrati). Il profilo "base" e' sempre
+    // disponibile: e' il ripristino quando un profilo addestrato peggiora.
+    void loadModelProfiles();
+    void rebuildModelMenu();
+    void applyModelProfile(const std::string& name);
+
     // --- comodita' ---------------------------------------------------------
     bool loadFile(const std::string& path);
     void adoptBuffer(AudioBuffer buffer, const std::string& name);
@@ -170,6 +180,11 @@ private:
     std::vector<std::string> trackNames_;
     int activeTrack_ = -1;
     HMENU trackMenu_ = nullptr;
+
+    // Profili di rilevamento disponibili.
+    ModelRegistry models_;
+    HMENU modelMenu_ = nullptr;
+    std::string activeProfile_ = "base";
 
     std::shared_ptr<const std::vector<float>> renderedAudio_;
     bool renderPending_ = false;
