@@ -1220,7 +1220,18 @@ int commandSilence(const Options& options) {
 
     const std::vector<float> mono = buffer.toMono();
     OfflineAnalyzer analyzer;
-    const DetectorSettings settings = buildSettings(options);
+
+    // ---------------------------------------------------------------------
+    //  includeScores va forzato.
+    //
+    //  L'analizzatore riempie frameLevelDb SOLO se includeScores e' vero, e
+    //  buildSettings lo mette a vero solo quando si chiede --dump-scores.
+    //  Senza questa riga result.frameLevelDb resta vuoto e detectSilence()
+    //  risponde "zero silenzi" su qualunque file: era esattamente il bug.
+    // ---------------------------------------------------------------------
+    DetectorSettings settings = buildSettings(options);
+    settings.includeScores = true;
+
     const AnalysisResult result =
         analyzer.analyze(mono.data(), mono.size(),
                         static_cast<double>(buffer.sampleRate), settings);
@@ -1229,6 +1240,13 @@ int commandSilence(const Options& options) {
         std::cerr << "Errore: " << result.error << "\n";
         return 1;
     }
+
+    if (result.frameLevelDb.empty()) {
+        std::cerr << "Errore: il livello per frame non e' stato calcolato "
+                     "(nessun frame analizzato).\n";
+        return 1;
+    }
+
     SilenceGateConfig config;
     if (options.silenceThresholdDb < 0.0f) config.thresholdDb = options.silenceThresholdDb;
     if (options.silenceHysteresisDb >= 0.0f) config.hysteresisDb = options.silenceHysteresisDb;

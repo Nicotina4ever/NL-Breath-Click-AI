@@ -65,3 +65,31 @@ add_test(NAME bc_document_tests COMMAND bc_document_tests)
 set_tests_properties(bc_document_tests PROPERTIES
     WORKING_DIRECTORY "$<TARGET_FILE_DIR:bc_document_tests>"
     TIMEOUT 600)
+
+# ---------------------------------------------------------------------------
+#  Rilevatore di silenzio con isteresi
+# ---------------------------------------------------------------------------
+add_executable(bc_silence_tests test_silence.cpp)
+
+target_include_directories(bc_silence_tests PRIVATE
+    "${CMAKE_SOURCE_DIR}"
+    "${CMAKE_SOURCE_DIR}/core/include")
+
+target_link_libraries(bc_silence_tests PRIVATE ai_breathclick_core)
+
+if(MSVC)
+    target_link_options(bc_silence_tests PRIVATE "/WHOLEARCHIVE:ai_breathclick_core")
+endif()
+
+set_target_properties(bc_silence_tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+    FOLDER "tests")
+
+bc_deploy_runtime_dependencies(bc_silence_tests)
+
+add_test(NAME bc_silence_tests COMMAND bc_silence_tests)
+set_tests_properties(bc_silence_tests PROPERTIES
+    WORKING_DIRECTORY "$<TARGET_FILE_DIR:bc_silence_tests>"
+    TIMEOUT 120)
