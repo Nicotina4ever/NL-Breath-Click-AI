@@ -52,6 +52,9 @@ struct Options {
     std::string output;
     std::string csvPath;
     std::string jsonPath;
+    // Formato delle regioni (lo stesso che scrive il Python con l'AI):
+    // e' l'unico che legge lo script Lua di REAPER.
+    std::string regioniPath;
     std::string scoreDumpPath;
     std::string modelPath;
     // Profilo di rilevamento (cartella sotto models\)).
@@ -170,6 +173,8 @@ bool parseArgs(int argc, char** argv, Options& options, std::string& command) {
             if (!nextValue(options.ortDir)) { options.parseError = "--ort-dir richiede un percorso"; return false; }
         } else if (argument == "--csv") {
             if (!nextValue(options.csvPath)) { options.parseError = "--csv richiede un percorso"; return false; }
+        } else if (argument == "--regioni") {
+            if (!nextValue(options.regioniPath)) { options.parseError = "--regioni richiede un percorso"; return false; }
         } else if (argument == "--json") {
             if (!nextValue(options.jsonPath)) { options.parseError = "--json richiede un percorso"; return false; }
         } else if (argument == "--dump-scores") {
@@ -799,6 +804,42 @@ int commandAnalyze(const Options& options) {
     if (!options.jsonPath.empty()) {
         if (writeJson(options.jsonPath, options.input, result, deviceLabel, &error)) {
             std::cout << "JSON salvato     : " << options.jsonPath << "\n";
+        } else {
+            std::cerr << "Avviso: " << error << "\n";
+        }
+    }
+
+    // ------------------------------------------------------------------
+    //  Formato "regioni": lo stesso che produce il Python con l'AI.
+    //
+    //  Serve allo script Lua di REAPER, che deve leggere UN formato solo
+    //  indipendentemente da quale rilevatore ha girato. Cosi' il DSP e la
+    //  rete neurale sono intercambiabili dal punto di vista di chi consuma.
+    // ------------------------------------------------------------------
+    if (!options.regioniPath.empty()) {
+        AiRegions regioni;
+        regioni.version = 1;
+        regioni.sourceFile = options.input;
+        regioni.sampleRate = static_cast<int>(result.sampleRate);
+        regioni.samples = result.totalSamples;
+        regioni.durationSeconds = result.sampleRate > 0.0
+            ? static_cast<double>(result.totalSamples) / result.sampleRate
+            : 0.0;
+        regioni.source = "dsp";
+
+        for (const Detection& d : result.detections) {
+            AiRegion r;
+            r.kind = (d.kind == DetectionKind::Click) ? AiRegion::Kind::Click
+                                                      : AiRegion::Kind::Breath;
+            r.startSeconds = d.startSeconds(result.sampleRate);
+            r.endSeconds = d.endSeconds(result.sampleRate);
+            r.confidence = d.peakScore;
+            regioni.regions.push_back(r);
+        }
+
+        if (writeAiRegions(options.regioniPath, regioni, &error)) {
+            std::cout << "Regioni salvate  : " << options.regioniPath
+                      << "  (" << regioni.regions.size() << ")\n";
         } else {
             std::cerr << "Avviso: " << error << "\n";
         }

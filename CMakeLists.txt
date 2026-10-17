@@ -42,8 +42,21 @@ endif()
 # ============================================================================
 #  Opzioni
 # ============================================================================
-option(BC_BUILD_VST3      "Compila il plugin VST3"                       ON)
-option(BC_BUILD_REAPER    "Compila l'estensione REAPER"                  ON)
+# ---------------------------------------------------------------------------
+#  VST3 ed estensione REAPER: SPENTI per default.
+#
+#  Non perche' non funzionino, ma perche' non servono piu' al flusso normale.
+#
+#  L'estensione viene caricata da REAPER a OGNI avvio, anche quando non la si
+#  usa. L'integrazione con REAPER ora si fa con gli script Lua in reaper_lua/:
+#  sono file di testo, REAPER li legge solo quando lanci l'azione, e il modello
+#  AI non entra mai in REAPER perche' gira in un processo separato.
+#
+#  Il VST3 serve solo per un'analisi in tempo reale, che non e' il caso d'uso.
+#  Chi vuole provarli li accende con -DBC_BUILD_VST3=ON -DBC_BUILD_REAPER=ON.
+# ---------------------------------------------------------------------------
+option(BC_BUILD_VST3      "Compila il plugin VST3 (non necessario)"      OFF)
+option(BC_BUILD_REAPER    "Compila l'estensione REAPER (non necessaria)" OFF)
 option(BC_BUILD_CLI       "Compila la CLI offline"                       ON)
 option(BC_BUILD_EDITOR    "Compila l'editor waveform"                    ON)
 option(BC_BUILD_TESTS     "Compila i test"                               ON)

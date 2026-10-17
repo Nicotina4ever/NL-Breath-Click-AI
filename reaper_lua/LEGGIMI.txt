@@ -1,0 +1,118 @@
+============================================================================
+  BreathClick per REAPER - script Lua
+============================================================================
+
+PERCHE' SCRIPT LUA E NON UN'ESTENSIONE
+---------------------------------------
+Un'estensione (DLL in UserPlugins) viene caricata da REAPER a OGNI avvio,
+anche quando non la usi. Questi script sono file di testo: REAPER li legge
+solo quando lanci l'azione.
+
+Il modello AI non entra MAI in REAPER: gira in un processo separato (la CLI),
+che muore appena ha finito liberando tutta la memoria.
+
+Risultato: a REAPER appena aperto, BreathClick pesa ZERO.
+
+
+INSTALLAZIONE
+-------------
+1. Copia questa cartella dove preferisci
+   (per esempio  C:\Programmi\BreathClick\reaper_lua )
+
+2. Apri BreathClick_config.lua con Blocco note e controlla i percorsi:
+       C.cli       = la CLI che fa l'analisi
+       C.python    = Python (serve solo se usi il rilevamento AI)
+       C.script_ai = lo script dell'AI (idem)
+
+3. In REAPER:
+       Azioni -> Mostra elenco azioni
+       (in basso) ReaScript: Carica...
+       scegli BreathClick_Analizza.lua
+       Ripeti per gli altri script che ti servono.
+
+4. Nella lista azioni, seleziona uno script e premi "Aggiungi..." sotto
+   "Scorciatoie" per assegnargli un tasto.
+
+
+GLI SCRIPT
+----------
+  BreathClick_Analizza.lua   analizza l'item e crea le regioni
+  BreathClick_Dimezza.lua    accorcia i fiati e chiude il buco
+  BreathClick_Taglia.lua     toglie i fiati e chiude il buco
+  BreathClick_Pulisci.lua    cancella le regioni BreathClick
+  BreathClick_lib.lua        funzioni condivise (non si lancia da solo)
+  BreathClick_config.lua     configurazione (l'unico da modificare)
+
+
+FLUSSO DI LAVORO TIPICO
+-----------------------
+1. Seleziona l'item del voice over
+2. BreathClick_Analizza        -> compaiono le regioni arancioni (fiati)
+                                  e rosse (click)
+3. Ascolta e correggi a mano: sposta o cancella le regioni sbagliate
+4. BreathClick_Dimezza         -> i fiati dimezzati, il resto scorre indietro
+   oppure
+   BreathClick_Taglia          -> i fiati tolti del tutto
+5. Ctrl+Z annulla tutto, come sempre
+
+Le correzioni manuali fatte al passo 3 sono il materiale con cui si
+addestra il modello: sono quelle che dicono al programma dove ha sbagliato.
+
+
+SORGENTE DELL'ANALISI
+---------------------
+In BreathClick_config.lua:
+
+  C.sorgente = "dsp"   rilevamento incorporato.
+                       Veloce, sempre disponibile, leggero.
+                       Fa parte del pacchetto base.
+
+  C.sorgente = "ai"    rete neurale Respiro-en.
+                       Piu' preciso sui casi difficili (fiati poco
+                       energetici, materiale gia' trattato).
+                       Richiede il pacchetto con l'AI: circa 1 GB fra
+                       Python e PyTorch.
+
+Si possono tenere entrambi e cambiare quando serve.
+
+
+UNA COSA DA SAPERE
+------------------
+Mentre la CLI analizza, REAPER resta fermo: ExecProcess aspetta la fine del
+processo. Per un file da 20 secondi sono un paio di secondi, per uno da
+4 minuti circa cinque.
+
+Non e' un difetto aggirabile: REAPER non offre un modo per lanciare un
+processo e continuare. Meglio saperlo prima che sembri un blocco.
+
+Sopra i 2 minuti lo script chiede conferma prima di partire.
+
+
+SE QUALCOSA NON VA
+------------------
+Non trovo la CLI
+    Apri BreathClick_config.lua e correggi C.cli.
+    Il percorso deve essere completo e fra [[ ]] (per esempio
+    [[C:\Programmi\BreathClick\bc_cli.exe]]).
+
+L'analisi esce con un codice diverso da 0
+    Il messaggio mostra il comando esatto che e' stato eseguito:
+    incollalo in un prompt dei comandi per vedere l'errore vero.
+
+"l'item ha velocita' x.xxx"
+    L'item e' rallentato o accelerato. I tempi del file non corrispondono
+    piu' a quelli della timeline, quindi le regioni finirebbero nel posto
+    sbagliato. Porta la velocita' a 1.0 e riprova.
+
+"nessuna regione di fiato"
+    Prima va lanciato BreathClick_Analizza.
+
+Le regioni sono nel posto sbagliato
+    Se hai spostato l'item DOPO l'analisi, le regioni non lo seguono.
+    Rilancia l'analisi.
+
+
+DISINSTALLAZIONE
+----------------
+Cancella questa cartella e, se vuoi, gli script dalla lista azioni di REAPER.
+Non viene installato niente altrove: nessuna DLL, nessuna voce di registro.
