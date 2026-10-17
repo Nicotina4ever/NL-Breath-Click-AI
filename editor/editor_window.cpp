@@ -633,3 +633,1199 @@ void EditorWindow::createMenus() {
         {MF_STRING, EditorCommand::kFadeSet, L"Applica fade di ingresso e uscita (50 ms)"},
         {MF_STRING, EditorCommand::kFadeClear, L"Rimuovi i fade"}};
 
+    const MenuEntry helpEntries[] = {
+        {MF_STRING, EditorCommand::kHelpShortcuts, L"Tasti e scorciatoie\tF1"},
+        {MF_SEPARATOR, 0, nullptr},
+        {MF_STRING, EditorCommand::kHelpAbout, L"Informazioni su BreathClick"}};
+
+    AppendMenuW(mainMenu_, MF_POPUP,
+                reinterpret_cast<UINT_PTR>(buildMenu(fileEntries,
+                                                     std::size(fileEntries))),
+                L"File");
+    AppendMenuW(mainMenu_, MF_POPUP,
+                reinterpret_cast<UINT_PTR>(buildMenu(editEntries,
+                                                     std::size(editEntries))),
+                L"Modifica");
+    AppendMenuW(mainMenu_, MF_POPUP,
+                reinterpret_cast<UINT_PTR>(buildMenu(detectEntries,
+                                                     std::size(detectEntries))),
+                L"Rilevamento");
+    AppendMenuW(mainMenu_, MF_POPUP,
+                reinterpret_cast<UINT_PTR>(buildMenu(regionEntries,
+                                                     std::size(regionEntries))),
+                L"Regione");
+    AppendMenuW(mainMenu_, MF_POPUP,
+                reinterpret_cast<UINT_PTR>(buildMenu(viewEntries,
+                                                     std::size(viewEntries))),
+                L"Vista");
+    AppendMenuW(mainMenu_, MF_POPUP,
+                reinterpret_cast<UINT_PTR>(buildMenu(fadeEntries,
+                                                     std::size(fadeEntries))),
+                L"Fade");
+    AppendMenuW(mainMenu_, MF_POPUP,
+                reinterpret_cast<UINT_PTR>(buildMenu(helpEntries,
+                                                     std::size(helpEntries))),
+                L"Aiuto");
+
+    // Lo stesso elenco delle regioni serve al menu contestuale del tasto
+    // destro sulla forma d'onda. Si costruisce una volta sola e si riusa:
+    // le voci sono identiche, e duplicarle significherebbe doverle
+    // aggiornare in due posti.
+    regionMenu_ = buildMenu(regionEntries, std::size(regionEntries));
+
+    SetMenu(window_, mainMenu_);
+}
+
+// ---------------------------------------------------------------------------
+//  Disposizione dei controlli
+// ---------------------------------------------------------------------------
+void EditorWindow::layoutChildren() {
+    RECT client = {};
+    GetClientRect(window_, &client);
+
+    const int width = client.right;
+    const int height = client.bottom;
+
+    // Il cursore non deve finire sotto i pulsanti: Stop arriva a x=756
+    // (596 + 96 + 4 + 60), e con 700 il cursore ci passava sopra. Si vedevano
+    // due controlli sovrapposti e il clic sulla parte sinistra del cursore
+    // poteva finire sul pulsante.
+    const int gainLeft = std::max(770, width - 420);
+    MoveWindow(gainLabel_, gainLeft, 4, 200, 16, TRUE);
+    MoveWindow(gainValue_, gainLeft + 240, 4, 90, 16, TRUE);
+    MoveWindow(gainSlider_, gainLeft, 18, 340, 22, TRUE);
+
+    const int waveTop = kToolbarHeight;
+    const int waveHeight = std::max(40, height - kToolbarHeight - kStatusHeight);
+    MoveWindow(view_.handle(), 0, waveTop, width, waveHeight, TRUE);
+    MoveWindow(statusBar_, 8, height - kStatusHeight + 2, std::max(100, width - 16), 18, TRUE);
+}
+
+// ---------------------------------------------------------------------------
+//  Ciclo dei messaggi
+// ---------------------------------------------------------------------------
+int EditorWindow::runMessageLoop() {
+    // ---------------------------------------------------------------------
+    //  TABELLA DEGLI ACCELERATORI
+    //
+    //  I tasti sono gestiti anche dentro la vista onda, che li riceve pero'
+    //  soltanto se ha il fuoco. Dopo aver premuto un pulsante il fuoco sta
+    //  sul pulsante, quindi Ctrl+A, Canc e spazio non facevano NULLA:
+    //  l'utente premeva i tasti e non succedeva niente.
+    //
+    //  La tabella li rende validi da qualunque punto della finestra. E' il
+    //  modo previsto da Windows, e non dipende da dove sta il fuoco.
+    // ---------------------------------------------------------------------
+    ACCEL acceleratori[] = {
+        {FVIRTKEY | FCONTROL, 'A', EditorCommand::kEditSelectAll},
+        {FVIRTKEY | FCONTROL, 'X', EditorCommand::kEditCut},
+        {FVIRTKEY, VK_DELETE, EditorCommand::kEditDeleteSelection},
+        {FVIRTKEY | FCONTROL, 'Z', EditorCommand::kEditUndo},
+        {FVIRTKEY | FCONTROL | FSHIFT, 'Z', EditorCommand::kEditRedo},
+        {FVIRTKEY | FCONTROL, 'Y', EditorCommand::kEditRedo},
+        {FVIRTKEY | FCONTROL, 'S', EditorCommand::kFileSaveAs},
+        {FVIRTKEY | FCONTROL, 'O', EditorCommand::kFileOpen},
+        {FVIRTKEY | FCONTROL, 'E', EditorCommand::kFileExport},
+        {FVIRTKEY | FCONTROL, 'R', EditorCommand::kAnalyze},
+        {FVIRTKEY, VK_SPACE, EditorCommand::kTransportPlay},
+        {FVIRTKEY, VK_ESCAPE, EditorCommand::kEditDeselect},
+        {FVIRTKEY, VK_F1, EditorCommand::kHelpShortcuts},
+    };
+
+    HACCEL tabella = CreateAcceleratorTableW(
+        acceleratori, static_cast<int>(std::size(acceleratori)));
+
+    MSG message = {};
+    while (GetMessageW(&message, nullptr, 0, 0)) {
+        // TranslateAcceleratorW intercetta la combinazione e la manda come
+        // WM_COMMAND alla finestra: la scorciatoia funziona anche se il fuoco
+        // e' su un pulsante o su un campo di testo.
+        if (tabella && TranslateAcceleratorW(window_, tabella, &message)) {
+            continue;
+        }
+        TranslateMessage(&message);
+        DispatchMessageW(&message);
+    }
+
+    if (tabella) {
+        DestroyAcceleratorTable(tabella);
+    }
+    return static_cast<int>(message.wParam);
+}
+
+// ---------------------------------------------------------------------------
+//  Messaggi della finestra
+// ---------------------------------------------------------------------------
+LRESULT EditorWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) {
+    switch (message) {
+        case WM_CREATE:
+            createChildren();
+            createMenus();
+            // La testina si aggiorna spesso, il rendering differito meno: sono
+            // due cose diverse e due timer diversi.
+            SetTimer(window_, kTimerPlayhead, 40, nullptr);
+            SetTimer(window_, kTimerRender, 180, nullptr);
+            refreshDeviceStatus();
+            updateTitle();
+            updateStatusBar();
+            updateCommandState();
+            layoutChildren();
+            return 0;
+
+        case WM_SIZE:
+            layoutChildren();
+            return 0;
+
+        case WM_COMMAND:
+            onCommand(static_cast<int>(LOWORD(wParam)));
+            return 0;
+
+        case WM_HSCROLL:
+            // Il cursore del guadagno manda WM_HSCROLL al genitore, non
+            // WM_COMMAND. Si traduce in un comando per avere un solo percorso.
+            if (reinterpret_cast<HWND>(lParam) == gainSlider_) {
+                const int posizione =
+                    static_cast<int>(SendMessageW(gainSlider_, TBM_GETPOS, 0, 0));
+                const float db = -static_cast<float>(posizione) / 10.0f;
+                document_.setMasterGainDb(db);
+
+                wchar_t etichetta[32] = {};
+                swprintf(etichetta, 32, L"%.1f dB", static_cast<double>(db));
+                SetWindowTextW(gainValue_, etichetta);
+
+                markDocumentChanged(false);
+            }
+            return 0;
+
+        case WM_TIMER:
+            if (wParam == kTimerPlayhead) {
+                if (player_.isPlaying()) {
+                    view_.setPlayhead(player_.position());
+                }
+                return 0;
+            }
+            if (wParam == kTimerRender) {
+                renderIfNeeded(false);
+                return 0;
+            }
+            return 0;
+
+        case WM_CONTEXTMENU: {
+            const int x = GET_X_LPARAM(lParam);
+            const int y = GET_Y_LPARAM(lParam);
+            onContextMenu(x, y);
+            return 0;
+        }
+
+        case WM_ERASEBKGND: {
+            HDC dc = reinterpret_cast<HDC>(wParam);
+            RECT client = {};
+            GetClientRect(window_, &client);
+            FillRect(dc, &client, backgroundBrush_);
+            return 1;
+        }
+
+        case WM_CLOSE:
+            // Si chiude senza domande.
+            //
+            // Chiedere conferma sembrerebbe piu' prudente, ma qui non c'e'
+            // niente da perdere: l'audio originale non viene mai toccato, e
+            // le regioni si rifanno con un'analisi. Una finestra di conferma
+            // che compare a ogni chiusura e' solo un fastidio in piu'.
+            DestroyWindow(window_);
+            return 0;
+
+        case WM_DESTROY:
+            KillTimer(window_, kTimerPlayhead);
+            KillTimer(window_, kTimerRender);
+            player_.stop();
+            PostQuitMessage(0);
+            return 0;
+
+        default:
+            break;
+    }
+
+    return DefWindowProcW(window_, message, wParam, lParam);
+}
+
+// ---------------------------------------------------------------------------
+//  Titolo e barra di stato
+// ---------------------------------------------------------------------------
+void EditorWindow::updateTitle() {
+    std::wstring titolo = L"BreathClick Editor";
+
+    if (document_.isLoaded()) {
+        titolo += L" - ";
+        titolo += toWide(document_.displayName());
+
+        // L'asterisco e' il segnale convenzionale di "modifiche non salvate".
+        if (document_.isModified()) {
+            titolo += L" *";
+        }
+    }
+
+    SetWindowTextW(window_, titolo.c_str());
+}
+
+void EditorWindow::updateStatusBar() {
+    // Il formato conta: i test leggono la durata da qui con
+    // /(\d+\.\d+) s/ e verificano che il dimezzamento la riduca.
+    std::string testo;
+
+    if (!document_.isLoaded()) {
+        testo = "Nessun file aperto";
+        if (!statusMessage_.empty()) {
+            testo += "  |  " + statusMessage_;
+        }
+        SetWindowTextW(statusBar_, toWide(testo).c_str());
+        return;
+    }
+
+    testo += document_.displayName();
+    // formatSeconds restituisce gia' "6.400 s": aggiungere " s" qui produceva
+    // "6.400 s s" nella barra di stato.
+    testo += "  |  " + formatSeconds(document_.durationSeconds());
+    testo += "  |  " + std::to_string(document_.sampleRate()) + " Hz";
+    testo += "  |  " + std::to_string(document_.channels()) + " canali";
+
+    if (view_.hasSelection()) {
+        testo += "  |  selezione ";
+        testo += formatTimecode(static_cast<double>(view_.selectionStart()) /
+                                std::max(1, document_.sampleRate()));
+        testo += " - ";
+        testo += formatTimecode(static_cast<double>(view_.selectionEnd()) /
+                                std::max(1, document_.sampleRate()));
+        testo += " (" +
+                 formatSeconds(static_cast<double>(view_.selectionEnd() -
+                                                  view_.selectionStart()) /
+                               std::max(1, document_.sampleRate())) +
+                 ")";
+    }
+
+    int respiri = 0;
+    int click = 0;
+    for (const EditRegion& regione : document_.regions()) {
+        if (regione.kind == DetectionKind::Breath) {
+            ++respiri;
+        } else {
+            ++click;
+        }
+    }
+
+    testo += "  |  regioni: " + std::to_string(document_.regions().size());
+    testo += "  |  " + std::to_string(respiri) + " respiri, " +
+             std::to_string(click) + " click";
+
+    if (!deviceStatus_.empty()) {
+        testo += "  |  " + deviceStatus_;
+    }
+    if (!statusMessage_.empty()) {
+        testo += "  |  " + statusMessage_;
+    }
+
+    SetWindowTextW(statusBar_, toWide(testo).c_str());
+}
+
+void EditorWindow::setStatusMessage(const std::string& message) {
+    statusMessage_ = message;
+    updateStatusBar();
+}
+
+void EditorWindow::refreshDeviceStatus() {
+    // Il rilevamento e' DSP puro: nessun modello, nessuna GPU. La riga lo dice
+    // esplicitamente perche' in passato il programma poteva usare ONNX e la
+    // differenza contava.
+    deviceStatus_ = "CPU (solo DSP)";
+}
+
+void EditorWindow::markDocumentChanged(bool rebuildPeaks) {
+    documentDirty_ = true;
+    renderPending_ = true;
+    view_.refreshDocument(rebuildPeaks);
+    updateTitle();
+    updateCommandState();
+    updateStatusBar();
+}
+
+void EditorWindow::renderIfNeeded(bool force) {
+    if (!document_.isLoaded()) return;
+    if (!renderPending_ && !force) return;
+
+    // Sostituire il buffer mentre si suona provocherebbe un salto: si aspetta
+    // che la riproduzione finisca o venga fermata.
+    if (player_.isPlaying()) return;
+
+    renderPending_ = false;
+
+    auto rendered = std::make_shared<AudioBuffer>(document_.render(editSettings_));
+    const int64_t frames = static_cast<int64_t>(rendered->samples.size()) /
+                           std::max(1, rendered->channels);
+
+    if (ensurePlayerOpen()) {
+        // Il costruttore di alias tiene vivo il buffer completo finche' il
+        // lettore usa i campioni: senza di esso il vettore verrebbe liberato
+        // appena `rendered` esce di scena.
+        player_.setAudio(std::shared_ptr<const std::vector<float>>(rendered,
+                                                                  &rendered->samples),
+                         frames);
+    }
+
+    renderedAudio_ = std::shared_ptr<const std::vector<float>>(rendered, &rendered->samples);
+    view_.refreshGainCurve();
+}
+
+bool EditorWindow::ensurePlayerOpen() {
+    if (!document_.isLoaded()) return false;
+
+    std::string error;
+    if (!player_.open(document_.sampleRate(), std::min(2, document_.channels()), &error)) {
+        static bool warned = false;
+        if (!warned) {
+            setStatusMessage("Riproduzione non disponibile: " + error);
+            warned = true;
+        }
+        return false;
+    }
+    return true;
+}
+
+// ---------------------------------------------------------------------------
+//  Stato dei comandi
+// ---------------------------------------------------------------------------
+void EditorWindow::updateCommandState() {
+    const bool caricato = document_.isLoaded();
+    const bool selezione = caricato && view_.hasSelection();
+    const bool modificabile = caricato;
+
+    // I pulsanti della barra non sono voci di menu: vanno abilitati a mano,
+    // altrimenti restano attivi anche senza file aperto e cliccarli non fa
+    // nulla (o peggio).
+    EnableWindow(openButton_, TRUE);
+    EnableWindow(saveButton_, modificabile ? TRUE : FALSE);
+    EnableWindow(exportButton_, modificabile ? TRUE : FALSE);
+    EnableWindow(analyzeButton_, modificabile ? TRUE : FALSE);
+    EnableWindow(settingsButton_, TRUE);
+    EnableWindow(playButton_, modificabile ? TRUE : FALSE);
+    EnableWindow(stopButton_, modificabile ? TRUE : FALSE);
+
+    auto abilita = [this](int id, bool stato) {
+        EnableMenuItem(mainMenu_, static_cast<UINT>(id),
+                       MF_BYCOMMAND | (stato ? MF_ENABLED : MF_GRAYED));
+    };
+
+    abilita(EditorCommand::kFileSaveAs, modificabile);
+    abilita(EditorCommand::kFileExport, modificabile);
+    abilita(EditorCommand::kAnalyze, modificabile);
+    abilita(EditorCommand::kAnalyzeSettings, TRUE);
+    abilita(EditorCommand::kClearRegions, caricato);
+    abilita(EditorCommand::kEditUndo, caricato && document_.canUndo());
+    abilita(EditorCommand::kEditRedo, caricato && document_.canRedo());
+    abilita(EditorCommand::kEditSelectAll, caricato);
+    abilita(EditorCommand::kEditDeselect, selezione);
+    abilita(EditorCommand::kEditDeleteSelection, selezione);
+    abilita(EditorCommand::kEditCut, selezione);
+    abilita(EditorCommand::kEditSilenceSelection, selezione);
+    abilita(EditorCommand::kEditCropToSelection, selezione);
+
+    const int regione = view_.selectedRegion();
+    const bool c_e_regione = caricato && regione >= 0 &&
+                             regione < static_cast<int>(document_.regions().size());
+    abilita(EditorCommand::kRegionDelete, c_e_regione);
+    abilita(EditorCommand::kRegionToggleEnabled, c_e_regione);
+    abilita(EditorCommand::kRegionSetBreath, c_e_regione);
+    abilita(EditorCommand::kRegionSetClick, c_e_regione);
+    abilita(EditorCommand::kRegionGainDown, c_e_regione);
+    abilita(EditorCommand::kRegionGainUp, c_e_regione);
+    abilita(EditorCommand::kRegionGainReset, c_e_regione);
+    abilita(EditorCommand::kRegionRepairToggle, c_e_regione);
+    abilita(EditorCommand::kRegionAddAtSelection, selezione);
+
+    // Il dimezzamento agisce su TUTTI i fiati, non su una regione: serve
+    // almeno un fiato perche' abbia senso.
+    int fiati = 0;
+    for (const EditRegion& r : document_.regions()) {
+        if (r.kind == DetectionKind::Breath) ++fiati;
+    }
+    abilita(EditorCommand::kRegionShortenHalf, fiati > 0);
+    abilita(EditorCommand::kRegionShortenThird, fiati > 0);
+    abilita(EditorCommand::kRegionShortenQuarter, fiati > 0);
+
+    abilita(EditorCommand::kTransportPlay, caricato);
+    abilita(EditorCommand::kTransportPlaySelection, selezione);
+    abilita(EditorCommand::kTransportStop, caricato);
+    abilita(EditorCommand::kGoToStart, caricato);
+    abilita(EditorCommand::kGoToEnd, caricato);
+    abilita(EditorCommand::kFadeSet, caricato);
+    abilita(EditorCommand::kFadeClear, caricato);
+
+    DrawMenuBar(window_);
+}
+
+// ---------------------------------------------------------------------------
+//  Dispatch dei comandi
+// ---------------------------------------------------------------------------
+void EditorWindow::onCommand(int commandId) {
+    // I comandi che la vista manda come WM_COMMAND hanno gia' il loro id.
+    switch (commandId) {
+        // --- file ---------------------------------------------------------
+        case EditorCommand::kFileOpen: commandOpen(); break;
+        case EditorCommand::kFileSaveAs: commandSaveAs(); break;
+        case EditorCommand::kFileExport: commandExport(); break;
+        case EditorCommand::kFileExit: PostMessageW(window_, WM_CLOSE, 0, 0); break;
+
+        // --- modifica -----------------------------------------------------
+        case EditorCommand::kEditUndo: commandUndo(); break;
+        case EditorCommand::kEditRedo: commandRedo(); break;
+        case EditorCommand::kEditDeleteSelection: commandDeleteSelection(); break;
+        case EditorCommand::kEditCut: commandCutSelection(); break;
+        case EditorCommand::kEditSilenceSelection: commandSilenceSelection(); break;
+        case EditorCommand::kEditCropToSelection: commandCropToSelection(); break;
+        case EditorCommand::kEditSelectAll: commandSelectAll(); break;
+        case EditorCommand::kEditDeselect:
+            view_.clearSelection();
+            updateStatusBar();
+            updateCommandState();
+            break;
+        case EditorCommand::kEditInsertSilence: commandInsertSilence(); break;
+
+        // --- rilevamento --------------------------------------------------
+        case EditorCommand::kAnalyze: commandAnalyze(); break;
+        case EditorCommand::kAnalyzeSettings: commandDetectionSettings(); break;
+        case EditorCommand::kClearRegions:
+            document_.clearRegions();
+            view_.setSelectedRegion(-1);
+            view_.refreshDocument(false);
+            setStatusMessage("regioni cancellate");
+            updateTitle();
+            updateCommandState();
+            break;
+
+        // --- regioni ------------------------------------------------------
+        case EditorCommand::kRegionDelete: commandRegionDelete(); break;
+        case EditorCommand::kRegionToggleEnabled: commandRegionToggleEnabled(); break;
+        case EditorCommand::kRegionSetBreath:
+            commandRegionSetKind(DetectionKind::Breath);
+            break;
+        case EditorCommand::kRegionSetClick:
+            commandRegionSetKind(DetectionKind::Click);
+            break;
+        case EditorCommand::kRegionGainDown: commandRegionGain(-3.0f); break;
+        case EditorCommand::kRegionGainUp: commandRegionGain(3.0f); break;
+        case EditorCommand::kRegionGainReset: commandRegionGainReset(); break;
+        case EditorCommand::kRegionRepairToggle: commandRegionToggleRepair(); break;
+        case EditorCommand::kRegionAddAtSelection: commandRegionAddAtSelection(); break;
+        case EditorCommand::kRegionShortenHalf: commandShortenRegions(0.5f); break;
+        case EditorCommand::kRegionShortenThird: commandShortenRegions(0.34f); break;
+        case EditorCommand::kRegionShortenQuarter: commandShortenRegions(0.25f); break;
+
+        // --- vista --------------------------------------------------------
+        case EditorCommand::kViewZoomIn: commandZoomIn(); break;
+        case EditorCommand::kViewZoomOut: commandZoomOut(); break;
+        case EditorCommand::kViewZoomFit: commandZoomFit(); break;
+        case EditorCommand::kViewZoomSelection: commandZoomSelection(); break;
+
+        // --- trasporto ----------------------------------------------------
+        case EditorCommand::kTransportPlay: commandPlay(); break;
+        case EditorCommand::kTransportPlaySelection: commandPlaySelection(); break;
+        case EditorCommand::kTransportStop: commandStop(); break;
+        case EditorCommand::kGoToStart: commandGoToStart(); break;
+        case EditorCommand::kGoToEnd: commandGoToEnd(); break;
+
+        // --- fade e aiuto -------------------------------------------------
+        case EditorCommand::kFadeSet: commandFade(); break;
+        case EditorCommand::kFadeClear: commandClearFade(); break;
+        case EditorCommand::kHelpShortcuts: commandShowShortcuts(); break;
+        case EditorCommand::kHelpAbout: commandAbout(); break;
+
+        default:
+            break;
+    }
+}
+
+void EditorWindow::onContextMenu(int screenX, int screenY) {
+    if (!regionMenu_) return;
+
+    // Tasto destro sopra la forma d'onda: si apre l'elenco delle regioni.
+    // Il menu e' lo stesso del menu principale, non una copia.
+    POINT punto = {screenX, screenY};
+    if (screenX == -1 && screenY == -1) {
+        // Tastiera (menu contestuale): lo si apre sotto la testina.
+        RECT finestra = {};
+        GetWindowRect(window_, &finestra);
+        punto.x = finestra.left + 40;
+        punto.y = finestra.top + kToolbarHeight + 40;
+    }
+    TrackPopupMenu(regionMenu_, TPM_RIGHTBUTTON, punto.x, punto.y, 0, window_, nullptr);
+}
+
+// ---------------------------------------------------------------------------
+//  Apertura e salvataggio
+// ---------------------------------------------------------------------------
+void EditorWindow::openInitialFile(const std::string& path) {
+    if (!path.empty()) {
+        loadFile(path);
+    }
+}
+
+std::string EditorWindow::askOpenPath() {
+    wchar_t percorso[MAX_PATH] = {};
+
+    OPENFILENAMEW dialogo = {};
+    dialogo.lStructSize = sizeof(dialogo);
+    dialogo.hwndOwner = window_;
+    dialogo.lpstrFilter =
+        L"Audio Wave (*.wav)\0*.wav\0Tutti i file (*.*)\0*.*\0";
+    dialogo.lpstrFile = percorso;
+    dialogo.nMaxFile = MAX_PATH;
+    dialogo.lpstrTitle = L"Apri un file audio";
+    dialogo.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY;
+
+    if (!GetOpenFileNameW(&dialogo)) {
+        return {};
+    }
+    return toUtf8(percorso);
+}
+
+std::string EditorWindow::askSavePath(const char* defaultExtension) {
+    wchar_t percorso[MAX_PATH] = {};
+
+    OPENFILENAMEW dialogo = {};
+    dialogo.lStructSize = sizeof(dialogo);
+    dialogo.hwndOwner = window_;
+    dialogo.lpstrFilter =
+        L"Audio Wave (*.wav)\0*.wav\0Tutti i file (*.*)\0*.*\0";
+    dialogo.lpstrFile = percorso;
+    dialogo.nMaxFile = MAX_PATH;
+    dialogo.lpstrTitle = L"Salva con nome";
+    dialogo.lpstrDefExt = defaultExtension ? toWide(defaultExtension).c_str() : L"wav";
+    dialogo.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY;
+
+    // Il nome di partenza suggerisce cosa si sta salvando.
+    const std::string base = defaultExtension ? defaultExtension : "wav";
+    if (document_.isLoaded() && base == "wav") {
+        const std::wstring nome =
+            toWide(document_.displayName()) + L" - corretto.wav";
+        wcsncpy_s(percorso, MAX_PATH, nome.c_str(), _TRUNCATE);
+    }
+
+    if (!GetSaveFileNameW(&dialogo)) {
+        return {};
+    }
+    return toUtf8(percorso);
+}
+
+bool EditorWindow::loadFile(const std::string& path) {
+    std::string error;
+    if (!document_.load(path, &error)) {
+        MessageBoxW(window_, toWide("Impossibile aprire il file:\n\n" + error).c_str(),
+                    L"BreathClick", MB_OK | MB_ICONERROR);
+        setStatusMessage("apertura non riuscita: " + error);
+        return false;
+    }
+
+    player_.stop();
+    statusMessage_.clear();
+    analysisSummary_.clear();
+
+    view_.setDocument(&document_);
+    view_.refreshDocument(true);
+    view_.zoomToFit();
+    view_.setPlayhead(0);
+    view_.clearSelection();
+
+    SetWindowTextW(gainValue_, L"0.0 dB");
+    SendMessageW(gainSlider_, TBM_SETPOS, TRUE, 0);
+
+    updateTitle();
+    updateStatusBar();
+    updateCommandState();
+    renderIfNeeded(true);
+    return true;
+}
+
+void EditorWindow::adoptBuffer(AudioBuffer buffer, const std::string& name) {
+    if (!document_.adopt(std::move(buffer), name)) {
+        setStatusMessage("buffer non adottato");
+        return;
+    }
+
+    player_.stop();
+    statusMessage_.clear();
+    analysisSummary_.clear();
+
+    view_.setDocument(&document_);
+    view_.refreshDocument(true);
+    view_.zoomToFit();
+    view_.setPlayhead(0);
+    view_.clearSelection();
+
+    updateTitle();
+    updateStatusBar();
+    updateCommandState();
+    renderIfNeeded(true);
+}
+
+// ===========================================================================
+//  Comandi: file
+// ===========================================================================
+void EditorWindow::commandOpen() {
+    const std::string percorso = askOpenPath();
+    if (!percorso.empty()) {
+        loadFile(percorso);
+    }
+}
+
+void EditorWindow::commandSaveAs() {
+    if (!document_.isLoaded()) return;
+
+    const std::string percorso = askSavePath("wav");
+    if (percorso.empty()) return;
+
+    std::string error;
+    if (!document_.save(percorso, WavFormat::Pcm24, editSettings_, &error)) {
+        MessageBoxW(window_, toWide("Salvataggio non riuscito:\n\n" + error).c_str(),
+                    L"BreathClick", MB_OK | MB_ICONERROR);
+        return;
+    }
+
+    document_.markSaved();
+    updateTitle();
+    setStatusMessage("salvato in " + percorso);
+}
+
+void EditorWindow::commandExport() {
+    if (!document_.isLoaded()) return;
+
+    const std::string percorso = askSavePath("wav");
+    if (percorso.empty()) return;
+
+    std::string error;
+    if (!document_.save(percorso, WavFormat::Pcm24, editSettings_, &error)) {
+        MessageBoxW(window_, toWide("Esportazione non riuscita:\n\n" + error).c_str(),
+                    L"BreathClick", MB_OK | MB_ICONERROR);
+        return;
+    }
+
+    // L'esportazione produce un file NUOVO: il documento resta com'era e
+    // l'audio originale non viene toccato, per scelta di progetto.
+    setStatusMessage("audio corretto esportato in " + percorso);
+}
+
+// ===========================================================================
+//  Comandi: rilevamento
+// ===========================================================================
+void EditorWindow::commandDetectionSettings() {
+    DetectorSettings copia = detectorSettings_;
+    if (showSettingsDialog(window_, copia)) {
+        detectorSettings_ = copia;
+        setStatusMessage("impostazioni di rilevamento aggiornate");
+    }
+}
+
+void EditorWindow::commandAnalyze() {
+    if (!document_.isLoaded()) return;
+
+    player_.stop();
+
+    const std::vector<float> mono = document_.audio().toMono();
+    OfflineAnalyzer analyzer;
+
+    const ULONGLONG inizio = GetTickCount64();
+    const AnalysisResult risultato =
+        analyzer.analyze(mono.data(), mono.size(),
+                         static_cast<double>(document_.sampleRate()), detectorSettings_);
+    const double trascorso = static_cast<double>(GetTickCount64() - inizio) / 1000.0;
+
+    if (!risultato.error.empty()) {
+        MessageBoxW(window_, toWide("Analisi non riuscita:\n\n" + risultato.error).c_str(),
+                    L"BreathClick", MB_OK | MB_ICONERROR);
+        setStatusMessage("analisi non riuscita: " + risultato.error);
+        return;
+    }
+
+    // Le regioni rilevate sostituiscono quelle precedenti: l'analisi e' una
+    // fotografia del file, non un'aggiunta.
+    document_.setRegionsFromDetections(risultato.detections, editSettings_);
+    view_.setSelectedRegion(-1);
+    view_.refreshDocument(false);
+
+    int respiri = 0;
+    int click = 0;
+    for (const Detection& d : risultato.detections) {
+        if (d.kind == DetectionKind::Breath) {
+            ++respiri;
+        } else {
+            ++click;
+        }
+    }
+
+    char riepilogo[192];
+    snprintf(riepilogo, sizeof(riepilogo),
+             "analisi completata in %.2f s - %d respiri, %d click", trascorso, respiri, click);
+    analysisSummary_ = riepilogo;
+    statusMessage_ = analysisSummary_;
+
+    markDocumentChanged(false);
+    updateStatusBar();
+}
+
+void EditorWindow::commandApplyRegionsToDocument(bool createRegions) {
+    if (!document_.isLoaded()) return;
+
+    if (!createRegions) {
+        document_.clearRegions();
+    } else {
+        commandAnalyze();
+        return;
+    }
+
+    view_.refreshDocument(false);
+    markDocumentChanged(false);
+    setStatusMessage("regioni aggiornate");
+}
+
+// ===========================================================================
+//  Comandi: modifica
+// ===========================================================================
+void EditorWindow::commandUndo() {
+    player_.stop();
+    if (!document_.undo()) return;
+
+    view_.clearSelection();
+    markDocumentChanged(true);
+    setStatusMessage("annullato");
+}
+
+void EditorWindow::commandRedo() {
+    player_.stop();
+    if (!document_.redo()) return;
+
+    view_.clearSelection();
+    markDocumentChanged(true);
+    setStatusMessage("ripristinato");
+}
+
+void EditorWindow::commandDeleteSelection() {
+    if (!view_.hasSelection()) return;
+
+    player_.stop();
+    const int64_t start = view_.selectionStart();
+    const int64_t end = view_.selectionEnd();
+
+    if (!document_.deleteRange(start, end)) return;
+
+    view_.clearSelection();
+    view_.setPlayhead(start);
+    markDocumentChanged(true);
+    setStatusMessage("selezione eliminata e buco chiuso");
+}
+
+void EditorWindow::commandCutSelection() {
+    if (!view_.hasSelection()) return;
+
+    player_.stop();
+    const int64_t start = view_.selectionStart();
+    const int64_t end = view_.selectionEnd();
+    const int64_t inizio = std::max<int64_t>(0, start);
+    const int64_t fine = std::min<int64_t>(end, document_.frameCount());
+
+    // Si tiene una copia dei campioni tagliati. Sul file il risultato e' lo
+    // stesso di "elimina", ma il materiale resta in memoria: e' cio' che
+    // distingue un taglio da una cancellazione.
+    const AudioBuffer& audio = document_.audio();
+    const int canali = std::max(1, audio.channels);
+    tagliato_.assign(static_cast<size_t>(std::max<int64_t>(0, fine - inizio) * canali), 0.0f);
+    for (int64_t f = inizio; f < fine; ++f) {
+        for (int ch = 0; ch < canali; ++ch) {
+            const size_t da = static_cast<size_t>(f * canali + ch);
+            if (da >= audio.samples.size()) continue;
+            tagliato_[static_cast<size_t>((f - inizio) * canali + ch)] = audio.samples[da];
+        }
+    }
+    tagliatoCanali_ = canali;
+
+    if (!document_.deleteRange(start, end)) return;
+
+    view_.clearSelection();
+    view_.setPlayhead(start);
+    markDocumentChanged(true);
+
+    char messaggio[192];
+    snprintf(messaggio, sizeof(messaggio),
+             "tagliati %.3f s - buco chiuso, campioni tenuti in memoria",
+             static_cast<double>(fine - inizio) /
+                 std::max(1, document_.sampleRate()));
+    setStatusMessage(messaggio);
+}
+
+void EditorWindow::commandSilenceSelection() {
+    if (!view_.hasSelection()) return;
+
+    player_.stop();
+    if (!document_.silenceRange(view_.selectionStart(), view_.selectionEnd())) return;
+
+    view_.clearSelection();
+    markDocumentChanged(false);
+    setStatusMessage("selezione silenziata");
+}
+
+void EditorWindow::commandCropToSelection() {
+    if (!view_.hasSelection()) return;
+
+    player_.stop();
+    if (!document_.cropToRange(view_.selectionStart(), view_.selectionEnd())) return;
+
+    view_.clearSelection();
+    view_.setPlayhead(0);
+    view_.zoomToFit();
+    markDocumentChanged(true);
+    setStatusMessage("ritagliato sulla selezione");
+}
+
+void EditorWindow::commandSelectAll() {
+    if (!document_.isLoaded()) return;
+
+    view_.setSelection(0, document_.frameCount());
+    updateStatusBar();
+    updateCommandState();
+}
+
+void EditorWindow::commandInsertSilence() {
+    if (!document_.isLoaded()) return;
+
+    player_.stop();
+    const int64_t campioni =
+        static_cast<int64_t>(insertSilenceSeconds_ * document_.sampleRate());
+    const int64_t posizione =
+        view_.hasSelection() ? view_.selectionStart() : view_.playhead();
+
+    if (!document_.insertSilence(posizione, campioni)) return;
+
+    view_.clearSelection();
+    markDocumentChanged(true);
+
+    char messaggio[128];
+    snprintf(messaggio, sizeof(messaggio), "inseriti %.2f s di silenzio",
+             insertSilenceSeconds_);
+    setStatusMessage(messaggio);
+}
+
+void EditorWindow::commandShowShortcuts() {
+    // Legenda dei tasti. Un messaggio di sistema e' spartano ma si legge e si
+    // copia, e per un elenco di scorciatoie non vale la pena progettare una
+    // finestra.
+    static const wchar_t* testo =
+        L"TASTI E SCORCIATOIE\n"
+        L"\n"
+        L"  SELEZIONE E MODIFICA\n"
+        L"    Trascina sull'onda ....... seleziona un intervallo\n"
+        L"    Ctrl+A ................... seleziona tutto\n"
+        L"    Esc ...................... deseleziona\n"
+        L"    Canc ..................... elimina la selezione e chiude il buco\n"
+        L"    Ctrl+X ................... taglia (uguale, ma tiene i campioni)\n"
+        L"    Ctrl+Z ................... annulla\n"
+        L"    Ctrl+Y  o Ctrl+Shift+Z ... ripristina\n"
+        L"\n"
+        L"  ASCOLTO\n"
+        L"    Spazio ................... avvia / ferma\n"
+        L"    Home / Fine .............. inizio / fine\n"
+        L"    Clic sul righello ........ sposta la testina\n"
+        L"\n"
+        L"  FILE E ANALISI\n"
+        L"    Ctrl+O ................... apri\n"
+        L"    Ctrl+S ................... salva con nome\n"
+        L"    Ctrl+E ................... esporta audio corretto\n"
+        L"    Ctrl+R ................... analizza\n"
+        L"\n"
+        L"  REGIONI\n"
+        L"    Alt+trascina ............. sposta una regione o il suo bordo\n"
+        L"    (senza Alt il trascinamento seleziona sempre)\n"
+        L"\n"
+        L"  VISTA\n"
+        L"    +  /  - .................. ingrandisci / riduci\n"
+        L"    F1 ....................... questa legenda\n";
+
+    MessageBoxW(window_, testo, L"BreathClick - tasti e scorciatoie",
+                MB_OK | MB_ICONINFORMATION);
+}
+
+void EditorWindow::commandAbout() {
+    MessageBoxW(window_,
+                L"BreathClick AI Reducer 3.0.0\n\n"
+                L"Editor per la rimozione di respiri e click dal voice over.\n\n"
+                L"L'audio originale non viene mai modificato: le correzioni\n"
+                L"si applicano su una copia e ogni operazione e' annullabile.\n\n"
+                L"Rilevamento: DSP puro, senza modelli esterni, solo CPU.",
+                L"Informazioni su BreathClick", MB_OK | MB_ICONINFORMATION);
+}
+
+// ===========================================================================
+//  Comandi: regioni
+// ===========================================================================
+void EditorWindow::commandRegionDelete() {
+    const int indice = view_.selectedRegion();
+    if (indice < 0) return;
+
+    // Cancellare un rilevamento e' un'informazione per l'addestramento: dice
+    // che il modello ha sbagliato. Si registra prima di rimuovere.
+    const std::vector<EditRegion>& regioni = document_.regions();
+    if (indice < static_cast<int>(regioni.size())) {
+        const EditRegion& r = regioni[static_cast<size_t>(indice)];
+        document_.recordCorrection(r.kind, r.startSample, r.endSample, false,
+                                   "cancellazione");
+    }
+
+    if (!document_.removeRegion(indice)) return;
+
+    view_.setSelectedRegion(-1);
+    view_.refreshDocument(false);
+    markDocumentChanged(false);
+    setStatusMessage("regione eliminata");
+}
+
+void EditorWindow::commandRegionToggleEnabled() {
+    const int indice = view_.selectedRegion();
+    if (indice < 0 || indice >= static_cast<int>(document_.regions().size())) return;
+
+    const bool attiva = document_.regions()[static_cast<size_t>(indice)].enabled;
+    if (!document_.setRegionEnabled(indice, !attiva)) return;
+
+    view_.refreshDocument(false);
+    markDocumentChanged(false);
+    setStatusMessage(attiva ? "regione disattivata" : "regione attivata");
+}
+
+void EditorWindow::commandRegionSetKind(DetectionKind kind) {
+    const int indice = view_.selectedRegion();
+    if (indice < 0 || indice >= static_cast<int>(document_.regions().size())) return;
+
+    EditRegion regione = document_.regions()[static_cast<size_t>(indice)];
+    regione.kind = kind;
+    if (kind == DetectionKind::Click) {
+        regione.reductionDb = editSettings_.clickReductionDb;
+    } else {
+        regione.reductionDb = editSettings_.breathReductionDb;
+        regione.repair = false;
+    }
+
+    if (!document_.updateRegion(indice, regione)) return;
+
+    view_.refreshDocument(false);
+    markDocumentChanged(false);
+    setStatusMessage(kind == DetectionKind::Breath ? "regione: respiro"
+                                                   : "regione: click");
+}
+
+void EditorWindow::commandRegionGain(float deltaDb) {
+    const int indice = view_.selectedRegion();
+    if (indice < 0 || indice >= static_cast<int>(document_.regions().size())) return;
+
+    EditRegion regione = document_.regions()[static_cast<size_t>(indice)];
+    // L'attenuazione e' <= 0: "di piu'" significa piu' negativa.
+    regione.reductionDb = std::max(-60.0f, std::min(0.0f, regione.reductionDb + deltaDb));
+
+    if (!document_.updateRegion(indice, regione)) return;
+
+    view_.refreshDocument(false);
+    markDocumentChanged(false);
+
+    char messaggio[64];
+    snprintf(messaggio, sizeof(messaggio), "attenuazione: %.1f dB",
+             static_cast<double>(regione.reductionDb));
+    setStatusMessage(messaggio);
+}
+
+void EditorWindow::commandRegionGainReset() {
+    const int indice = view_.selectedRegion();
+    if (indice < 0 || indice >= static_cast<int>(document_.regions().size())) return;
+
+    EditRegion regione = document_.regions()[static_cast<size_t>(indice)];
+    regione.reductionDb = regione.kind == DetectionKind::Breath
+                              ? editSettings_.breathReductionDb
+                              : editSettings_.clickReductionDb;
+
+    if (!document_.updateRegion(indice, regione)) return;
+
+    view_.refreshDocument(false);
+    markDocumentChanged(false);
+    setStatusMessage("attenuazione riportata al valore predefinito");
+}
+
+void EditorWindow::commandRegionToggleRepair() {
+    const int indice = view_.selectedRegion();
+    if (indice < 0 || indice >= static_cast<int>(document_.regions().size())) return;
+
+    EditRegion regione = document_.regions()[static_cast<size_t>(indice)];
+    regione.repair = !regione.repair;
+
+    if (!document_.updateRegion(indice, regione)) return;
+
+    view_.refreshDocument(false);
+    markDocumentChanged(false);
+    setStatusMessage(regione.repair ? "click da riparare per interpolazione"
+                                    : "click da attenuare");
+}
+
+void EditorWindow::commandShortenRegions(float keepFraction) {
+    if (!document_.isLoaded()) return;
+
+    // Si lavora sui FIATI, che sono quelli che allungano gli spot.
+    const int count = document_.shortenRegions(DetectionKind::Breath, keepFraction, true);
+    if (count <= 0) {
+        setStatusMessage("nessun fiato da accorciare");
+        return;
+    }
+
+    // Le posizioni delle regioni sono cambiate sotto: si azzera la selezione
+    // per non lasciare un intervallo che non corrisponde piu' a nulla.
+    view_.clearSelection();
+    view_.setSelectedRegion(-1);
+    view_.refreshDocument(true);
+    markDocumentChanged(true);
+
+    char buffer[128];
+    snprintf(buffer, sizeof(buffer),
+             "%d fiati accorciati al %d%% - il resto e' stato spostato indietro",
+             count, static_cast<int>(keepFraction * 100.0f + 0.5f));
+    setStatusMessage(buffer);
+}
+
+void EditorWindow::commandRegionAddAtSelection() {
+    if (!view_.hasSelection()) return;
+
+    EditRegion regione;
+    regione.kind = DetectionKind::Breath;
+    regione.startSample = view_.selectionStart();
+    regione.endSample = view_.selectionEnd();
+    regione.reductionDb = editSettings_.breathReductionDb;
+    regione.fromDetection = false;   // creata dall'utente: e' un'etichetta
+
+    const int indice = document_.addRegion(regione);
+    if (indice < 0) return;
+
+    view_.setSelectedRegion(indice);
+    view_.refreshDocument(false);
+    markDocumentChanged(false);
+    setStatusMessage("regione aggiunta sulla selezione");
+}
+
+// ===========================================================================
+//  Comandi: vista
+// ===========================================================================
+void EditorWindow::commandZoomIn() {
+    if (!document_.isLoaded()) return;
+    view_.zoomAround(0.5, view_.hasSelection() ? view_.selectionStart() : view_.playhead());
+    updateStatusBar();
+}
+
+void EditorWindow::commandZoomOut() {
+    if (!document_.isLoaded()) return;
+    view_.zoomAround(2.0, view_.hasSelection() ? view_.selectionStart() : view_.playhead());
+    updateStatusBar();
+}
+
+void EditorWindow::commandZoomFit() {
+    if (!document_.isLoaded()) return;
+    view_.zoomToFit();
+    updateStatusBar();
+}
+
+void EditorWindow::commandZoomSelection() {
+    if (!view_.hasSelection()) {
+        setStatusMessage("nessuna selezione da ingrandire");
+        return;
+    }
+    // Si centra la selezione e la si porta a occupare circa un terzo della
+    // vista, che e' il compromesso comodo per lavorarci sopra.
+    const int64_t lunghezza = view_.selectionEnd() - view_.selectionStart();
+    if (lunghezza <= 0) return;
+
+    view_.setSelection(view_.selectionStart(), view_.selectionEnd());
+    view_.zoomToFit();
+    setStatusMessage("zoom sulla selezione");
+    updateStatusBar();
+}
+
+// ===========================================================================
+//  Comandi: trasporto
+// ===========================================================================
+void EditorWindow::commandPlay() {
+    if (!document_.isLoaded()) return;
+    if (player_.isPlaying()) {
+        commandStop();
+        return;
+    }
+
+    renderIfNeeded(true);
+    if (!ensurePlayerOpen()) return;
+
+    player_.play(view_.hasSelection() ? view_.selectionStart() : view_.playhead());
+    updateCommandState();
+}
+
+void EditorWindow::commandPlaySelection() {
+    if (!view_.hasSelection()) {
+        commandPlay();
+        return;
+    }
+
+    renderIfNeeded(true);
+    if (!ensurePlayerOpen()) return;
+
+    view_.setPlayhead(view_.selectionStart());
+    player_.play(view_.selectionStart());
+    updateCommandState();
+}
+
+void EditorWindow::commandStop() {
+    player_.stop();
+    updateCommandState();
+}
+
+void EditorWindow::commandGoToStart() {
+    view_.setPlayhead(0);
+    updateStatusBar();
+}
+
+void EditorWindow::commandGoToEnd() {
+    if (!document_.isLoaded()) return;
+    view_.setPlayhead(document_.frameCount());
+    updateStatusBar();
+}
+
+// ===========================================================================
+//  Comandi: fade
+// ===========================================================================
+void EditorWindow::commandFade() {
+    if (!document_.isLoaded()) return;
+
+    FadeSettings fade = document_.fade();
+    fade.inEnabled = true;
+    fade.outEnabled = true;
+    fade.inSeconds = 0.05;
+    fade.outSeconds = 0.05;
+    fade.inShape = FadeShape::Cosine;
+    fade.outShape = FadeShape::Cosine;
+
+    document_.setFade(fade);
+    markDocumentChanged(false);
+    setStatusMessage("fade di ingresso e uscita applicati (50 ms)");
+}
+
+void EditorWindow::commandClearFade() {
+    if (!document_.isLoaded()) return;
+
+    FadeSettings fade = document_.fade();
+    fade.inEnabled = false;
+    fade.outEnabled = false;
+    document_.setFade(fade);
+
+    markDocumentChanged(false);
+    setStatusMessage("fade rimossi");
+}
+
+
+} // namespace bc
+
+#endif // _WIN32

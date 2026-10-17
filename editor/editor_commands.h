@@ -10,23 +10,38 @@ namespace bc {
 namespace EditorCommand {
 
 enum Id : int {
-    // Aiuto
-    kHelpShortcuts = 1400,
+    // Aiuto.
+    //
+    // 1701 e non 1400: 1400 era gia' occupato da kViewZoomIn, quindi F1 e lo
+    // zoom avrebbero avuto lo stesso identificatore e uno dei due comandi non
+    // sarebbe mai stato raggiunto.
+    kHelpShortcuts = 1701,
 
     kFileOpen = 1001,
     kFileSaveAs,
     kFileExport,
     kFileExit,
 
+    // -------------------------------------------------------------------
+    //  Gli identificatori dei comandi edit hanno TUTTI il valore esplicito.
+    //
+    //  Non e' pedanteria: erano progressivi, e inserendo "Taglia" in mezzo
+    //  tutti i successivi sono slittati di uno. Il test funzionale manda il
+    //  comando 1105 aspettandosi "Seleziona tutto" e colpiva invece "Ritaglia
+    //  sulla selezione". Un identificatore non deve MAI cambiare perche' si
+    //  aggiunge una voce sopra: se ne accorge solo chi lo usa.
+    //
+    //  Le nuove voci si aggiungono in fondo con un valore libero.
+    // -------------------------------------------------------------------
     kEditUndo = 1100,
-    kEditRedo,
-    kEditDeleteSelection,
-    kEditCut,
-    kEditSilenceSelection,
-    kEditCropToSelection,
-    kEditSelectAll,
-    kEditDeselect,
-    kEditInsertSilence,
+    kEditRedo = 1101,
+    kEditDeleteSelection = 1102,
+    kEditSilenceSelection = 1103,
+    kEditCropToSelection = 1104,
+    kEditSelectAll = 1105,
+    kEditDeselect = 1106,
+    kEditInsertSilence = 1107,
+    kEditCut = 1108,
 
     kAnalyze = 1200,
     kAnalyzeSettings,
