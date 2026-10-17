@@ -22,6 +22,7 @@
 #include "core/ai/vad_detector.h"
 #include "core/detect/offline_analyzer.h"
 #include "core/dsp/silence_gate.h"
+#include "core/model/model_profile.h"
 #include "core/dsp/breath_detector.h"
 #include <fstream>
 #include "core/edit/region_editor.h"
@@ -52,6 +53,8 @@ struct Options {
     std::string jsonPath;
     std::string scoreDumpPath;
     std::string modelPath;
+    // Profilo di rilevamento (cartella sotto models\)).
+    std::string profile = "base";
     std::string ortDir;
     std::string device = "auto";
     std::string mode = "both";
@@ -170,6 +173,10 @@ bool parseArgs(int argc, char** argv, Options& options, std::string& command) {
             if (!nextValue(options.jsonPath)) { options.parseError = "--json richiede un percorso"; return false; }
         } else if (argument == "--dump-scores") {
             if (!nextValue(options.scoreDumpPath)) { options.parseError = "--dump-scores richiede un percorso"; return false; }
+        } else if (argument == "--profile") {
+            std::string value;
+            if (!nextValue(value)) { options.parseError = "--profile richiede un nome"; return false; }
+            options.profile = value;
         } else if (argument == "--sensitivity") {
             std::string value;
             if (!nextValue(value)) { options.parseError = "--sensitivity richiede un valore"; return false; }
@@ -318,8 +325,61 @@ bool parseDeviceOption(const Options& options, DeviceRequest& request) {
     return true;
 }
 
+// Cartella dei profili accanto all'eseguibile.
+std::string cliModelsRoot() {
+    wchar_t path[MAX_PATH] = {};
+    const DWORD length = GetModuleFileNameW(nullptr, path, MAX_PATH);
+    if (length == 0 || length >= MAX_PATH) return {};
+
+    std::wstring full(path, length);
+    const size_t slash = full.find_last_of(L"\\/");
+    if (slash == std::wstring::npos) return {};
+    full = full.substr(0, slash) + L"\\models";
+
+    const int needed = WideCharToMultiByte(CP_UTF8, 0, full.c_str(), -1,
+                                           nullptr, 0, nullptr, nullptr);
+    if (needed <= 1) return {};
+    std::string risultato(static_cast<size_t>(needed - 1), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, full.c_str(), -1, risultato.data(), needed,
+                        nullptr, nullptr);
+    return risultato;
+}
+
+// Applica il profilo scelto con --profile.
+//
+// Un profilo che non esiste non e' un errore: si avvisa e si continua con i
+// valori predefiniti. Meglio un risultato con un avviso che nessun risultato.
+void applyProfileToSettingsFromCli(const Options& options, DetectorSettings& settings) {
+    if (options.profile.empty() || options.profile == "base") {
+        return;   // il base sono i valori predefiniti: niente da fare
+    }
+
+    ModelRegistry registro;
+    std::string avviso;
+    const std::string radice = cliModelsRoot();
+    if (radice.empty() || !registro.scan(radice, &avviso)) {
+        std::cerr << "Avviso: cartella dei profili non trovata, uso i valori predefiniti.\n";
+        return;
+    }
+
+    const ModelProfile* profilo = registro.find(options.profile);
+    if (!profilo) {
+        std::cerr << "Avviso: profilo '" << options.profile
+                  << "' non trovato, uso i valori predefiniti.\n";
+        return;
+    }
+
+    applyProfile(*profilo, settings);
+    std::cout << "Profilo     : " << profilo->name
+              << " (" << profilo->materialType << ")\n";
+}
+
 DetectorSettings buildSettings(const Options& options) {
     DetectorSettings settings = options.detector;
+
+    // Il profilo si applica PRIMA di tutto il resto: le singole opzioni
+    // da riga di comando devono poterlo sovrascrivere, non il contrario.
+    applyProfileToSettingsFromCli(options, settings);
     applyModeToSettings(options, settings);
     if (!settings.detectBreath) {
         settings.requirePauseForBreath = false;
