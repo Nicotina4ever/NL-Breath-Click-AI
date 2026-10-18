@@ -739,11 +739,18 @@ int commandAnalyze(const Options& options) {
         ? ("usato per il VAD: " + result.vadDevice.shortLabel())
         : "solo CPU (nessun modello ONNX attivo)";
 
-    printAnalysisReport(options.input, buffer, result, deviceLabel);
+    // --quiet significa "non stampare il report": lo usa lo script Lua, che
+    // non legge lo stdout e non deve riempire la console di REAPER (era uno
+    // dei modi in cui l'analisi poteva sembrare bloccata).
+    if (!options.quiet) {
+        printAnalysisReport(options.input, buffer, result, deviceLabel);
+    }
 
     if (!options.csvPath.empty()) {
         if (writeCsv(options.csvPath, result, &error)) {
-            std::cout << "\nCSV salvato      : " << options.csvPath << "\n";
+            if (!options.quiet) {
+                std::cout << "\nCSV salvato      : " << options.csvPath << "\n";
+            }
         } else {
             std::cerr << "Avviso: " << error << "\n";
         }
@@ -751,7 +758,9 @@ int commandAnalyze(const Options& options) {
 
     if (!options.scoreDumpPath.empty()) {
         if (writeScoreDump(options.scoreDumpPath, result, &error)) {
-            std::cout << "Punteggi salvati : " << options.scoreDumpPath << "\n";
+            if (!options.quiet) {
+                std::cout << "Punteggi salvati : " << options.scoreDumpPath << "\n";
+            }
         } else {
             std::cerr << "Avviso: " << error << "\n";
         }
@@ -759,7 +768,9 @@ int commandAnalyze(const Options& options) {
 
     if (!options.jsonPath.empty()) {
         if (writeJson(options.jsonPath, options.input, result, deviceLabel, &error)) {
-            std::cout << "JSON salvato     : " << options.jsonPath << "\n";
+            if (!options.quiet) {
+                std::cout << "JSON salvato     : " << options.jsonPath << "\n";
+            }
         } else {
             std::cerr << "Avviso: " << error << "\n";
         }
@@ -794,8 +805,10 @@ int commandAnalyze(const Options& options) {
         }
 
         if (writeAiRegions(options.regioniPath, regioni, &error)) {
-            std::cout << "Regioni salvate  : " << options.regioniPath
-                      << "  (" << regioni.regions.size() << ")\n";
+            if (!options.quiet) {
+                std::cout << "Regioni salvate  : " << options.regioniPath
+                          << "  (" << regioni.regions.size() << ")\n";
+            }
         } else {
             std::cerr << "Avviso: " << error << "\n";
         }

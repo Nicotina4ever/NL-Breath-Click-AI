@@ -198,10 +198,22 @@ In alternativa `installer\install.ps1 -ConScriptLua` installa programma e
 script in `%LOCALAPPDATA%\BreathClick` e
 `%APPDATA%\REAPER\Scripts\BreathClick`.
 
-Versione degli script: **`2026-10-18c`** (la mostra il titolo del pannello e
+Versione degli script: **`2026-10-18f`** (la mostra il titolo del pannello e
 `BreathClick_Diagnostica`). La diagnostica dice versione script, cartella,
 CLI, versione della CLI e profili: e' il primo comando da lanciare se
 un'azione da' errore.
+
+**Bug corretto in 2026-10-18f (freeze di REAPER):** "Anteprima" e
+"Analizza" cancellavano le regioni BreathClick con un ciclo che andava avanti
+di un indice e, se `DeleteProjectMarker` non toglieva la regione (indice
+sbagliato quando marker e regioni convivono), restava sullo stesso indice per
+sempre. Il risultato era REAPER bloccato **dopo** l'analisi (lo stato diceva
+gia' "Trovati..."), con anche il rischio di cancellare le regioni delle altre
+tracce. Ora: cancellazione dal fondo (nessuno spostamento di indici, nessun
+ciclo infinito), solo le regioni dell'item corrente per anteprima e Analizza,
+e le regioni create sono ritagliate all'item (niente regioni fuori).
+`--quiet` non stampa piu' il report (era un'altra fonte di console/attesa) e
+il timeout e' sceso da 600 s a 120 s.
 
 **Bug corretto (versioni c e d):** il valore restituito da
 `reaper.ExecProcess` non e' affidabile su questa versione di REAPER: prima

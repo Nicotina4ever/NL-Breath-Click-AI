@@ -108,6 +108,20 @@ local function analizza()
         return false
     end
 
+    -- Solo gli eventi che INIZIANO dentro l'item: la CLI analizza il file
+    -- intero, ma una regione fuori dall'item non ha senso (sembrava un
+    -- rilevamento "discutibile" su un'altra parte della timeline).
+    local da = reaper.GetMediaItemInfo_Value(item, "D_POSITION")
+    local fine_item = da + reaper.GetMediaItemInfo_Value(item, "D_LENGTH")
+    local dentro = {}
+    for _, e in ipairs(eventi) do
+        if e.inizio >= da - 0.001 and e.inizio < fine_item + 0.001 then
+            if e.fine > fine_item then e.fine = fine_item end
+            if e.fine > e.inizio then dentro[#dentro + 1] = e end
+        end
+    end
+    eventi = dentro
+
     S.eventi = eventi
     S.item = item
     S.anteprima_fatta = true
@@ -125,13 +139,22 @@ end
 -- ---------------------------------------------------------------------------
 --  Mostra le regioni trovate (anteprima, non distruttiva)
 -- ---------------------------------------------------------------------------
+local function intervallo_item(item)
+    if not item then return nil, nil end
+    local da = reaper.GetMediaItemInfo_Value(item, "D_POSITION")
+    local a = da + reaper.GetMediaItemInfo_Value(item, "D_LENGTH")
+    return da, a
+end
+
 local function mostra_anteprima()
     if not S.eventi then return end
 
     reaper.Undo_BeginBlock()
     reaper.PreventUIRefresh(1)
 
-    L.cancella_regioni(cfg)
+    -- Solo le regioni di QUESTO item: le altre tracce non si toccano.
+    local da, a = intervallo_item(S.item)
+    L.cancella_regioni(cfg, da, a)
     local n = #S.eventi
     for i, e in ipairs(S.eventi) do
         L.aggiungi_regione(cfg, e.inizio, e.fine, e.tipo, i, n)
@@ -341,7 +364,8 @@ local function loop()
         -- restare in giro se non sono state applicate.
         if S.anteprima_fatta then
             reaper.Undo_BeginBlock()
-            L.cancella_regioni(cfg)
+            local da, a = intervallo_item(S.item)
+            L.cancella_regioni(cfg, da, a)
             reaper.Undo_EndBlock("BreathClick: chiudi anteprima", -1)
             reaper.UpdateArrange()
         end

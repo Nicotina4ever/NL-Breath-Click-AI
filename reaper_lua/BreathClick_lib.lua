@@ -9,7 +9,7 @@ local L = {}
 -- Versione degli script. Serve a capire SUBITO se REAPER sta usando i file
 -- aggiornati o una copia vecchia: il pannello e la diagnostica la mostrano.
 -- Aggiornarla a ogni modifica degli script.
-L.VERSIONE = "2026-10-18d"
+L.VERSIONE = "2026-10-18f"
 
 -- ---------------------------------------------------------------------------
 --  Caricamento della configurazione
@@ -370,18 +370,33 @@ end
 
 -- Cancella le regioni create da BreathClick, riconoscendole dal prefisso.
 -- Restituisce quante ne ha tolte.
-function L.cancella_regioni(cfg)
+--
+-- da/a (opzionali) limitano la cancellazione alle regioni che INIZIANO in
+-- [da, a): serve all'anteprima, che non deve cancellare le regioni delle
+-- altre tracce. Senza, cancella tutte (Pulisci).
+--
+-- Si parte dal FONDO e si scende: cancellare una regione non sposta gli
+-- indici che restano da esaminare. Il vecchio ciclo andava avanti e, se una
+-- cancellazione falliva, restava sullo stesso indice per sempre: era il
+-- freeze del pannello dopo "Anteprima". Ora un fallimento non blocca niente.
+function L.cancella_regioni(cfg, da, a)
+    local _, num_markers, num_regions = reaper.CountProjectMarkers(0)
+    local totale = (num_markers or 0) + (num_regions or 0)
+    if totale <= 0 then
+        totale = reaper.CountProjectMarkers(0)
+    end
+
     local tolte = 0
-    local i = 0
-    while i < reaper.CountProjectMarkers(0) do
-        local _, isrgn, _, _, nome = reaper.EnumProjectMarkers(i)
-        if isrgn and nome:sub(1, #cfg.prefisso) == cfg.prefisso then
-            reaper.DeleteProjectMarker(0, i, true)
-            tolte = tolte + 1
-            -- Non si avanza: dopo la cancellazione lo stesso indice punta
-            -- alla regione successiva.
-        else
-            i = i + 1
+    for i = totale - 1, 0, -1 do
+        local _, isrgn, pos, _, nome = reaper.EnumProjectMarkers(i)
+        if isrgn and nome and nome:sub(1, #cfg.prefisso) == cfg.prefisso then
+            local dentro = true
+            if da and a then
+                dentro = (pos >= da - 0.001) and (pos < a + 0.001)
+            end
+            if dentro and reaper.DeleteProjectMarker(0, i, true) then
+                tolte = tolte + 1
+            end
         end
     end
     return tolte

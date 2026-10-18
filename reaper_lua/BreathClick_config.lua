@@ -51,7 +51,7 @@ C.soglia_click = 0.55
 
 -- Quanto a lungo puo' durare l'analisi prima che lo script rinunci.
 -- Attenzione: mentre la CLI lavora, REAPER resta bloccato (vedi il LEGGIMI).
-C.timeout_ms = 600000
+C.timeout_ms = 120000
 
 -- ---------------------------------------------------------------------------
 --  Correzioni

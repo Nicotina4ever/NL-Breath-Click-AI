@@ -73,8 +73,25 @@ reaper.PreventUIRefresh(1)
 
 local create = 0
 for _, gruppo in ipairs(raccolte) do
-    local totale = #gruppo.eventi
-    for i, e in ipairs(gruppo.eventi) do
+    local item = gruppo.item
+    local pos = reaper.GetMediaItemInfo_Value(item, "D_POSITION")
+    local fine_item = pos + reaper.GetMediaItemInfo_Value(item, "D_LENGTH")
+
+    -- L'analisi e' una fotografia, non un'aggiunta: le regioni precedenti di
+    -- QUESTO item si tolgono. Le altre tracce non si toccano.
+    L.cancella_regioni(cfg, pos, fine_item)
+
+    -- Solo gli eventi che iniziano dentro l'item, accorciati al bordo.
+    local dentro = {}
+    for _, e in ipairs(gruppo.eventi) do
+        if e.inizio >= pos - 0.001 and e.inizio < fine_item + 0.001 then
+            if e.fine > fine_item then e.fine = fine_item end
+            if e.fine > e.inizio then dentro[#dentro + 1] = e end
+        end
+    end
+
+    local totale = #dentro
+    for i, e in ipairs(dentro) do
         L.aggiungi_regione(cfg, e.inizio, e.fine, e.tipo, i, totale)
         create = create + 1
     end

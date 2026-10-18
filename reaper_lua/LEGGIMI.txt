@@ -156,7 +156,11 @@ Come sapere se REAPER sta usando i file nuovi:
 Se il pannello mostra "la CLI e' uscita con codice 0" (o "non ha restituito
 un codice valido") ma le regioni non compaiono: il valore di ritorno di
 ExecProcess non e' affidabile su questa versione di REAPER. Dalla 2026-10-18d
-lo script non lo usa piu': la prova e' il file delle regioni. Il pannello va
+lo script non lo usa piu': la prova e' il file delle regioni.
+
+Se REAPER si blocca su "Anteprima" dopo aver mostrato "Trovati...": era il
+ciclo di cancellazione delle regioni (2026-10-18f). Ora cancella dal fondo e
+solo le regioni dell'item; un errore non blocca piu' il ciclo. Il pannello va
 chiuso e riaperto perche' tiene la libreria in memoria.
 Se un'azione da' errore, esegui Diagnostica e incolla il messaggio: dice se il
 problema e' lo script vecchio, la CLI sbagliata o un profilo rotto.
