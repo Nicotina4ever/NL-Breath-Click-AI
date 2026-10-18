@@ -9,7 +9,7 @@ local L = {}
 -- Versione degli script. Serve a capire SUBITO se REAPER sta usando i file
 -- aggiornati o una copia vecchia: il pannello e la diagnostica la mostrano.
 -- Aggiornarla a ogni modifica degli script.
-L.VERSIONE = "2026-10-18b"
+L.VERSIONE = "2026-10-18c"
 
 -- ---------------------------------------------------------------------------
 --  Caricamento della configurazione
@@ -235,10 +235,19 @@ function L.analizza_file(percorso, cfg)
 
     -- ExecProcess ATTENDE la fine del processo: durante l'attesa REAPER resta
     -- fermo. Per un file da 20 secondi sono un paio di secondi.
-    local codice = reaper.ExecProcess(comando, cfg.timeout_ms)
+    --
+    -- ATTENZIONE: a seconda della versione di REAPER il codice di uscita puo'
+    -- arrivare come STRINGA ("0") invece che come numero. Con "0" ~= 0 una
+    -- analisi riuscita sembrava fallita: il messaggio diceva "la CLI e' uscita
+    -- con codice 0" pur avendo prodotto le regioni. Si normalizza con tonumber.
+    local codice = tonumber(reaper.ExecProcess(comando, cfg.timeout_ms))
 
     -- Il messaggio d'errore riporta SEMPRE il comando eseguito: incollandolo
     -- in un prompt dei comandi si vede l'errore vero, invece di indovinare.
+    if codice == nil then
+        return nil, "la CLI non ha restituito un codice di uscita valido\n\n" ..
+                    "Comando: " .. comando
+    end
     if codice == -1 then
         return nil, "analisi scaduta (oltre " .. tostring(cfg.timeout_ms) .. " ms)\n\n" ..
                     "Comando: " .. comando

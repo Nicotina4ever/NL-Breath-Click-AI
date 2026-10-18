@@ -198,10 +198,18 @@ In alternativa `installer\install.ps1 -ConScriptLua` installa programma e
 script in `%LOCALAPPDATA%\BreathClick` e
 `%APPDATA%\REAPER\Scripts\BreathClick`.
 
-Versione degli script: **`2026-10-18b`** (la mostra il titolo del pannello e
+Versione degli script: **`2026-10-18c`** (la mostra il titolo del pannello e
 `BreathClick_Diagnostica`). La diagnostica dice versione script, cartella,
 CLI, versione della CLI e profili: e' il primo comando da lanciare se
 un'azione da' errore.
+
+**Bug corretto in 2026-10-18c:** `reaper.ExecProcess` puo' restituire il
+codice di uscita come STRINGA ("0"). Il confronto `"0" ~= 0` e' vero in Lua,
+quindi un'analisi riuscita (CLI codice 0, regioni prodotte) veniva mostrata
+come "la CLI e' uscita con codice 0" e le regioni non venivano lette. Ora il
+codice passa da `tonumber()`. Il pannello, che tiene la lib in memoria,
+va chiuso e riaperto (o REAPER riavviato); l'azione Analizza ricarica la lib a
+ogni esecuzione.
 
 Su questa macchina la cartella REAPER era rimasta alla versione delle 01:50
 (senza AnalizzaTraccia/Annota/Diagnostica e con la lib vecchia): aggiornata il
