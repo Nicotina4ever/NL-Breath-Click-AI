@@ -53,7 +53,6 @@ private:
 
     double sampleRate_ = 48000.0;
     Steinberg::int32 maxBlockSize_ = 512;
-    std::wstring vadModelPath_;
     bool enginePrepared_ = false;
     bool active_ = false;
 

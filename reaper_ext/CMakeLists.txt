@@ -47,9 +47,6 @@ if(EXISTS "${MODELS_DIR}/breath-detector.onnx")
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${MODELS_DIR}/breath-detector.onnx"
             "$<TARGET_FILE_DIR:reaper_breathclick>/models/"
-        COMMENT "Copia il modello VAD accanto all'estensione")
-endif()
-
 set(REAPER_INSTALL_DIR "${CMAKE_BINARY_DIR}/dist/REAPER/UserPlugins" CACHE PATH
     "Cartella in cui installare l'estensione (UserPlugins di REAPER)")
 
@@ -64,9 +61,3 @@ install(TARGETS reaper_breathclick
 install(FILES "${CMAKE_BINARY_DIR}/bin/Release/onnxruntime.dll"
         DESTINATION "${REAPER_INSTALL_DIR}" OPTIONAL)
 
-# Il modello VAD sta in una sottocartella: l'estensione lo cerca come
-# <cartella dell'estensione>/models/breath-detector.onnx.
-if(EXISTS "${MODELS_DIR}/breath-detector.onnx")
-    install(FILES "${MODELS_DIR}/breath-detector.onnx"
-            DESTINATION "${REAPER_INSTALL_DIR}/models")
-endif()

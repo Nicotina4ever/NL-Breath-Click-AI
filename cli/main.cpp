@@ -56,7 +56,6 @@ struct Options {
     // e' l'unico che legge lo script Lua di REAPER.
     std::string regioniPath;
     std::string scoreDumpPath;
-    std::string modelPath;
     // Profilo di rilevamento (cartella sotto models\)).
     std::string profile = "base";
     std::string ortDir;
@@ -82,7 +81,6 @@ struct Options {
     // ripiego. Un modello in meno significa nessuna DLL da caricare, nessun
     // provider da scegliere, e niente che possa funzionare su una macchina e
     // non su un'altra.
-    bool useVad = false;
     bool repairClicks = true;
     bool useDeviceOverride = false;
 
@@ -125,7 +123,6 @@ OPZIONI PRINCIPALI
   -h, --help               Questo testo
 
 ESEMPI
-  bc_cli device
   bc_cli gen-test prova.wav
   bc_cli analyze take.wav --csv rilevamenti.csv
   bc_cli process take.wav take_pulito.wav --breath-reduction -22 --mode both
@@ -167,8 +164,6 @@ bool parseArgs(int argc, char** argv, Options& options, std::string& command) {
             if (!nextValue(options.mode)) { options.parseError = "--mode richiede un valore"; return false; }
         } else if (argument == "--format") {
             if (!nextValue(options.format)) { options.parseError = "--format richiede un valore"; return false; }
-        } else if (argument == "--model") {
-            if (!nextValue(options.modelPath)) { options.parseError = "--model richiede un percorso"; return false; }
         } else if (argument == "--ort-dir") {
             if (!nextValue(options.ortDir)) { options.parseError = "--ort-dir richiede un percorso"; return false; }
         } else if (argument == "--csv") {
@@ -212,12 +207,13 @@ bool parseArgs(int argc, char** argv, Options& options, std::string& command) {
             }
         } else if (argument == "--no-repair") {
             options.repairClicks = false;
-        } else if (argument == "--vad") {
-            options.useVad = true;
-        } else if (argument == "--no-vad") {
-            // Accettato e ignorato: era il modo di chiedere il comportamento
-            // che ora e' predefinito. Non si rompono gli script esistenti.
-            options.useVad = false;
+        } else if (argument == "--vad" || argument == "--no-vad") {
+            // Accettate e IGNORATE.
+            //
+            // Servivano a scegliere il rilevatore ONNX, che e' stato rimosso:
+            // non c'e' piu' nessun modello da attivare. Si accettano ancora
+            // perche' gli script e i comandi gia' scritti non si rompano, ma
+            // non fanno niente. Prima o poi spariscono.
         } else if (argument == "--quiet") {
             options.quiet = true;
         } else if (!argument.empty() && argument[0] == '-') {
@@ -267,29 +263,6 @@ std::string joinPath(const std::string& directory, const std::string& leaf) {
 #else
     return directory + "/" + leaf;
 #endif
-}
-
-std::string resolveModelPath(const Options& options) {
-    if (!options.modelPath.empty()) {
-        return options.modelPath;
-    }
-
-    const std::string base = executableDirectory();
-    const std::vector<std::string> candidates = {
-        joinPath(joinPath(base, "models"), "breath-detector.onnx"),
-        joinPath(joinPath(joinPath(base, ".."), "models"), "breath-detector.onnx"),
-        joinPath(joinPath(joinPath(joinPath(base, ".."), ".."), "models"), "breath-detector.onnx"),
-        joinPath(joinPath(joinPath(joinPath(base, ".."), ".."), ".."), "models\\breath-detector.onnx"),
-    };
-
-    for (const std::string& candidate : candidates) {
-        FILE* file = std::fopen(candidate.c_str(), "rb");
-        if (file) {
-            std::fclose(file);
-            return candidate;
-        }
-    }
-    return {};
 }
 
 std::string formatSeconds(double seconds) {
@@ -644,77 +617,6 @@ void printAnalysisReport(const std::string& fileName,
 // ---------------------------------------------------------------------------
 //  Comandi
 // ---------------------------------------------------------------------------
-int commandDevice(const Options& options) {
-    // Il modo piu' onesto per sapere quale provider viene usato e' aprire
-    // davvero il modello con ciascuna politica.
-    const std::string modelPath = resolveModelPath(options);
-
-    std::cout << "Sonda del dispositivo di calcolo\n";
-    std::cout << "================================\n\n";
-
-    if (modelPath.empty()) {
-        std::cout << "Modello VAD non trovato: impossibile sondare i provider.\n";
-        std::cout << "Usare --model <percorso> per indicarlo esplicitamente.\n";
-        return 2;
-    }
-    std::cout << "Modello : " << modelPath << "\n\n";
-
-    const DeviceRequest requests[] = {DeviceRequest::Auto, DeviceRequest::Gpu, DeviceRequest::Cpu};
-    const char* contexts[] = {"offline (scelta consigliata: CPU)",
-                              "offline forzato su GPU (piu' lento su questo carico)",
-                              "forzato su CPU"};
-
-    bool gpuSeen = false;
-    for (int i = 0; i < 3; ++i) {
-        VadDetector detector;
-        std::string error;
-        const bool realtimeHint = false;
-        const bool opened = detector.open(std::wstring(modelPath.begin(), modelPath.end()),
-                                          requests[i], realtimeHint, &error);
-        const DeviceStatus status = detector.deviceStatus();
-        char line[256];
-        std::snprintf(line, sizeof(line), "%-28s -> %-32s %s",
-                      contexts[i],
-                      status.shortLabel().c_str(),
-                      opened ? "OK" : "non disponibile");
-        std::cout << line << "\n";
-        if (!status.detail.empty()) {
-            std::cout << "    " << status.detail << "\n";
-        }
-        if (status.usingGpu()) gpuSeen = true;
-        detector.close();
-    }
-
-    // Stesso modello con vincolo realtime: con "auto" deve scegliere la CPU.
-    {
-        VadDetector detector;
-        std::string error;
-        const bool opened = detector.open(std::wstring(modelPath.begin(), modelPath.end()),
-                                          DeviceRequest::Auto, /*realtimeHint=*/true, &error);
-        const DeviceStatus status = detector.deviceStatus();
-        char line[256];
-        std::snprintf(line, sizeof(line), "%-28s -> %-32s %s",
-                      "realtime (auto preferisce CPU)",
-                      status.shortLabel().c_str(),
-                      opened ? "OK" : "non disponibile");
-        std::cout << line << "\n";
-        if (!status.detail.empty()) {
-            std::cout << "    " << status.detail << "\n";
-        }
-        detector.close();
-    }
-
-    std::cout << "\n";
-    if (gpuSeen) {
-        std::cout << "Risultato: la GPU CUDA e' realmente utilizzabile.\n";
-    } else {
-        std::cout << "Risultato: si usa la CPU. Se e' presente una GPU NVIDIA, verificare:\n"
-                     "  - i driver NVIDIA aggiornati;\n"
-                     "  - la presenza di onnxruntime_providers_cuda.dll accanto all'eseguibile.\n";
-    }
-    return 0;
-}
-
 int commandInfo(const Options& options) {
     if (options.input.empty()) {
         std::cerr << "Uso: bc_cli info <file.wav>\n";
@@ -757,16 +659,9 @@ int commandAnalyze(const Options& options) {
     const std::vector<float> mono = buffer.toMono();
     OfflineAnalyzer analyzer;
 
-    const std::string modelPath = options.useVad ? resolveModelPath(options) : std::string();
-    if (!modelPath.empty()) {
-        analyzer.setVadModelPath(std::wstring(modelPath.begin(), modelPath.end()));
-    }
 
     if (!options.quiet) {
         std::cout << "Analisi in corso";
-        if (modelPath.empty()) {
-            std::cout << " (senza gate vocale)";
-        }
         std::cout << "...\n";
     }
 
@@ -864,10 +759,6 @@ int commandProcess(const Options& options) {
     const std::vector<float> mono = buffer.toMono();
     OfflineAnalyzer analyzer;
 
-    const std::string modelPath = options.useVad ? resolveModelPath(options) : std::string();
-    if (!modelPath.empty()) {
-        analyzer.setVadModelPath(std::wstring(modelPath.begin(), modelPath.end()));
-    }
 
     if (!options.quiet) {
         std::cout << "Analisi di " << options.input << "...\n";
@@ -984,16 +875,13 @@ int commandSelftest(const Options& options) {
     std::cout << "Selftest del rilevamento\n";
     std::cout << "========================\n\n";
 
-    const std::string modelPath = options.useVad ? resolveModelPath(options) : std::string();
     DetectorSettings settings = buildSettings(options);
     settings.detectBreath = true;
     settings.detectClicks = true;
     OfflineAnalyzer analyzer;
 
-    if (!modelPath.empty()) {
-        analyzer.setVadModelPath(std::wstring(modelPath.begin(), modelPath.end()));
-    }
-    std::cout << "Gate vocale : " << (modelPath.empty() ? "disabilitato" : modelPath) << "\n\n";
+    // Nessun gate vocale: il rilevatore e' DSP puro, senza modelli esterni.
+    // Prima qui si apriva un modello ONNX; ora non c'e' piu' niente da aprire.
 
     int failures = 0;
 
@@ -1231,7 +1119,6 @@ int main(int argc, char** argv) {
         return 2;
     }
 
-    if (command == "device")   return commandDevice(options);
     if (command == "info")     return commandInfo(options);
     if (command == "analyze")  return commandAnalyze(options);
     if (command == "process")  return commandProcess(options);

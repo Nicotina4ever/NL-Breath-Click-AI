@@ -88,7 +88,7 @@ public:
     AnalysisEngine& operator=(const AnalysisEngine&) = delete;
 
     // Da chiamare quando il sample rate cambia (non in tempo reale).
-    void prepare(double sampleRate, const std::wstring& vadModelPath);
+    void prepare(double sampleRate);
     void release();
 
     // Copia atomica dei parametri. Sicura dal thread audio.

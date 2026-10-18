@@ -33,7 +33,6 @@ public:
 
     // Percorso del modello VAD. Se vuoto o non apribile, l'analisi procede
     // senza gate vocale e lo dichiara in AnalysisResult::vadStatus.
-    void setVadModelPath(const std::wstring& path) { vadModelPath_ = path; }
     void setProgressCallback(ProgressCallback callback) { progress_ = std::move(callback); }
 
     // Analizza audio mono in [-1, 1]. Non lancia: in caso di problema ritorna
@@ -46,7 +45,6 @@ public:
 private:
     void reportProgress(float fraction, const char* stage);
 
-    std::wstring vadModelPath_;
     ProgressCallback progress_;
 };
 

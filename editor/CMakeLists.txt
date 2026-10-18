@@ -40,16 +40,6 @@ set_target_properties(bc_editor PROPERTIES
 
 bc_deploy_runtime_dependencies(bc_editor)
 
-# Il modello VAD serve al gate vocale dell'analisi.
-if(EXISTS "${MODELS_DIR}/breath-detector.onnx")
-    add_custom_command(TARGET bc_editor POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:bc_editor>/models"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${MODELS_DIR}/breath-detector.onnx"
-            "$<TARGET_FILE_DIR:bc_editor>/models/"
-        COMMENT "Copia il modello VAD accanto all'editor")
-endif()
-
 # ---------------------------------------------------------------------------
 #  Prova di avvio: l'editor viene davvero eseguito su un file reale e deve
 #  restare vivo con la finestra aperta. E' l'unico modo per accorgersi di un

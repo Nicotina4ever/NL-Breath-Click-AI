@@ -26,19 +26,7 @@ set_target_properties(bc_cli PROPERTIES
 
 bc_deploy_runtime_dependencies(bc_cli)
 
-# ---------------------------------------------------------------------------
-#  Copia dei modelli accanto all'eseguibile, cosi' `bc_cli analyze` trova il
-#  gate vocale senza dover indicare percorsi.
-# ---------------------------------------------------------------------------
-if(EXISTS "${MODELS_DIR}/breath-detector.onnx")
-    add_custom_command(TARGET bc_cli POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:bc_cli>/models"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${MODELS_DIR}/breath-detector.onnx"
-            "$<TARGET_FILE_DIR:bc_cli>/models/"
-        COMMENT "Copia il modello VAD accanto a bc_cli")
-endif()
-
+# Nessun modello da copiare: il rilevamento e' DSP puro.
 # Test di verifica funzionale: se il selftest fallisce, la build fallisce.
 add_test(NAME bc_cli_selftest COMMAND bc_cli selftest)
 set_tests_properties(bc_cli_selftest PROPERTIES

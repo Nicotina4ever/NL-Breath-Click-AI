@@ -89,18 +89,6 @@ std::string formatTimecode(double seconds) {
     return buffer;
 }
 
-// Percorso del modello VAD accanto all'eseguibile.
-std::wstring resolveModelPath() {
-    wchar_t path[MAX_PATH] = {};
-    const DWORD length = GetModuleFileNameW(nullptr, path, MAX_PATH);
-    if (length == 0 || length >= MAX_PATH) return {};
-
-    std::wstring full(path, length);
-    const size_t slash = full.find_last_of(L"\\/");
-    if (slash == std::wstring::npos) return {};
-    return full.substr(0, slash) + L"\\models\\breath-detector.onnx";
-}
-
 // Cartella dei profili, accanto all'eseguibile.
 //
 // Accanto e non nel progetto: i profili sono dati dell'utente, creati man

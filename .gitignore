@@ -1,8 +1,22 @@
+# ---------------------------------------------------------------------------
+#  Dipendenze di terze parti: NON vanno nel controllo versione.
+#
+#  VST_SDK sono 208 MB e 9.441 file, il CMake incluso 111 MB e 7.372 file.
+#  Sono scaricabili (scripts/fetch_dependencies.ps1) e non li modifichiamo:
+#  tenerli in git gonfiava il repository a 87 MB per niente.
+#
+#  Restano su disco, quindi la compilazione funziona come prima.
+# ---------------------------------------------------------------------------
+VST_SDK/
+cmake-*/
+third_party/
+
 build/
 dist/
 package/
-third_party/
+
 da_eliminare/
+
 *.exe
 *.dll
 *.lib
@@ -11,3 +25,7 @@ da_eliminare/
 *.zip
 *.pt
 *.onnx
+
+# File di lavoro delle prove e output temporanei
+*.breathclick.json
+_prova_*

@@ -23,16 +23,6 @@ set_target_properties(bc_tests PROPERTIES
 
 bc_deploy_runtime_dependencies(bc_tests)
 
-# Il modello VAD serve alle prove che usano il gate vocale.
-if(EXISTS "${MODELS_DIR}/breath-detector.onnx")
-    add_custom_command(TARGET bc_tests POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:bc_tests>/models"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${MODELS_DIR}/breath-detector.onnx"
-            "$<TARGET_FILE_DIR:bc_tests>/models/"
-        COMMENT "Copia il modello VAD per i test")
-endif()
-
 add_test(NAME bc_tests COMMAND bc_tests)
 set_tests_properties(bc_tests PROPERTIES
     WORKING_DIRECTORY "$<TARGET_FILE_DIR:bc_tests>"

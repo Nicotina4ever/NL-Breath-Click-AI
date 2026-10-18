@@ -90,7 +90,7 @@ AnalysisEngine::~AnalysisEngine() {
     release();
 }
 
-void AnalysisEngine::prepare(double sampleRate, const std::wstring& vadModelPath) {
+void AnalysisEngine::prepare(double sampleRate) {
     release();
 
     sampleRate_ = sampleRate > 0.0 ? sampleRate : 48000.0;
@@ -149,7 +149,6 @@ void AnalysisEngine::prepare(double sampleRate, const std::wstring& vadModelPath
     // Il gate vocale non usa piu' un modello: e' la salienza armonica, che il
     // BreathDetector calcola da se' per ogni frame. Niente da aprire, niente
     // dispositivo da scegliere, niente che possa fallire al caricamento.
-    (void)vadModelPath;
     {
         std::lock_guard<std::mutex> lock(statusMutex_);
         vadStatus_ = "salienza armonica (nessun modello)";

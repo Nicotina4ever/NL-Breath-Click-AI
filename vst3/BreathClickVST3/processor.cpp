@@ -25,30 +25,6 @@ namespace BreathClick {
 namespace {
 
 // Percorso del modello VAD accanto al modulo del plugin.
-std::wstring resolveModelPath() {
-#ifdef _WIN32
-    static int anchor = 0;
-    HMODULE module = nullptr;
-    if (!GetModuleHandleExW(
-            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-            reinterpret_cast<LPCWSTR>(&anchor),
-            &module)) {
-        return {};
-    }
-
-    wchar_t path[MAX_PATH] = {};
-    const DWORD length = GetModuleFileNameW(module, path, MAX_PATH);
-    if (length == 0 || length >= MAX_PATH) return {};
-
-    std::wstring full(path, length);
-    const size_t slash = full.find_last_of(L"\\/");
-    if (slash == std::wstring::npos) return {};
-    return full.substr(0, slash) + L"\\models\\breath-detector.onnx";
-#else
-    return {};
-#endif
-}
-
 float dbToGain(float db) {
     return std::pow(10.0f, db / 20.0f);
 }
@@ -159,9 +135,6 @@ void BreathClickProcessor::prepareEngine() {
         return;
     }
 
-    if (vadModelPath_.empty()) {
-        vadModelPath_ = resolveModelPath();
-    }
 
     // I parametri correnti vengono passati al motore prima di avviare il thread.
     EngineParameters parameters;
@@ -175,7 +148,7 @@ void BreathClickProcessor::prepareEngine() {
     parameters.minClickMs = static_cast<int>(minClickMs_.load(std::memory_order_relaxed));
 
     engine_.setParameters(parameters);
-    engine_.prepare(sampleRate_, vadModelPath_);
+    engine_.prepare(sampleRate_);
     enginePrepared_ = true;
     publishStatus();
 }
