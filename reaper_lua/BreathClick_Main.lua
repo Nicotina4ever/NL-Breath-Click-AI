@@ -1,0 +1,290 @@
+-- ============================================================================
+--  BreathClick_Main.lua  -  Pannello di controllo
+--
+--  Un pannello solo, con dentro tutto: sorgente, regolazioni, anteprima e
+--  scelta di cosa fare. Sostituisce gli script separati.
+--
+--  Richiede ReaImGui (è già installato: reaper_imgui-x64.dll in UserPlugins).
+--
+--  PERCHE' UN PANNELLO E NON DEI PULSANTI IN UNA TOOLBAR
+--  ---------------------------------------------------
+--  Perché le regolazioni si cambiano mentre si ascolta. Con un pannello vedi
+--  il risultato, sposti uno slider, rilanci, e sei ancora li'. Con i pulsanti
+--  in toolbar ogni prova e' un giro di menu.
+--
+--  Il pannello non fa niente da solo: analizza solo quando premi Anteprima o
+--  Applica. A REAPER chiuso, o col pannello chiuso, pesa zero.
+-- ============================================================================
+
+-- ---------------------------------------------------------------------------
+--  Dove sono gli altri file: accanto a questo script.
+-- ---------------------------------------------------------------------------
+local funzione = debug.getinfo(1, "S").source:sub(2)
+local cartella = funzione:match("^(.*)[/\\][^/\\]*$") or "."
+
+-- ---------------------------------------------------------------------------
+--  ReaImGui c'e'?
+-- ---------------------------------------------------------------------------
+if not reaper.ImGui_CreateContext then
+    reaper.ShowMessageBox(
+        "ReaImGui non e' installato.\n\n" ..
+        "Serve per il pannello. Si installa da ReaPack:\n" ..
+        "    Estensioni -> ReaPack -> Sincronizza i pacchetti\n" ..
+        "e cerca 'ReaImGui'.\n\n" ..
+        "In alternativa si possono usare gli script senza pannello\n" ..
+        "(BreathClick_Analizza.lua, BreathClick_Dimezza.lua, ...).",
+        "BreathClick", 0)
+    return
+end
+
+local L = dofile(cartella .. "/BreathClick_lib.lua")
+local cfg = L.config()
+if not cfg then return end
+
+-- ---------------------------------------------------------------------------
+--  Stato del pannello
+--
+--  Vive quanto la finestra: chiudendola si torna ai valori del file di
+--  configurazione. E' voluto: le prove non devono lasciare tracce.
+-- ---------------------------------------------------------------------------
+local S = {
+    sorgente = cfg.sorgente == "ai" and 2 or 1,   -- 1 = DSP, 2 = AI
+    soglia_fiati = cfg.soglia_fiati,
+    soglia_click = cfg.soglia_click,
+    azione = 1,                                   -- 1 regioni, 2 taglia, 3 dimezza
+    attenua_db = cfg.attenua_fiati_db,
+    stato = "Pronto.",
+    colore_stato = { 0.75, 0.75, 0.75 },
+
+    -- Risultato dell'ultima anteprima, tenuto per l'applicazione.
+    eventi = nil,
+    item = nil,
+    anteprima_fatta = false,
+}
+
+local ctx = reaper.ImGui_CreateContext("BreathClick AI Reducer")
+
+local function messaggio(testo, r, g, b)
+    S.stato = testo
+    S.colore_stato = { r or 0.75, g or 0.75, b or 0.75 }
+end
+
+-- ---------------------------------------------------------------------------
+--  Lavoro vero: analizza l'item selezionato
+-- ---------------------------------------------------------------------------
+local function analizza()
+    local item = L.item_selezionati()[1]
+    if not item then
+        messaggio("Seleziona un item audio.", 1.0, 0.5, 0.4)
+        return false
+    end
+
+    -- Le regolazioni del pannello hanno la precedenza sul file di
+    -- configurazione: e' quello che l'utente sta guardando.
+    local locale = {}
+    for k, v in pairs(cfg) do locale[k] = v end
+    locale.soglia_fiati = S.soglia_fiati
+    locale.soglia_click = S.soglia_click
+    locale.sorgente = (S.sorgente == 2) and "ai" or "dsp"
+
+    if locale.sorgente == "ai" and not L.file_esiste(locale.python) then
+        messaggio("Manca Python: il rilevamento AI richiede il pacchetto AI. " ..
+                  "Uso il DSP.", 1.0, 0.7, 0.3)
+        locale.sorgente = "dsp"
+    end
+
+    local eventi, errore = L.analizza_item(item, locale)
+    if not eventi then
+        messaggio(tostring(errore), 1.0, 0.5, 0.4)
+        return false
+    end
+
+    S.eventi = eventi
+    S.item = item
+    S.anteprima_fatta = true
+
+    local fiati, click = 0, 0
+    for _, e in ipairs(eventi) do
+        if e.tipo == "fiato" then fiati = fiati + 1 else click = click + 1 end
+    end
+
+    messaggio(string.format("Trovati %d fiati e %d click.", fiati, click),
+              0.6, 0.9, 0.6)
+    return true
+end
+
+-- ---------------------------------------------------------------------------
+--  Mostra le regioni trovate (anteprima, non distruttiva)
+-- ---------------------------------------------------------------------------
+local function mostra_anteprima()
+    if not S.eventi then return end
+
+    reaper.Undo_BeginBlock()
+    reaper.PreventUIRefresh(1)
+
+    L.cancella_regioni(cfg)
+    local n = #S.eventi
+    for i, e in ipairs(S.eventi) do
+        L.aggiungi_regione(cfg, e.inizio, e.fine, e.tipo, i, n)
+    end
+
+    reaper.PreventUIRefresh(-1)
+    reaper.Undo_EndBlock("BreathClick: anteprima", -1)
+    reaper.UpdateArrange()
+end
+
+-- ---------------------------------------------------------------------------
+--  Applica l'azione scelta
+-- ---------------------------------------------------------------------------
+local function applica()
+    if not S.anteprima_fatta then
+        messaggio("Prima fai un'anteprima.", 1.0, 0.7, 0.3)
+        return
+    end
+
+    reaper.Undo_BeginBlock()
+    reaper.PreventUIRefresh(1)
+
+    local esito
+
+    if S.azione == 1 then
+        -- Solo regioni: e' esattamente l'anteprima, resa definitiva.
+        mostra_anteprima()
+        esito = "Regioni applicate."
+
+    elseif S.azione == 2 then
+        -- Taglia: toglie i fiati e chiude il buco.
+        mostra_anteprima()
+        local fatte, errore = L.accorcia_fiati(cfg, 0.0)
+        esito = errore or string.format("Tolti %d fiati.", fatte)
+
+    else
+        -- Dimezza: accorcia e chiude il buco.
+        mostra_anteprima()
+        local fatte, errore = L.accorcia_fiati(cfg, cfg.frazione_dimezza)
+        esito = errore or string.format(
+            "Accorciati %d fiati al %d%%.",
+            fatte, math.floor(cfg.frazione_dimezza * 100 + 0.5))
+    end
+
+    reaper.PreventUIRefresh(-1)
+    reaper.Undo_EndBlock("BreathClick: applica", -1)
+    reaper.UpdateArrange()
+
+    S.anteprima_fatta = false
+    messaggio(esito, 0.6, 0.9, 0.6)
+end
+
+-- ---------------------------------------------------------------------------
+--  Il pannello
+-- ---------------------------------------------------------------------------
+local function loop()
+    local visibile, aperto = reaper.ImGui_Begin(ctx, "BreathClick AI Reducer", true)
+
+    if visibile then
+        -- --- sorgente ----------------------------------------------------
+        reaper.ImGui_Text(ctx, "Sorgente di analisi")
+        if reaper.ImGui_RadioButton(ctx, "DSP (incorporato)", S.sorgente == 1) then
+            S.sorgente = 1
+        end
+        reaper.ImGui_SameLine(ctx)
+        if reaper.ImGui_RadioButton(ctx, "AI (Respiro-en)", S.sorgente == 2) then
+            S.sorgente = 2
+        end
+
+        -- L'AI richiede il pacchetto con Python. Meglio dirlo qui che far
+        -- fallire l'analisi dopo.
+        if S.sorgente == 2 and not L.file_esiste(cfg.python) then
+            reaper.ImGui_TextColored(ctx,
+                reaper.ImGui_ColorConvertDouble4ToU32(1.0, 0.6, 0.3, 1.0),
+                "  Python non trovato: serve il pacchetto AI.")
+        end
+
+        reaper.ImGui_Separator(ctx)
+
+        -- --- regolazioni --------------------------------------------------
+        reaper.ImGui_Text(ctx, "Regolazioni")
+        local cambiato
+        cambiato, S.soglia_fiati = reaper.ImGui_SliderDouble(
+            ctx, "Soglia fiati", S.soglia_fiati, 0.005, 0.100, "%.3f")
+        cambiato, S.soglia_click = reaper.ImGui_SliderDouble(
+            ctx, "Soglia click", S.soglia_click, 0.30, 0.90, "%.2f")
+        cambiato, S.attenua_db = reaper.ImGui_SliderDouble(
+            ctx, "Attenuazione fiati (dB)", S.attenua_db, -36.0, 0.0, "%.1f")
+
+        reaper.ImGui_Separator(ctx)
+
+        -- --- cosa fare ----------------------------------------------------
+        reaper.ImGui_Text(ctx, "Cosa fare con i rilevamenti")
+        if reaper.ImGui_RadioButton(ctx, "Solo regioni (non tocca l'audio)",
+                                     S.azione == 1) then
+            S.azione = 1
+        end
+        if reaper.ImGui_RadioButton(ctx, "Taglia e chiudi il buco",
+                                     S.azione == 2) then
+            S.azione = 2
+        end
+        if reaper.ImGui_RadioButton(ctx, "Dimezza i fiati",
+                                     S.azione == 3) then
+            S.azione = 3
+        end
+
+        -- Il dimezzamento e il taglio sono distruttivi per l'arrangiamento
+        -- (anche se annullabili): si dice, cosi' non e' una sorpresa.
+        if S.azione ~= 1 then
+            reaper.ImGui_TextColored(ctx,
+                reaper.ImGui_ColorConvertDouble4ToU32(0.9, 0.8, 0.4, 1.0),
+                "  Modifica l'arrangiamento. Ctrl+Z annulla.")
+        end
+
+        reaper.ImGui_Separator(ctx)
+
+        -- --- pulsanti -----------------------------------------------------
+        if reaper.ImGui_Button(ctx, "Anteprima") then
+            analizza()
+            mostra_anteprima()
+        end
+
+        reaper.ImGui_SameLine(ctx)
+
+        if reaper.ImGui_Button(ctx, "Applica") then
+            applica()
+        end
+
+        reaper.ImGui_SameLine(ctx)
+
+        if reaper.ImGui_Button(ctx, "Pulisci regioni") then
+            reaper.Undo_BeginBlock()
+            local tolte = L.cancella_regioni(cfg)
+            reaper.Undo_EndBlock("BreathClick: pulisci", -1)
+            reaper.UpdateArrange()
+            S.anteprima_fatta = false
+            messaggio(string.format("Cancellate %d regioni.", tolte), 0.6, 0.9, 0.6)
+        end
+
+        reaper.ImGui_Separator(ctx)
+
+        -- --- stato --------------------------------------------------------
+        reaper.ImGui_TextColored(ctx,
+            reaper.ImGui_ColorConvertDouble4ToU32(
+                S.colore_stato[1], S.colore_stato[2], S.colore_stato[3], 1.0),
+            S.stato)
+
+        reaper.ImGui_End(ctx)
+    end
+
+    if aperto then
+        reaper.defer(loop)
+    else
+        -- Alla chiusura si tolgono le regioni di anteprima: non devono
+        -- restare in giro se non sono state applicate.
+        if S.anteprima_fatta then
+            reaper.Undo_BeginBlock()
+            L.cancella_regioni(cfg)
+            reaper.Undo_EndBlock("BreathClick: chiudi anteprima", -1)
+            reaper.UpdateArrange()
+        end
+    end
+end
+
+reaper.defer(loop)
