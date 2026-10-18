@@ -9,6 +9,7 @@
 #include "core/dsp/click_detector.h"
 #include "core/dsp/frame_features.h"
 #include "core/dsp/resampler.h"
+#include "core/detect/breath_model_eval.h"
 
 namespace bc {
 
@@ -538,6 +539,98 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
         }
     }
 
+    // ------------------------------------------------- modello addestrato
+    //
+    // Dopo che il DSP ha proposto i candidati, il modello compilato da'
+    // un secondo parere su ciascuno. Non sostituisce le soglie: le affina
+    // secondo gli esempi con cui e' stato addestrato.
+    //
+    // Le 14 grandezze sono aggregate sui frame che il segmento copre, le
+    // stesse che calcola addestra_estrai_dataset.py.
+    if (settings.useBreathModel && !frameLevels.empty() && hopSize > 0) {
+        // Livello del parlato: 75esimo percentile dei frame. Si ricalcola qui
+        // perche' quello calcolato sopra vive in un blocco piu' interno.
+        // E' lo stesso riferimento che usa il rilevatore, quindi i due
+        // guardano la stessa cosa.
+        float livelloParlato = -160.0f;
+        {
+            std::vector<float> ordinati;
+            ordinati.reserve(frameLevels.size());
+            for (float v : frameLevels) {
+                if (v > -150.0f) ordinati.push_back(v);
+            }
+            if (ordinati.size() >= 32) {
+                std::sort(ordinati.begin(), ordinati.end());
+                livelloParlato = ordinati[static_cast<size_t>(
+                    static_cast<double>(ordinati.size()) * 0.75)];
+            }
+        }
+
+        for (Detection& detection : detections) {
+            if (detection.kind != DetectionKind::Breath) continue;
+
+            const size_t primo = static_cast<size_t>(
+                std::max<int64_t>(0, detection.startSample / hopSize));
+            const size_t ultimo = std::min<size_t>(
+                frameLevels.size() - 1,
+                static_cast<size_t>(std::max<int64_t>(0, detection.endSample / hopSize)));
+            if (ultimo < primo) continue;
+
+            BreathSegmentFeatures f;
+            f.durataMs = static_cast<float>(
+                static_cast<double>(detection.endSample - detection.startSample) * 1000.0 / sampleRate);
+
+            double sommaFlat = 0.0;
+            double sommaHarm = 0.0;
+            double sommaDb = 0.0;
+            double sommaCent = 0.0;
+            double sommaZcr = 0.0;
+            double sommaBm = 0.0;
+            double sommaBa = 0.0;
+            float centMin = 1e9f;
+            float centMax = -1e9f;
+            size_t conta = 0;
+
+            for (size_t k = primo; k <= ultimo && k < frameLevels.size(); ++k) {
+                sommaFlat += flatness[k];
+                sommaHarm += harmonicity[k];
+                sommaDb += frameLevels[k];
+                sommaCent += centroid[k];
+                sommaZcr += zcr[k];
+                sommaBm += midBand[k];
+                sommaBa += highBand[k];
+                centMin = std::min(centMin, centroid[k]);
+                centMax = std::max(centMax, centroid[k]);
+                ++conta;
+            }
+            if (conta == 0) continue;
+
+            const float n = static_cast<float>(conta);
+            f.flatMedia = static_cast<float>(sommaFlat) / n;
+            f.harmMedia = static_cast<float>(sommaHarm) / n;
+            f.dbMedia = static_cast<float>(sommaDb) / n;
+            f.centMedia = static_cast<float>(sommaCent) / n;
+            f.centMin = centMin;
+            f.centMax = centMax;
+            f.zcrMedia = static_cast<float>(sommaZcr) / n;
+            f.bmediaMedia = static_cast<float>(sommaBm) / n;
+            f.baltaMedia = static_cast<float>(sommaBa) / n;
+
+            // I dintorni si approssimano con il livello del parlato trovato
+            // sopra: e' il riferimento che il DSP usa gia'.
+            f.viciniDb = livelloParlato;
+            f.sottoViciniDb = f.viciniDb - f.dbMedia;
+            f.sopraFondoDb = f.dbMedia - livelloParlato;
+
+            // Un segmento che sta molto sotto il livello del parlato e' in
+            // una pausa. E' la stessa definizione che usa il rilevatore.
+            f.inPausa = (f.dbMedia < livelloParlato - 12.0f) ? 1.0f : 0.0f;
+
+            const float probabilita = breathModelProbability(f);
+            detection.modelScore = probabilita;
+        }
+    }
+
     // ------------------------------------------------------------------- merge
     // I click sono eventi discreti: si fondono solo se praticamente contigui.
     // Un respiro invece e' un fenomeno continuo e tollera un buco maggiore.
@@ -618,6 +711,24 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
                                }),
                 merged.end());
         }
+    }
+
+    // ------------------------------------------- filtro del modello addestrato
+    //
+    // Si scarta QUI, dopo il merge e dopo la verifica incrociata: due mezzi
+    // fiati fusi in uno solo e' meglio che scartarne uno e tenere l'altro.
+    if (settings.useBreathModel) {
+        const size_t prima = merged.size();
+        merged.erase(
+            std::remove_if(merged.begin(), merged.end(),
+                           [&settings](const Detection& d) {
+                               if (d.kind != DetectionKind::Breath) return false;
+                               if (d.modelScore < 0.0f) return false;   // non valutato
+                               return d.modelScore < settings.breathModelThreshold;
+                           }),
+            merged.end());
+
+        result.filteredByModel = static_cast<int>(prima - merged.size());
     }
 
     std::sort(merged.begin(), merged.end(), [](const Detection& a, const Detection& b) {

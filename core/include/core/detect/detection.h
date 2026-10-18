@@ -25,6 +25,10 @@ struct Detection {
     int64_t startSample = 0;
     int64_t endSample = 0;       // esclusivo
     float peakScore = 0.0f;
+
+    // Parere del modello addestrato su questo evento, 0..1.
+    // -1 = modello non applicato (analisi senza --ai).
+    float modelScore = -1.0f;
     float meanScore = 0.0f;
 
     int64_t lengthSamples() const { return endSample - startSample; }
@@ -61,6 +65,21 @@ struct DetectorSettings {
     // Misurato: 0,25 -> 21 respiri in 22,4 minuti; 0,02 -> circa 115, che e' il
     // range reale per voce letta (6-12 al minuto).
     float breathThreshold = 0.02f;
+
+    // Applica il modello addestrato (breath_model.h) ai fiati trovati.
+    //
+    // Non e' un rilevatore alternativo: e' un SECONDO PARERE sui candidati
+    // del DSP. Il modello e' compilato nel binario, quindi non costa niente
+    // in memoria ne' in dipendenze.
+    //
+    // Oggi i pesi vengono da etichette euristiche e il peso dominante e'
+    // in_pausa: attivarlo non migliora i risultati. Serve a tenere in piedi
+    // la conduttura, cosi' quando il modello verra' riaddestrato sulle
+    // annotazioni vere bastera' ricompilare.
+    bool useBreathModel = false;
+
+    // Sotto questa probabilita' il candidato viene scartato.
+    float breathModelThreshold = 0.50f;
     float clickThreshold = 0.55f;
 
     // Sensibilita' utente 0..1 (0.5 = neutra).
@@ -137,6 +156,9 @@ struct DetectorSettings {
 // ---------------------------------------------------------------------------
 struct AnalysisResult {
     std::vector<Detection> detections;
+
+    // Quanti fiati ha scartato il modello addestrato. 0 = modello non usato.
+    int filteredByModel = 0;
 
     double sampleRate = 48000.0;
     int64_t totalSamples = 0;

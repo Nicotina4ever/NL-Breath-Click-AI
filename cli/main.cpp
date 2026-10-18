@@ -55,6 +55,8 @@ struct Options {
     // Formato delle regioni (lo stesso che scrive il Python con l'AI):
     // e' l'unico che legge lo script Lua di REAPER.
     std::string regioniPath;
+    // Usa il modello addestrato (breath_model.h) sui fiati trovati.
+    bool useAi = false;
     std::string scoreDumpPath;
     // Profilo di rilevamento (cartella sotto models\)).
     std::string profile = "base";
@@ -168,6 +170,8 @@ bool parseArgs(int argc, char** argv, Options& options, std::string& command) {
             if (!nextValue(options.ortDir)) { options.parseError = "--ort-dir richiede un percorso"; return false; }
         } else if (argument == "--csv") {
             if (!nextValue(options.csvPath)) { options.parseError = "--csv richiede un percorso"; return false; }
+        } else if (argument == "--ai") {
+            options.useAi = true;
         } else if (argument == "--regioni") {
             if (!nextValue(options.regioniPath)) { options.parseError = "--regioni richiede un percorso"; return false; }
         } else if (argument == "--json") {
@@ -355,6 +359,7 @@ void applyProfileToSettingsFromCli(const Options& options, DetectorSettings& set
 
 DetectorSettings buildSettings(const Options& options) {
     DetectorSettings settings = options.detector;
+    settings.useBreathModel = options.useAi;
 
     // Il profilo si applica PRIMA di tutto il resto: le singole opzioni
     // da riga di comando devono poterlo sovrascrivere, non il contrario.

@@ -200,19 +200,24 @@ function L.analizza_item(item, cfg)
 
     local json = percorso .. ".breathclick.json"
 
-    local comando
-    if cfg.sorgente == "ai" then
-        comando = string.format(
-            '%s %s %s --solo-analisi --json %s',
-            L.virgolette(cfg.python), L.virgolette(cfg.script_ai),
-            L.virgolette(percorso), L.virgolette(json))
-    else
-        comando = string.format(
-            '%s analyze %s --regioni %s --quiet --breath-threshold %s --click-threshold %s',
-            L.virgolette(cfg.cli), L.virgolette(percorso),
-            L.virgolette(json), tostring(cfg.soglia_fiati),
-            tostring(cfg.soglia_click))
-    end
+    -- ------------------------------------------------------------------
+    --  Sorgente dell'analisi
+    --
+    --  "ai" non vuol dire Python: il modello addestrato e' COMPILATO dentro
+    --  bc_cli.exe (breath_model.h). Costa zero dipendenze, zero memoria e
+    --  zero file da caricare. Prima qui si chiamava Python con Respiro-en,
+    --  che sono 33 MB di modello piu' 1 GB di PyTorch: per un secondo parere
+    --  sui candidati del DSP non ne valeva la pena.
+    --
+    --  Il flag --ai fa applicare il modello come filtro sui fiati trovati.
+    -- ------------------------------------------------------------------
+    local modello = (cfg.sorgente == "ai") and " --ai" or ""
+
+    local comando = string.format(
+        '%s analyze %s --regioni %s --quiet --breath-threshold %s --click-threshold %s%s',
+        L.virgolette(cfg.cli), L.virgolette(percorso),
+        L.virgolette(json), tostring(cfg.soglia_fiati),
+        tostring(cfg.soglia_click), modello)
 
     -- ExecProcess ATTENDE la fine del processo: durante l'attesa REAPER resta
     -- fermo. Per un file da 20 secondi sono un paio di secondi.
