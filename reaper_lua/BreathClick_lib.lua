@@ -223,15 +223,20 @@ function L.analizza_item(item, cfg)
     -- fermo. Per un file da 20 secondi sono un paio di secondi.
     local codice = reaper.ExecProcess(comando, cfg.timeout_ms)
 
+    -- Il messaggio d'errore riporta SEMPRE il comando eseguito: incollandolo
+    -- in un prompt dei comandi si vede l'errore vero, invece di indovinare.
     if codice == -1 then
-        return nil, "analisi scaduta (oltre " .. tostring(cfg.timeout_ms) .. " ms)"
+        return nil, "analisi scaduta (oltre " .. tostring(cfg.timeout_ms) .. " ms)\n\n" ..
+                    "Comando: " .. comando
     end
     if codice ~= 0 then
         return nil, "la CLI e' uscita con codice " .. tostring(codice) ..
                     "\n\nComando: " .. comando
     end
     if not L.file_esiste(json) then
-        return nil, "la CLI non ha prodotto il file delle regioni"
+        return nil, "la CLI e' uscita senza errori ma non ha prodotto il file " ..
+                    "delle regioni.\n\nAtteso in: " .. json ..
+                    "\n\nComando: " .. comando
     end
 
     local eventi, errore = L.leggi_regioni(json)

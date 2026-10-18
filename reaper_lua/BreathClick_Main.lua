@@ -53,7 +53,7 @@ local S = {
     soglia_click = cfg.soglia_click,
     azione = 1,                                   -- 1 regioni, 2 taglia, 3 dimezza
     attenua_db = cfg.attenua_fiati_db,
-    stato = "Pronto.",
+    stato = "Scegli un item e premi Anteprima.",
     colore_stato = { 0.75, 0.75, 0.75 },
 
     -- Risultato dell'ultima anteprima, tenuto per l'applicazione.
@@ -137,9 +137,12 @@ end
 --  Applica l'azione scelta
 -- ---------------------------------------------------------------------------
 local function applica()
+    -- Se non c'e' un'anteprima, si analizza adesso.
+    --
+    -- Pretendere due clic per un'operazione che l'utente ha gia' scelto e'
+    -- solo un ostacolo: "Applica" significa "fai quello che ho scelto".
     if not S.anteprima_fatta then
-        messaggio("Prima fai un'anteprima.", 1.0, 0.7, 0.3)
-        return
+        if not analizza() then return end
     end
 
     reaper.Undo_BeginBlock()
@@ -188,7 +191,7 @@ local function loop()
             S.sorgente = 1
         end
         reaper.ImGui_SameLine(ctx)
-        if reaper.ImGui_RadioButton(ctx, "AI (Respiro-en)", S.sorgente == 2) then
+        if reaper.ImGui_RadioButton(ctx, "AI (modello addestrato)", S.sorgente == 2) then
             S.sorgente = 2
         end
 
