@@ -9,7 +9,7 @@ local L = {}
 -- Versione degli script. Serve a capire SUBITO se REAPER sta usando i file
 -- aggiornati o una copia vecchia: il pannello e la diagnostica la mostrano.
 -- Aggiornarla a ogni modifica degli script.
-L.VERSIONE = "2026-10-18c"
+L.VERSIONE = "2026-10-18d"
 
 -- ---------------------------------------------------------------------------
 --  Caricamento della configurazione
@@ -233,43 +233,43 @@ function L.analizza_file(percorso, cfg)
         L.virgolette(json), tostring(cfg.soglia_fiati),
         tostring(cfg.soglia_click), modello, larghe, profilo)
 
+    -- Un file di regioni rimasto da un'esecuzione precedente non deve far
+    -- sembrare riuscita un'analisi fallita.
+    if L.file_esiste(json) then os.remove(json) end
+
     -- ExecProcess ATTENDE la fine del processo: durante l'attesa REAPER resta
     -- fermo. Per un file da 20 secondi sono un paio di secondi.
     --
-    -- ATTENZIONE: a seconda della versione di REAPER il codice di uscita puo'
-    -- arrivare come STRINGA ("0") invece che come numero. Con "0" ~= 0 una
-    -- analisi riuscita sembrava fallita: il messaggio diceva "la CLI e' uscita
-    -- con codice 0" pur avendo prodotto le regioni. Si normalizza con tonumber.
-    local codice = tonumber(reaper.ExecProcess(comando, cfg.timeout_ms))
+    -- Il valore di ritorno NON e' affidabile: su questa versione di REAPER
+    -- arriva come stringa con byte strani / booleano / nil. tostring() diceva
+    -- "0" ma tonumber() falliva, quindi il codice di uscita non serve a
+    -- decidere. La prova vera e' il FILE delle regioni: se c'e' ed e'
+    -- leggibile, l'analisi e' riuscita, qualunque cosa abbia restituito.
+    local codice = reaper.ExecProcess(comando, cfg.timeout_ms)
 
-    -- Il messaggio d'errore riporta SEMPRE il comando eseguito: incollandolo
-    -- in un prompt dei comandi si vede l'errore vero, invece di indovinare.
-    if codice == nil then
-        return nil, "la CLI non ha restituito un codice di uscita valido\n\n" ..
-                    "Comando: " .. comando
+    if L.file_esiste(json) then
+        local eventi, errore = L.leggi_regioni(json)
+        os.remove(json)
+        if not eventi then
+            return nil, "regioni scritte ma non leggibili: " .. tostring(errore) ..
+                        "\n\nFile: " .. json
+        end
+        return eventi
     end
-    if codice == -1 then
+
+    local numero = tonumber(codice)
+    if numero == -1 then
         return nil, "analisi scaduta (oltre " .. tostring(cfg.timeout_ms) .. " ms)\n\n" ..
                     "Comando: " .. comando
     end
-    if codice ~= 0 then
-        return nil, "la CLI e' uscita con codice " .. tostring(codice) ..
-                    "\n\nComando: " .. comando
-    end
-    if not L.file_esiste(json) then
-        return nil, "la CLI e' uscita senza errori ma non ha prodotto il file " ..
-                    "delle regioni.\n\nAtteso in: " .. json ..
-                    "\n\nComando: " .. comando
-    end
 
-    local eventi, errore = L.leggi_regioni(json)
-    os.remove(json)
-
-    if not eventi then
-        return nil, errore
-    end
-
-    return eventi
+    -- Se arriviamo qui la CLI non ha scritto le regioni. Il codice e il tipo
+    -- servono a capire se non e' partita (nil), se e' uscita male, o se il
+    -- percorso e' sbagliato.
+    return nil, "la CLI non ha prodotto le regioni.\n\n" ..
+                "Codice restituito: " .. tostring(codice) ..
+                " (tipo " .. type(codice) .. ")\n\n" ..
+                "Comando: " .. comando
 end
 
 -- Analizza un item: restituisce gli eventi con i tempi gia' spostati sulla

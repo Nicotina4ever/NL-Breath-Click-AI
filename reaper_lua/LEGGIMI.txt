@@ -153,10 +153,11 @@ Come sapere se REAPER sta usando i file nuovi:
   - BreathClick_Diagnostica mostra versione script, cartella, CLI, versione
     della CLI e profili trovati.
 
-Se il pannello mostra "la CLI e' uscita con codice 0" ma le regioni non
-compaiono: era un bug di confronto (il codice arrivava come stringa "0").
-Corretto nella versione 2026-10-18c; il pannello va chiuso e riaperto perche'
-tiene la libreria in memoria.
+Se il pannello mostra "la CLI e' uscita con codice 0" (o "non ha restituito
+un codice valido") ma le regioni non compaiono: il valore di ritorno di
+ExecProcess non e' affidabile su questa versione di REAPER. Dalla 2026-10-18d
+lo script non lo usa piu': la prova e' il file delle regioni. Il pannello va
+chiuso e riaperto perche' tiene la libreria in memoria.
 Se un'azione da' errore, esegui Diagnostica e incolla il messaggio: dice se il
 problema e' lo script vecchio, la CLI sbagliata o un profilo rotto.
 

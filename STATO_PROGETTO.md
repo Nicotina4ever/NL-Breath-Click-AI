@@ -203,13 +203,17 @@ Versione degli script: **`2026-10-18c`** (la mostra il titolo del pannello e
 CLI, versione della CLI e profili: e' il primo comando da lanciare se
 un'azione da' errore.
 
-**Bug corretto in 2026-10-18c:** `reaper.ExecProcess` puo' restituire il
-codice di uscita come STRINGA ("0"). Il confronto `"0" ~= 0` e' vero in Lua,
-quindi un'analisi riuscita (CLI codice 0, regioni prodotte) veniva mostrata
-come "la CLI e' uscita con codice 0" e le regioni non venivano lette. Ora il
-codice passa da `tonumber()`. Il pannello, che tiene la lib in memoria,
-va chiuso e riaperto (o REAPER riavviato); l'azione Analizza ricarica la lib a
-ogni esecuzione.
+**Bug corretto (versioni c e d):** il valore restituito da
+`reaper.ExecProcess` non e' affidabile su questa versione di REAPER: prima
+era una stringa ("0"), poi `tonumber()` restituiva nil (valore non numerico).
+In entrambi i casi la CLI aveva **fatto il lavoro**: il file delle regioni
+esisteva davvero (verificato: `01-261013_2209.wav.breathclick.json`, 3267
+byte). Da 2026-10-18d la lib **non guarda piu' il codice di uscita**: cancella
+un eventuale JSON vecchio, lancia la CLI e considera riuscita l'analisi se il
+file delle regioni c'e' ed e' leggibile. Se manca, l'errore mostra codice e
+tipo restituiti. Il pannello, che tiene la lib in memoria, va chiuso e
+riaperto (o REAPER riavviato); l'azione Analizza ricarica la lib a ogni
+esecuzione.
 
 Su questa macchina la cartella REAPER era rimasta alla versione delle 01:50
 (senza AnalizzaTraccia/Annota/Diagnostica e con la lib vecchia): aggiornata il
