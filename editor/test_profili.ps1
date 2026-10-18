@@ -67,8 +67,16 @@ Write-Host "        stato: $testo1" -ForegroundColor DarkGray
 Check "il profilo attivo e' mostrato" ($testo1 -match 'profilo') "stato: '$testo1'"
 Check "all'avvio si parte dal profilo base" ($testo1 -match 'profilo: base') "stato: '$testo1'"
 
-# --- selezione del secondo profilo -----------------------------------------
-# 1910 e' il primo profilo dell'elenco (base), 1911 il secondo.
+# --- selezione di un altro profilo -----------------------------------------
+# 1910 e' il primo profilo dell'elenco, 1911 il secondo. Ma l'elenco cambia
+# appena si aggiunge un profilo, quindi il test non deve sapere quale sia il
+# secondo: deve solo verificare che il cambio avvenga e che il nome mostrato
+# sia uno di quelli realmente presenti.
+$cartellaModelli = Join-Path $root 'build\bin\Release\models'
+$disponibili = @(Get-ChildItem $cartellaModelli -Directory -ErrorAction SilentlyContinue |
+                 ForEach-Object { $_.Name })
+Write-Host "        profili trovati: $($disponibili -join ', ')" -ForegroundColor DarkGray
+
 [void][Pr]::PostMessageW($hwnd, $WM_COMMAND, [IntPtr]($kModelBase + 1), [IntPtr]::Zero)
 Start-Sleep -Milliseconds 600
 $proc.Refresh()
@@ -76,8 +84,11 @@ Check "l'editor sopravvive al cambio profilo" (-not $proc.HasExited)
 
 $testo2 = [Pr]::Text($status)
 Write-Host "        stato: $testo2" -ForegroundColor DarkGray
+
+# Il profilo attivo e' quello che compare dopo "profilo: ".
+$attivo = if ($testo2 -match 'profilo:\s*([\w\-]+)') { $Matches[1] } else { '' }
 Check "il profilo e' cambiato" ($testo2 -ne $testo1) "prima: '$testo1' dopo: '$testo2'"
-Check "il nuovo profilo e' quello di esempio" ($testo2 -match 'esempio_trattato') "stato: '$testo2'"
+Check "il profilo mostrato esiste davvero" ($disponibili -contains $attivo) "profilo: '$attivo'"
 
 # --- ritorno al base -------------------------------------------------------
 [void][Pr]::PostMessageW($hwnd, $WM_COMMAND, [IntPtr]($kModelBase), [IntPtr]::Zero)

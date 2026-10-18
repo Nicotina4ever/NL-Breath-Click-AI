@@ -232,6 +232,21 @@ bool ModelRegistry::scan(const std::string& modelsRoot, std::string* error) {
         profiles_.push_back(profilo);
     }
 
+    // Il profilo base va PRIMO nell'elenco.
+    //
+    // L'ordine alfabetico metteva "addestrato" davanti a "base", e nel menu
+    // il profilo di partenza finiva in mezzo agli altri: chi apre il menu si
+    // aspetta di trovarlo in cima, e il comando "ripristina il base" deve
+    // corrispondere alla prima voce.
+    {
+        const auto base = std::find_if(
+            profiles_.begin(), profiles_.end(),
+            [](const ModelProfile& p) { return p.name == "base"; });
+        if (base != profiles_.end()) {
+            std::rotate(profiles_.begin(), base, base + 1);
+        }
+    }
+
     // Il profilo base deve esserci sempre. Se manca lo si crea in memoria,
     // cosi' "ripristina al base" funziona anche su un'installazione nuova.
     if (!find("base")) {
