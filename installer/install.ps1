@@ -210,6 +210,10 @@ if (-not $SoloEditor) {
             Write-Host "    In REAPER:  Azioni -> Mostra elenco azioni" -ForegroundColor Yellow
             Write-Host "                ReaScript: Carica..." -ForegroundColor Yellow
             Write-Host "                $ReaperScriptsDir\BreathClick_Main.lua" -ForegroundColor Yellow
+            Write-Host "                e le azioni nuove:" -ForegroundColor Yellow
+            Write-Host "                $ReaperScriptsDir\BreathClick_AnalizzaTraccia.lua" -ForegroundColor Yellow
+            Write-Host "                $ReaperScriptsDir\BreathClick_Annota.lua" -ForegroundColor Yellow
+            Write-Host "                $ReaperScriptsDir\BreathClick_Diagnostica.lua" -ForegroundColor Yellow
         }
     }
 }

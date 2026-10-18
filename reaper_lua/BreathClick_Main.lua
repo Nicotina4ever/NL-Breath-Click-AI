@@ -191,7 +191,8 @@ end
 --  Il pannello
 -- ---------------------------------------------------------------------------
 local function loop()
-    local visibile, aperto = reaper.ImGui_Begin(ctx, "BreathClick AI Reducer", true)
+    local visibile, aperto = reaper.ImGui_Begin(
+    ctx, "BreathClick AI Reducer  " .. L.VERSIONE, true)
 
     if visibile then
         -- --- sorgente ----------------------------------------------------

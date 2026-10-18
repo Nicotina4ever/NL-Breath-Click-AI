@@ -25,8 +25,10 @@ INSTALLAZIONE
 3. In REAPER:
        Azioni -> Mostra elenco azioni
        (in basso) ReaScript: Carica...
-       scegli BreathClick_Analizza.lua
-       Ripeti per gli altri script che ti servono.
+       scegli BreathClick_Main.lua (il pannello)
+       e, se ti servono, BreathClick_Analizza.lua,
+       BreathClick_AnalizzaTraccia.lua, BreathClick_Annota.lua,
+       BreathClick_Diagnostica.lua.
 
 4. Nella lista azioni, seleziona uno script e premi "Aggiungi..." sotto
    "Scorciatoie" per assegnargli un tasto.
@@ -40,6 +42,7 @@ GLI SCRIPT
   BreathClick_Dimezza.lua          accorcia i fiati e chiude il buco
   BreathClick_Taglia.lua           toglie i fiati e chiude il buco
   BreathClick_Pulisci.lua          cancella le regioni BreathClick
+  BreathClick_Diagnostica.lua      versione script, CLI, profili (non modifica)
   BreathClick_lib.lua              funzioni condivise (non si lancia da solo)
   BreathClick_config.lua           configurazione (l'unico da modificare)
 
@@ -129,6 +132,28 @@ L'analisi esce con un codice diverso da 0
 Le regioni sono nel posto sbagliato
     Se hai spostato l'item DOPO l'analisi, le regioni non lo seguono.
     Rilancia l'analisi.
+
+
+AGGIORNARE GLI SCRIPT
+---------------------
+Gli script che REAPER ha in elenco azioni sono FILE in una cartella (di solito
+%APPDATA%\REAPER\Scripts\BreathClick). Aggiornare il repository NON aggiorna
+quella cartella.
+
+Dal repository:
+    .\deploy_reaper.ps1 -Prova      mostra cosa farebbe
+    .\deploy_reaper.ps1            copia gli script e aggiorna C.cli
+                                    (prima fa un backup della cartella)
+
+Poi riavvia REAPER, o rilancia le azioni. La prima volta vanno caricate anche
+le azioni nuove: AnalizzaTraccia, Annota, Diagnostica.
+
+Come sapere se REAPER sta usando i file nuovi:
+  - il titolo del pannello mostra la versione ("BreathClick AI Reducer 2026-...");
+  - BreathClick_Diagnostica mostra versione script, cartella, CLI, versione
+    della CLI e profili trovati.
+Se un'azione da' errore, esegui Diagnostica e incolla il messaggio: dice se il
+problema e' lo script vecchio, la CLI sbagliata o un profilo rotto.
 
 
 DISINSTALLAZIONE

@@ -6,6 +6,11 @@
 
 local L = {}
 
+-- Versione degli script. Serve a capire SUBITO se REAPER sta usando i file
+-- aggiornati o una copia vecchia: il pannello e la diagnostica la mostrano.
+-- Aggiornarla a ogni modifica degli script.
+L.VERSIONE = "2026-10-18b"
+
 -- ---------------------------------------------------------------------------
 --  Caricamento della configurazione
 --

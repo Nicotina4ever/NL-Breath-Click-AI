@@ -177,6 +177,38 @@ statisticamente rumore.
 
 ---
 
+## Aggiornare REAPER (deploy)
+
+Il repository e' la fonte; **i binari non sono in git** (si compilano). Per
+aggiornare una macchina:
+
+    cd K:\AI\Auto_Editing\AI_BreathClick
+    .\build.ps1
+    .\deploy_reaper.ps1
+
+`deploy_reaper.ps1` copia i 10 script in
+`%APPDATA%\REAPER\Scripts\BreathClick`, fa un backup della cartella,
+aggiorna `C.cli` e aggiunge le chiavi nuove senza toccare le impostazioni
+utente. Poi: riavviare REAPER (le azioni esistenti puntano a
+`BreathClick/...` e usano i file nuovi) e, la prima volta, caricare le
+azioni nuove: `BreathClick_AnalizzaTraccia.lua`, `BreathClick_Annota.lua`,
+`BreathClick_Diagnostica.lua`.
+
+In alternativa `installer\install.ps1 -ConScriptLua` installa programma e
+script in `%LOCALAPPDATA%\BreathClick` e
+`%APPDATA%\REAPER\Scripts\BreathClick`.
+
+Versione degli script: **`2026-10-18b`** (la mostra il titolo del pannello e
+`BreathClick_Diagnostica`). La diagnostica dice versione script, cartella,
+CLI, versione della CLI e profili: e' il primo comando da lanciare se
+un'azione da' errore.
+
+Su questa macchina la cartella REAPER era rimasta alla versione delle 01:50
+(senza AnalizzaTraccia/Annota/Diagnostica e con la lib vecchia): aggiornata il
+18/10 alle 12:15 con backup in `backup_20261018_121518`.
+
+---
+
 ## Cosa manca (in ordine)
 
 ### 1. Dati annotati (il collo di bottiglia)
