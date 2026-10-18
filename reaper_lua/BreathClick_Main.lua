@@ -49,6 +49,8 @@ if not cfg then return end
 -- ---------------------------------------------------------------------------
 local S = {
     sorgente = cfg.sorgente == "ai" and 2 or 1,   -- 1 = DSP, 2 = AI
+    profilo = "base",                             -- modello scelto
+    profili = {},                                 -- elenco letto dal disco
     soglia_fiati = cfg.soglia_fiati,
     soglia_click = cfg.soglia_click,
     azione = 1,                                   -- 1 regioni, 2 taglia, 3 dimezza
@@ -63,6 +65,11 @@ local S = {
 }
 
 local ctx = reaper.ImGui_CreateContext("BreathClick AI Reducer")
+
+-- I modelli disponibili si leggono una volta all'avvio: cambiare
+-- cartella mentre il pannello e' aperto non e' un caso che capiti.
+S.profili = L.profili_disponibili(cfg)
+if #S.profili > 0 then S.profilo = S.profili[1] end
 
 local function messaggio(testo, r, g, b)
     S.stato = testo
@@ -86,6 +93,7 @@ local function analizza()
     locale.soglia_fiati = S.soglia_fiati
     locale.soglia_click = S.soglia_click
     locale.sorgente = (S.sorgente == 2) and "ai" or "dsp"
+    locale.profilo = S.profilo
 
     if locale.sorgente == "ai" and not L.file_esiste(locale.python) then
         messaggio("Manca Python: il rilevamento AI richiede il pacchetto AI. " ..
@@ -201,6 +209,29 @@ local function loop()
             reaper.ImGui_TextColored(ctx,
                 reaper.ImGui_ColorConvertDouble4ToU32(1.0, 0.6, 0.3, 1.0),
                 "  Python non trovato: serve il pacchetto AI.")
+        end
+
+        -- --- modello ------------------------------------------------------
+        reaper.ImGui_Separator(ctx)
+        reaper.ImGui_Text(ctx, "Modello")
+
+        if #S.profili == 0 then
+            reaper.ImGui_TextColored(ctx,
+                reaper.ImGui_ColorConvertDouble4ToU32(1.0, 0.6, 0.3, 1.0),
+                "  nessun modello trovato accanto alla CLI")
+        elseif reaper.ImGui_BeginCombo(ctx, "##modello", S.profilo) then
+            for _, nome in ipairs(S.profili) do
+                local scelto = (nome == S.profilo)
+                if reaper.ImGui_Selectable(ctx, nome, scelto) then
+                    S.profilo = nome
+                    -- Un modello nuovo invalida l'anteprima: le regioni a
+                    -- schermo sono state fatte con un altro.
+                    S.anteprima_fatta = false
+                    messaggio("Modello: " .. nome, 0.75, 0.75, 0.75)
+                end
+                if scelto then reaper.ImGui_SetItemDefaultFocus(ctx) end
+            end
+            reaper.ImGui_EndCombo(ctx)
         end
 
         reaper.ImGui_Separator(ctx)

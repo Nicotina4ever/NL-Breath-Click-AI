@@ -211,13 +211,21 @@ function L.analizza_item(item, cfg)
     --
     --  Il flag --ai fa applicare il modello come filtro sui fiati trovati.
     -- ------------------------------------------------------------------
-    local modello = (cfg.sorgente == "ai") and " --ai" or ""
+    -- AI = rete neurale compilata; senza, DSP puro.
+    local modello = (cfg.sorgente == "ai") and " --rete" or ""
+
+    -- Il profilo scelto porta con se' soglie E pesi. Se non c'e', si usano
+    -- le soglie del pannello e i pesi compilati.
+    local profilo = ""
+    if cfg.profilo and cfg.profilo ~= "" then
+        profilo = " --profile " .. cfg.profilo
+    end
 
     local comando = string.format(
-        '%s analyze %s --regioni %s --quiet --breath-threshold %s --click-threshold %s%s',
+        '%s analyze %s --regioni %s --quiet --breath-threshold %s --click-threshold %s%s%s',
         L.virgolette(cfg.cli), L.virgolette(percorso),
         L.virgolette(json), tostring(cfg.soglia_fiati),
-        tostring(cfg.soglia_click), modello)
+        tostring(cfg.soglia_click), modello, profilo)
 
     -- ExecProcess ATTENDE la fine del processo: durante l'attesa REAPER resta
     -- fermo. Per un file da 20 secondi sono un paio di secondi.
@@ -527,6 +535,48 @@ function L.esporta_annotazioni(cfg, percorso)
 
     file:close()
     return totale, nil
+end
+
+
+-- ---------------------------------------------------------------------------
+--  Elenco dei modelli disponibili
+--
+--  Un "modello" e' una cartella dentro models/ accanto alla CLI. Contiene un
+--  manifest.txt con le soglie e, se e' stato addestrato, un pesi.json con i
+--  pesi della rete. Sceglierne uno cambia sia le soglie sia i pesi.
+-- ---------------------------------------------------------------------------
+function L.profili_disponibili(cfg)
+    -- La cartella dei modelli sta accanto alla CLI.
+    local cartella = cfg.cli:match("^(.*)[/\\][^/\\]*$")
+    if not cartella then return {} end
+    cartella = cartella .. "/models"
+
+    local elenco = {}
+
+    -- In Lua non c'e' un modo portabile di elencare una cartella: si prova
+    -- con io.popen su Windows (dir) e si tengono solo le righe che sono
+    -- nomi di cartella.
+    local pipe = io.popen('dir /b /ad "' .. cartella .. '" 2>nul')
+    if pipe then
+        for riga in pipe:lines() do
+            local nome = riga:gsub("%s+$", "")
+            if nome ~= "" then elenco[#elenco + 1] = nome end
+        end
+        pipe:close()
+    end
+
+    table.sort(elenco)
+
+    -- "base" sempre primo: e' il profilo di partenza.
+    for i, nome in ipairs(elenco) do
+        if nome == "base" then
+            table.remove(elenco, i)
+            table.insert(elenco, 1, "base")
+            break
+        end
+    end
+
+    return elenco
 end
 
 return L
