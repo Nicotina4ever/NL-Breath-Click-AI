@@ -626,7 +626,9 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
             // una pausa. E' la stessa definizione che usa il rilevatore.
             f.inPausa = (f.dbMedia < livelloParlato - 12.0f) ? 1.0f : 0.0f;
 
-            const float probabilita = breathModelProbability(settings.modelWeights, f);
+            const float probabilita = settings.usaReteNeurale
+                ? reteProbability(f)
+                : breathModelProbability(settings.modelWeights, f);
             detection.modelScore = probabilita;
         }
     }

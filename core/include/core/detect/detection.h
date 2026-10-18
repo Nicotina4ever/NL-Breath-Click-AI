@@ -91,6 +91,12 @@ struct DetectorSettings {
     // Prima restavano a zero, e la sigmoide dava 0.5 su tutto: il filtro
     // non scartava niente e sembrava che il modello non ci fosse.
     BreathModelWeights modelWeights = pesiIncorporati();
+
+    // Usa la RETE NEURALE compilata invece della regressione logistica.
+    //
+    // La rete ha uno strato nascosto e puo' separare casi che una retta non
+    // distingue, come un fiato tonale. Costa 1 KB di costanti compilate.
+    bool usaReteNeurale = false;
     float clickThreshold = 0.55f;
 
     // Sensibilita' utente 0..1 (0.5 = neutra).

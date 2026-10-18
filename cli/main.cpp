@@ -57,6 +57,10 @@ struct Options {
     std::string regioniPath;
     // Usa il modello addestrato (breath_model.h) sui fiati trovati.
     bool useAi = false;
+    // Usa la rete neurale compilata invece della regressione.
+    bool useNet = false;
+    // L'utente ha scelto la sensibilita' esplicitamente?
+    bool sensitivitySet = false;
     // Soglia del modello addestrato. Piu bassa = piu fiati tenuti.
     float aiThreshold = 0.50f;
     std::string scoreDumpPath;
@@ -172,6 +176,9 @@ bool parseArgs(int argc, char** argv, Options& options, std::string& command) {
             if (!nextValue(options.ortDir)) { options.parseError = "--ort-dir richiede un percorso"; return false; }
         } else if (argument == "--csv") {
             if (!nextValue(options.csvPath)) { options.parseError = "--csv richiede un percorso"; return false; }
+        } else if (argument == "--rete") {
+            options.useNet = true;
+            options.useAi = true;   // la rete e' un modello: --ai implicito
         } else if (argument == "--ai") {
             options.useAi = true;
         } else if (argument == "--ai-soglia") {
@@ -197,6 +204,7 @@ bool parseArgs(int argc, char** argv, Options& options, std::string& command) {
             if (!parseFloat(value, parsed)) { options.parseError = "valore non valido: " + value; return false; }
             options.detector.breathSensitivity = parsed;
             options.detector.clickSensitivity = parsed;
+            options.sensitivitySet = true;
         } else if (argument == "--breath-threshold") {
             std::string value;
             if (!nextValue(value) || !parseFloat(value, options.detector.breathThreshold)) {
@@ -369,6 +377,27 @@ DetectorSettings buildSettings(const Options& options) {
     DetectorSettings settings = options.detector;
     settings.useBreathModel = options.useAi;
     settings.breathModelThreshold = options.aiThreshold;
+    settings.usaReteNeurale = options.useNet;
+
+    // ------------------------------------------------------------------
+    //  La rete lavora meglio su un DSP generoso.
+    //
+    //  La rete non TROVA i fiati: sceglie fra quelli che il DSP propone.
+    //  Se il DSP e' severo, i fiati difficili non arrivano mai alla rete e
+    //  lei non puo' fare niente, per brava che sia.
+    //
+    //  Misurato sui 4 file con verita' a terra (attesi 3, 12, 6, 9):
+    //      DSP severo (0.8)            errore 10
+    //      rete su DSP severo          errore  8
+    //      rete su DSP generoso (1.0)  errore  5
+    //
+    //  Quindi --rete alza la sensibilita' da solo, a meno che l'utente non
+    //  l'abbia gia' scelta esplicitamente.
+    // ------------------------------------------------------------------
+    if (options.useNet && !options.sensitivitySet) {
+        settings.breathSensitivity = 1.0f;
+        settings.clickSensitivity = 1.0f;
+    }
 
     // Il profilo si applica PRIMA di tutto il resto: le singole opzioni
     // da riga di comando devono poterlo sovrascrivere, non il contrario.

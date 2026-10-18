@@ -31,6 +31,7 @@
 #include <string>
 
 #include "core/detect/breath_model.h"
+#include "core/detect/breath_model_net.h"
 
 namespace bc {
 
@@ -198,6 +199,53 @@ inline BreathModelWeights caricaPesi(const std::string& percorso,
     w.origine = percorso;
     if (errore) errore->clear();
     return w;
+}
+
+// ---------------------------------------------------------------------------
+//  La RETE NEURALE compilata (breath_model_net.h)
+//
+//  14 ingressi -> 8 neuroni (ReLU) -> 1 uscita (sigmoide). Sono 129 numeri,
+//  circa 1 KB. A differenza della regressione logistica lo strato nascosto
+//  permette combinazioni non lineari ("tonale E debole E in pausa"), che una
+//  retta non sa esprimere: e' quello che le permette di riconoscere un fiato
+//  tonale che la retta scambia per voce.
+// ---------------------------------------------------------------------------
+inline float reteProbability(const BreathSegmentFeatures& f) {
+    const float valori[breath_net::kIngressi] = {
+        f.durataMs, f.flatMedia, f.harmMedia, f.dbMedia,
+        f.centMedia, f.centMin, f.centMax, f.zcrMedia,
+        f.bmediaMedia, f.baltaMedia, f.viciniDb, f.sottoViciniDb,
+        f.sopraFondoDb, f.inPausa,
+    };
+
+    // Normalizzazione con media e deviazione viste in addestramento.
+    float normalizzati[breath_net::kIngressi];
+    for (int i = 0; i < breath_net::kIngressi; ++i) {
+        const float d = breath_net::kDeviazione[i];
+        normalizzati[i] = (d > 1e-9f) ? (valori[i] - breath_net::kMedia[i]) / d : 0.0f;
+    }
+
+    // Strato nascosto: ReLU.
+    float nascosti[breath_net::kHidden];
+    for (int j = 0; j < breath_net::kHidden; ++j) {
+        float somma = breath_net::kB1[j];
+        for (int i = 0; i < breath_net::kIngressi; ++i) {
+            somma += normalizzati[i] * breath_net::kW1[i * breath_net::kHidden + j];
+        }
+        nascosti[j] = somma > 0.0f ? somma : 0.0f;
+    }
+
+    // Uscita: sigmoide.
+    float somma = breath_net::kB2;
+    for (int j = 0; j < breath_net::kHidden; ++j) {
+        somma += nascosti[j] * breath_net::kW2[j];
+    }
+    if (somma >= 0.0f) {
+        const float e = std::exp(-somma);
+        return 1.0f / (1.0f + e);
+    }
+    const float e = std::exp(somma);
+    return e / (1.0f + e);
 }
 
 } // namespace bc
