@@ -74,6 +74,11 @@ C.colore_click = 0x0000FF     -- rosso
 -- Prefisso dei nomi, per poterle ritrovare e cancellare.
 C.prefisso = "BC: "
 
+-- Dove finiscono le annotazioni esportate (i fiati corretti a orecchio).
+-- Questo file e' il dataset di addestramento: aggiunge dati veri a quelli
+-- gia' annotati a mano.
+C.annotazioni = [[K:\AI\Auto_Editing\AI_Fiati\_lavoro\modello\annotazioni.txt]]
+
 -- Vuoi che le regioni si chiamino "BC: fiato 3" invece di "BC: fiato"?
 C.numera_regioni = true
 

@@ -414,4 +414,109 @@ function L.accorcia_fiati(cfg, frazione)
     return fatte, nil
 end
 
+
+-- ---------------------------------------------------------------------------
+--  Esportazione delle annotazioni per l'addestramento
+--
+--  COME SI USA
+--  -----------
+--  Lanci l'analisi, le regioni compaiono, e tu le correggi a orecchio:
+--  cancelli quelle sbagliate, sposti i bordi di quelle giuste. Quello che
+--  RESTA dopo la correzione e' la verita' a terra: il programma ha sbagliato,
+--  tu hai sistemato, e la differenza e' esattamente cio' che deve imparare.
+--
+--  Premendo "Esporta annotazioni" le regioni rimaste diventano il dataset.
+--
+--  PERCHE' COSI' E NON UN'ALTRA FINESTRA
+--  ------------------------------------
+--  Perche' correggere e' un gesto che fai comunque, mentre ascolti. Chiedere
+--  di annotare i secondi in un file di testo, o di segnare ogni fiato con un
+--  tasto dedicato, e' lavoro in piu' che non faresti.
+--
+--  Si esportano i tempi RELATIVI AL FILE, non alla timeline: cosi' il dataset
+--  resta valido anche se l'item viene spostato dopo.
+-- ---------------------------------------------------------------------------
+function L.esporta_annotazioni(cfg, percorso)
+    local per_file = {}
+    local totale = 0
+
+    -- Per ogni item del progetto: si sa a quale file appartiene e dove sta.
+    for t = 0, reaper.CountTracks(0) - 1 do
+        local traccia = reaper.GetTrack(0, t)
+        for i = 0, reaper.CountTrackMediaItems(traccia) - 1 do
+            local item = reaper.GetTrackMediaItem(traccia, i)
+            local file = L.percorso_item(item)
+
+            if file then
+                local take = reaper.GetActiveTake(item)
+                local pos_item = reaper.GetMediaItemInfo_Value(item, "D_POSITION")
+                local offset = reaper.GetMediaItemTakeInfo_Value(take, "D_STARTOFFS")
+                local lunghezza = reaper.GetMediaItemInfo_Value(item, "D_LENGTH")
+
+                local nome = file:match("[^/\\]+$") or file
+                per_file[nome] = per_file[nome] or {
+                    percorso = file, fiati = {}, click = {},
+                }
+
+                -- Le regioni che cadono dentro questo item.
+                local n = reaper.CountProjectMarkers(0)
+                for k = 0, n - 1 do
+                    local _, isrgn, da, a, etichetta = reaper.EnumProjectMarkers(k)
+                    if isrgn and etichetta:sub(1, #cfg.prefisso) == cfg.prefisso then
+                        -- dentro l'item?
+                        if da >= pos_item - 0.001 and a <= pos_item + lunghezza + 0.001 then
+                            -- dalla timeline al tempo del FILE
+                            local inizio_file = da - pos_item + offset
+                            local fine_file = a - pos_item + offset
+
+                            local voce = per_file[nome]
+                            local destinazione = etichetta:find("fiato") and voce.fiati or voce.click
+                            destinazione[#destinazione + 1] = {
+                                inizio = inizio_file, fine = fine_file,
+                            }
+                            totale = totale + 1
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if totale == 0 then
+        return 0, "nessuna regione da esportare: lancia prima un'analisi"
+    end
+
+    -- --- scrittura ---------------------------------------------------------
+    --
+    -- Formato volutamente semplice: una riga di intestazione e poi una riga
+    -- per evento. Lo legge lo script Python, e si puo' anche aprire col
+    -- Blocco note per controllare.
+    local file = io.open(percorso, "w")
+    if not file then
+        return 0, "non riesco a scrivere " .. percorso
+    end
+
+    file:write("# BreathClick - annotazioni corrette a orecchio\n")
+    file:write("# Ogni riga: file <TAB> tipo <TAB> inizio_s <TAB> fine_s\n")
+
+    local nomi = {}
+    for nome in pairs(per_file) do nomi[#nomi + 1] = nome end
+    table.sort(nomi)
+
+    for _, nome in ipairs(nomi) do
+        local voce = per_file[nome]
+        for _, e in ipairs(voce.fiati) do
+            file:write(string.format("%s\tfiato\t%.4f\t%.4f\n",
+                                     nome, e.inizio, e.fine))
+        end
+        for _, e in ipairs(voce.click) do
+            file:write(string.format("%s\tclick\t%.4f\t%.4f\n",
+                                     nome, e.inizio, e.fine))
+        end
+    end
+
+    file:close()
+    return totale, nil
+end
+
 return L

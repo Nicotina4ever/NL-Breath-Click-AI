@@ -262,6 +262,32 @@ local function loop()
             messaggio(string.format("Cancellate %d regioni.", tolte), 0.6, 0.9, 0.6)
         end
 
+        reaper.ImGui_SameLine(ctx)
+
+        -- ------------------------------------------------------------------
+        --  Le regioni che hai CORRETTO diventano dati di addestramento.
+        --
+        --  Correggere e' un gesto che fai comunque mentre ascolti:
+        --  cancelli le regioni sbagliate, sposti i bordi di quelle giuste.
+        --  Quello che resta e' la verita' a terra, e non costa niente in
+        --  piu' rispetto al lavoro che fai gia'.
+        -- ------------------------------------------------------------------
+        if reaper.ImGui_Button(ctx, "Esporta annotazioni") then
+            local n, errore = L.esporta_annotazioni(cfg, cfg.annotazioni)
+            if errore then
+                messaggio(tostring(errore), 1.0, 0.5, 0.4)
+            else
+                messaggio(string.format(
+                    "Esportate %d regioni per l'addestramento.", n), 0.6, 0.9, 0.6)
+            end
+        end
+
+        if reaper.ImGui_IsItemHovered(ctx) then
+            reaper.ImGui_SetTooltip(ctx,
+                "Salva le regioni rimaste dopo le tue correzioni.\n" ..
+                "Sono i dati con cui il modello impara dai tuoi errori.")
+        end
+
         reaper.ImGui_Separator(ctx)
 
         -- --- stato --------------------------------------------------------
