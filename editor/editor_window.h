@@ -66,6 +66,8 @@ private:
     void commandAnalyze();
     // Importa le regioni da un file JSON prodotto dall'analisi AI.
     void commandImportAiRegions();
+    // Scrive le correzioni come dati per addestrare il modello.
+    void commandExportDataset();
     void commandDetectionSettings();
     void commandApplyRegionsToDocument(bool createRegions);
 

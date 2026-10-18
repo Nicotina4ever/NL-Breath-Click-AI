@@ -1,5 +1,7 @@
 #include "core/model/model_profile.h"
 
+#include "core/detect/breath_model_eval.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
@@ -106,6 +108,8 @@ bool ModelRegistry::readManifest(const std::string& directory, ModelProfile* out
             profilo.breathThreshold = toFloat(valore, profilo.breathThreshold);
         } else if (chiave == "fiati_min_ms") {
             profilo.breathMinMs = toInt(valore, profilo.breathMinMs);
+        } else if (chiave == "fiati_pesi") {
+            profilo.weightsFile = valore;
         } else if (chiave == "click_modello") {
             profilo.clickModel = valore;
         } else if (chiave == "click_soglia") {
@@ -161,6 +165,7 @@ bool ModelRegistry::writeManifest(const ModelProfile& profile, std::string* erro
     file << "fiati_modello = " << profile.breathModel << "\n";
     file << "fiati_soglia = " << profile.breathThreshold << "\n";
     file << "fiati_min_ms = " << profile.breathMinMs << "\n";
+    file << "fiati_pesi = " << profile.weightsFile << "\n";
     file << "\n";
     file << "# Click\n";
     file << "click_modello = " << profile.clickModel << "\n";
@@ -268,6 +273,19 @@ void applyProfile(const ModelProfile& profile, DetectorSettings& settings) {
     // Solo le soglie: il dispositivo di calcolo e le opzioni di riparazione
     // restano dell'utente. Un profilo descrive COME si riconosce un evento,
     // non come lo si corregge.
+    // I pesi: se il profilo ne dichiara uno, si legge; altrimenti restano
+    // quelli compilati nel binario.
+    if (!profile.weightsFile.empty()) {
+        const std::filesystem::path percorso =
+            std::filesystem::path(profile.directory) / profile.weightsFile;
+        std::string errore;
+        settings.modelWeights = caricaPesi(percorso.string(), &errore);
+        settings.modelWeights.nome = profile.name;
+    } else {
+        settings.modelWeights = pesiIncorporati();
+        settings.modelWeights.nome = profile.name;
+    }
+
     settings.breathThreshold = profile.breathThreshold;
     settings.clickThreshold = profile.clickThreshold;
     settings.minBreathMs = profile.breathMinMs;

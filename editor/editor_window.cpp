@@ -589,6 +589,7 @@ void EditorWindow::createMenus() {
         {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kFileSaveAs, L"Salva con nome...\tCtrl+S"},
         {MF_STRING, EditorCommand::kFileExport, L"Esporta audio corretto...\tCtrl+E"},
+    {MF_STRING, EditorCommand::kFileExportDataset, L"Esporta correzioni per l'addestramento..."},
         {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kFileExit, L"Esci"}};
 
@@ -1122,6 +1123,7 @@ void EditorWindow::onCommand(int commandId) {
         case EditorCommand::kFileOpenInTrack: addTrackAndLoad(askOpenPath()); break;
         case EditorCommand::kFileSaveAs: commandSaveAs(); break;
         case EditorCommand::kFileExport: commandExport(); break;
+        case EditorCommand::kFileExportDataset: commandExportDataset(); break;
         case EditorCommand::kFileExit: PostMessageW(window_, WM_CLOSE, 0, 0); break;
 
         // --- tracce -------------------------------------------------------
@@ -1672,6 +1674,47 @@ void EditorWindow::commandAnalyze() {
 //  trovate da un modello addestrato, non da soglie: l'utente puo' comunque
 //  correggerle a mano, e ogni correzione e' registrata per il riaddestramento.
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+//  Esporta le correzioni come dati di addestramento
+//
+//  Le regioni che vedi sono il risultato finale: quelle tenute sono esempi
+//  positivi, quelle cancellate esempi negativi. La differenza fra cio' che il
+//  rilevatore ha proposto e cio' che hai lasciato e' esattamente cio' che il
+//  modello deve imparare.
+// ---------------------------------------------------------------------------
+void EditorWindow::commandExportDataset() {
+    if (!document_.isLoaded()) {
+        setStatusMessage("aprire prima un file audio");
+        return;
+    }
+
+    if (document_.corrections().empty()) {
+        MessageBoxW(window_,
+            L"Nessuna correzione registrata.\n\n"
+            L"Si registrano quando cancelli una regione o ne cambi il tipo: "
+            L"sono il segnale che il rilevatore ha sbagliato.",
+            L"BreathClick", MB_OK | MB_ICONINFORMATION);
+        return;
+    }
+
+    const std::string percorso = askSavePath("json");
+    if (percorso.empty()) return;
+
+    std::string error;
+    if (!document_.exportCorrections(percorso, &error)) {
+        MessageBoxW(window_, toWide("Esportazione non riuscita:\n\n" + error).c_str(),
+                    L"BreathClick", MB_OK | MB_ICONERROR);
+        setStatusMessage("esportazione non riuscita: " + error);
+        return;
+    }
+
+    char messaggio[320];
+    snprintf(messaggio, sizeof(messaggio),
+             "esportate %d correzioni per l'addestramento",
+             static_cast<int>(document_.corrections().size()));
+    setStatusMessage(messaggio);
+}
+
 void EditorWindow::commandImportAiRegions() {
     if (!document_.isLoaded()) {
         setStatusMessage("aprire prima un file audio");

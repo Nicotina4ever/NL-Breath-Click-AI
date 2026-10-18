@@ -3,6 +3,7 @@
 // ============================================================================
 #pragma once
 
+#include "core/detect/breath_model_eval.h"
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -80,6 +81,16 @@ struct DetectorSettings {
 
     // Sotto questa probabilita' il candidato viene scartato.
     float breathModelThreshold = 0.50f;
+
+    // I pesi del modello. Predefiniti = quelli compilati in breath_model.h.
+    // Un profilo puo' sostituirli con un pesi.json, cosi' si possono avere
+    // piu' modelli e sceglierli senza ricompilare.
+    // Si parte SEMPRE dai pesi compilati: un profilo puo' sostituirli,
+    // ma se non ne dichiara nessuno il modello deve funzionare lo stesso.
+    //
+    // Prima restavano a zero, e la sigmoide dava 0.5 su tutto: il filtro
+    // non scartava niente e sembrava che il modello non ci fosse.
+    BreathModelWeights modelWeights = pesiIncorporati();
     float clickThreshold = 0.55f;
 
     // Sensibilita' utente 0..1 (0.5 = neutra).

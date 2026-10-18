@@ -23,6 +23,8 @@ enum Id : int {
     kFileExit = 1004,
     // Apre un altro file accanto a quello gia' aperto, come seconda traccia.
     kFileOpenInTrack = 1005,
+    // Esporta le correzioni come dati di addestramento.
+    kFileExportDataset = 1006,
 
     // -------------------------------------------------------------------
     //  Gli identificatori dei comandi edit hanno TUTTI il valore esplicito.

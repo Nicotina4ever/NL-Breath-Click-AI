@@ -1,32 +1,34 @@
 // ============================================================================
-//  breath_model_eval.h - Applica il modello addestrato a un segmento
+//  breath_model_eval.h - Pesi del modello e loro applicazione
 //
-//  Il modello e' una regressione logistica su 14 grandezze aggregate di un
-//  segmento candidato. I pesi stanno in breath_model.h, generato da
-//  addestra_modello.py: sono costanti compilate, quindi non serve nessun
-//  runtime, nessuna DLL, nessun file da caricare.
+//  I pesi possono venire da DUE posti:
 //
-//  QUANDO SERVE
-//  ------------
-//  Il rilevatore DSP produce dei candidati con soglie. Questo modello li
-//  riordina: dice, per ciascuno, quanto somiglia a un fiato VERO secondo gli
-//  esempi con cui e' stato addestrato. E' il pezzo che impara dai tuoi
-//  respiri invece di usare soglie uguali per tutti.
+//    1. breath_model.h   costanti compilate nel binario. E' il ripiego: c'e'
+//                        sempre, non serve nessun file, funziona su
+//                        un'installazione appena fatta.
 //
-//  ATTENZIONE, ED E' IMPORTANTE
-//  ----------------------------
-//  I pesi attuali vengono da etichette EURISTICHE (dentro una pausa = fiato),
-//  non da annotazioni vere. Il peso dominante e' in_pausa (+5.38 su ~1.0):
-//  il modello sta rimandando indietro una cosa che il DSP sa gia'.
+//    2. pesi.json        dentro la cartella di un profilo. Si carica a
+//                        runtime, quindi si possono avere PIU' MODELLI e
+//                        sceglierli dal menu senza ricompilare niente.
 //
-//  Per questo --ai, oggi, non migliora niente rispetto al DSP: serve a
-//  verificare che la conduttura funzioni. Quando il modello verra'
-//  riaddestrato sulle annotazioni corrette in REAPER, lo stesso identico
-//  codice comincera' a dare risultati diversi senza toccare una riga.
+//  Perche' i pesi a runtime e non solo compilati
+//  --------------------------------------------
+//  Con i pesi solo compilati, "scegli il modello" non esiste: cambiare
+//  modello vorrebbe dire ricompilare il programma. Mettendoli in un file, un
+//  modello e' una cartella che si puo' copiare, provare, esportare o buttare
+//  via senza toccare il codice.
+//
+//  Il modello addestrato resta piccolissimo: quattordici pesi, quattordici
+//  medie, quattordici deviazioni, un'intercetta. Meno di 1 KB.
 // ============================================================================
 #pragma once
 
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <sstream>
+#include <string>
 
 #include "core/detect/breath_model.h"
 
@@ -50,10 +52,40 @@ struct BreathSegmentFeatures {
     float inPausa = 0.0f;         // 1 se il segmento cade in una pausa
 };
 
-// Probabilita' che il segmento sia un fiato, secondo il modello addestrato.
-//
-// 0 = sicuramente non un fiato, 1 = sicuramente un fiato.
-inline float breathModelProbability(const BreathSegmentFeatures& f) {
+// I pesi di un modello.
+struct BreathModelWeights {
+    float media[breath_model::kFeatureCount] = {};
+    float deviazione[breath_model::kFeatureCount] = {};
+    float pesi[breath_model::kFeatureCount] = {};
+    float intercetta = 0.0f;
+
+    // Da dove vengono: serve a dirlo all'utente, non a calcolare.
+    std::string origine = "incorporato";
+
+    // Nome leggibile, per il menu.
+    std::string nome = "base";
+
+    bool caricati = false;   // true = letti da un file
+};
+
+// I pesi compilati in breath_model.h. E' il ripiego sempre disponibile.
+inline BreathModelWeights pesiIncorporati() {
+    BreathModelWeights w;
+    for (int i = 0; i < breath_model::kFeatureCount; ++i) {
+        w.media[i] = breath_model::kMedia[i];
+        w.deviazione[i] = breath_model::kDeviazione[i];
+        w.pesi[i] = breath_model::kPesi[i];
+    }
+    w.intercetta = breath_model::kIntercetta;
+    w.origine = "incorporato";
+    w.nome = "base";
+    w.caricati = false;
+    return w;
+}
+
+// Probabilita' che il segmento sia un fiato, secondo questi pesi.
+inline float breathModelProbability(const BreathModelWeights& w,
+                                    const BreathSegmentFeatures& f) {
     const float valori[breath_model::kFeatureCount] = {
         f.durataMs, f.flatMedia, f.harmMedia, f.dbMedia,
         f.centMedia, f.centMin, f.centMax, f.zcrMedia,
@@ -61,26 +93,111 @@ inline float breathModelProbability(const BreathSegmentFeatures& f) {
         f.sopraFondoDb, f.inPausa,
     };
 
-    float somma = breath_model::kIntercetta;
+    float somma = w.intercetta;
     for (int i = 0; i < breath_model::kFeatureCount; ++i) {
-        // Standardizzazione con la media e la deviazione viste in
-        // addestramento. Una deviazione a zero produrrebbe una divisione per
-        // zero: si salta la feature invece di restituire infinito.
-        const float deviazione = breath_model::kDeviazione[i];
-        if (deviazione <= 1e-9f) continue;
-
-        const float normalizzato =
-            (valori[i] - breath_model::kMedia[i]) / deviazione;
-        somma += breath_model::kPesi[i] * normalizzato;
+        // Una deviazione a zero darebbe una divisione per zero: si salta la
+        // feature invece di restituire infinito.
+        if (w.deviazione[i] <= 1e-9f) continue;
+        somma += w.pesi[i] * (valori[i] - w.media[i]) / w.deviazione[i];
     }
 
-    // Sigmoide, scritta in modo da non traboccare per somme molto negative.
+    // Sigmoide scritta in modo da non traboccare.
     if (somma >= 0.0f) {
         const float e = std::exp(-somma);
         return 1.0f / (1.0f + e);
     }
     const float e = std::exp(somma);
     return e / (1.0f + e);
+}
+
+// ---------------------------------------------------------------------------
+//  Lettura dei pesi da file
+//
+//  Formato: JSON piatto, lo stesso che scrive addestra_modello.py in pesi.json.
+//  Non serve un lettore JSON generico: si cercano le quattro chiavi note e si
+//  leggono i numeri che seguono.
+//
+//  Se qualcosa non torna si restituiscono i pesi incorporati: un file rotto
+//  non deve impedire di analizzare.
+// ---------------------------------------------------------------------------
+namespace dettaglio_pesi {
+
+inline bool leggiArray(const std::string& testo, const std::string& chiave,
+                       int attesi, float* fuori) {
+    const size_t pos = testo.find('"' + chiave + '"');
+    if (pos == std::string::npos) return false;
+
+    const size_t apre = testo.find('[', pos);
+    if (apre == std::string::npos) return false;
+    const size_t chiude = testo.find(']', apre);
+    if (chiude == std::string::npos) return false;
+
+    std::string dentro = testo.substr(apre + 1, chiude - apre - 1);
+    for (char& c : dentro) {
+        if (c == ',' || c == '\n' || c == '\r' || c == '\t') c = ' ';
+    }
+
+    std::istringstream flusso(dentro);
+    int letti = 0;
+    double valore = 0.0;
+    while (letti < attesi && (flusso >> valore)) {
+        fuori[letti] = static_cast<float>(valore);
+        ++letti;
+    }
+    return letti == attesi;
+}
+
+inline bool leggiNumero(const std::string& testo, const std::string& chiave,
+                        float* fuori) {
+    const size_t pos = testo.find('"' + chiave + '"');
+    if (pos == std::string::npos) return false;
+
+    const size_t duePunti = testo.find(':', pos);
+    if (duePunti == std::string::npos) return false;
+
+    std::istringstream flusso(testo.substr(duePunti + 1));
+    double valore = 0.0;
+    if (!(flusso >> valore)) return false;
+    *fuori = static_cast<float>(valore);
+    return true;
+}
+
+} // namespace dettaglio_pesi
+
+inline BreathModelWeights caricaPesi(const std::string& percorso,
+                                     std::string* errore = nullptr) {
+    BreathModelWeights predefiniti = pesiIncorporati();
+
+    std::ifstream file(percorso, std::ios::binary);
+    if (!file) {
+        if (errore) *errore = "non trovo " + percorso;
+        return predefiniti;
+    }
+
+    std::ostringstream contenuto;
+    contenuto << file.rdbuf();
+    const std::string testo = contenuto.str();
+    if (testo.empty()) {
+        if (errore) *errore = "file vuoto";
+        return predefiniti;
+    }
+
+    BreathModelWeights w;
+    const bool ok =
+        dettaglio_pesi::leggiArray(testo, "media", breath_model::kFeatureCount, w.media) &&
+        dettaglio_pesi::leggiArray(testo, "deviazione", breath_model::kFeatureCount, w.deviazione) &&
+        dettaglio_pesi::leggiArray(testo, "pesi", breath_model::kFeatureCount, w.pesi) &&
+        dettaglio_pesi::leggiNumero(testo, "intercetta", &w.intercetta);
+
+    if (!ok) {
+        if (errore) *errore = "formato non riconosciuto";
+        return predefiniti;
+    }
+
+    w.caricati = true;
+    w.origine = percorso;
+    if (errore) errore->clear();
+    return w;
 }
 
 } // namespace bc

@@ -47,6 +47,9 @@ struct ModelProfile {
     // Il modello addestrato e' opzionale: senza, si usa il rilevamento
     // incorporato con le soglie qui sotto.
     std::string breathModel;
+    // File dei pesi addestrati (pesi.json nella cartella del profilo).
+    // Vuoto = si usano i pesi compilati nel binario.
+    std::string weightsFile;
     float breathThreshold = 0.02f;
     int breathMinMs = 90;
 
