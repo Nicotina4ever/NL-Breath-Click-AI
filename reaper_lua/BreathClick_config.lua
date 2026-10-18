@@ -32,6 +32,11 @@ C.cli = [[K:\AI\Auto_Editing\AI_BreathClick\build\bin\Release\bc_cli.exe]]
 --          il default resta "dsp".
 C.sorgente = "dsp"
 
+-- Solo con sorgente = "ai": usa anche i candidati larghi (armonicita' < 0.90).
+-- E' l'unico modo per far vedere alla rete un fiato tonale come quello a 17 s,
+-- ma oggi porta piu' falsi positivi. Provala e ascolta; il default resta spento.
+C.proposte_larghe = false
+
 -- ---------------------------------------------------------------------------
 --  Analisi
 -- ---------------------------------------------------------------------------

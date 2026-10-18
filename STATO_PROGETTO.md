@@ -102,6 +102,35 @@ il default DSP non e' stato cambiato.
 
 ---
 
+## File lungo di prova: u87 e gli altri.wav
+
+6:16.7, mono 48 kHz, 24 bit (54 MB), materiale **non editato** di un amico:
+voci diverse dalle nostre, ricco di fiati e rumori. Non ha annotazioni, quindi
+**non entra nella misura** (senza verita' non ci sono miss/FP). Serve per:
+
+- prova di lunghezza: analisi in **2,43 s (155x realtime)**, nessun problema;
+- prova di generalizzazione a un parlante diverso.
+
+Misure del 18/10 (376,8 s):
+
+| modalita' | respiri | al minuto | durata mediana |
+|---|---|---|---|
+| DSP 0.8 | 71 | 11,3 | 121 ms |
+| DSP 1.0 | 126 | 20,1 | - |
+| rete stretta | 32 | 5,1 | 296 ms |
+| rete + larghi | 129 | 20,5 | 144 ms |
+
+Rispetto al DSP i larghi aggiungono 99 rilevamenti, **49 dei quali sotto i
+120 ms**: frammenti o falsi positivi. Coerente con gli 8 errori su 1919: la
+modalita' larga non e' ancora pronta per il default.
+
+Per usarla come test vero serve annotare una porzione (60-90 s) e tenerla
+**fuori** dall'addestramento: sarebbe il primo test su un parlante diverso.
+Nel pannello si puo' provare subito con `C.proposte_larghe = true` (solo con
+sorgente "ai").
+
+---
+
 ## Cosa manca (in ordine)
 
 ### 1. Dati annotati (il collo di bottiglia)

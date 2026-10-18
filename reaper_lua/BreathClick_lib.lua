@@ -208,6 +208,13 @@ function L.analizza_file(percorso, cfg)
     -- AI = rete neurale compilata; senza, DSP puro.
     local modello = (cfg.sorgente == "ai") and " --rete" or ""
 
+    -- I candidati larghi si possono chiedere solo con la rete: la flag da sola
+    -- non ha senso (il DSP non sa valutarli). Vedi C.proposte_larghe.
+    local larghe = ""
+    if cfg.sorgente == "ai" and cfg.proposte_larghe then
+        larghe = " --proposte-larghe"
+    end
+
     -- Il profilo scelto porta con se' soglie E pesi. Se non c'e', si usano
     -- le soglie del pannello e i pesi compilati.
     local profilo = ""
@@ -216,10 +223,10 @@ function L.analizza_file(percorso, cfg)
     end
 
     local comando = string.format(
-        '%s analyze %s --regioni %s --quiet --breath-threshold %s --click-threshold %s%s%s',
+        '%s analyze %s --regioni %s --quiet --breath-threshold %s --click-threshold %s%s%s%s',
         L.virgolette(cfg.cli), L.virgolette(percorso),
         L.virgolette(json), tostring(cfg.soglia_fiati),
-        tostring(cfg.soglia_click), modello, profilo)
+        tostring(cfg.soglia_click), modello, larghe, profilo)
 
     -- ExecProcess ATTENDE la fine del processo: durante l'attesa REAPER resta
     -- fermo. Per un file da 20 secondi sono un paio di secondi.
