@@ -10,6 +10,8 @@
 #include "core/dsp/frame_features.h"
 #include "core/dsp/resampler.h"
 #include "core/detect/breath_model_eval.h"
+#include "core/detect/candidates.h"
+#include "core/detect/segment_features.h"
 
 namespace bc {
 
@@ -245,28 +247,34 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
     // I respiri si analizzano con finestre lunghe (decine di ms), i click con
     // sotto-finestre brevissime: sono fenomeni su scale temporali diverse.
     std::vector<float> breathScores(frameCount, 0.0f);
-    std::vector<float> harmonicity(frameCount, 0.0f);
-    std::vector<float> flatness(frameCount, 0.0f);
-    std::vector<float> frameLevels(frameCount, 0.0f);
-    std::vector<float> centroid(frameCount, 0.0f);
-    std::vector<float> zcr(frameCount, 0.0f);
-    std::vector<float> lowBand(frameCount, 0.0f);
-    std::vector<float> midBand(frameCount, 0.0f);
-    std::vector<float> highBand(frameCount, 0.0f);
+
+    // Le tracce per frame vivono in un posto solo: le usa il gate dei respiri,
+    // il calcolo delle 14 grandezze e il dump dei candidati.
+    FrameTracks tracks;
+    tracks.hopSize = hopSize;
+    tracks.sampleRate = sampleRate;
+    tracks.harmonicity.assign(frameCount, 0.0f);
+    tracks.flatness.assign(frameCount, 0.0f);
+    tracks.levelDb.assign(frameCount, 0.0f);
+    tracks.centroid.assign(frameCount, 0.0f);
+    tracks.zcr.assign(frameCount, 0.0f);
+    tracks.lowBand.assign(frameCount, 0.0f);
+    tracks.midBand.assign(frameCount, 0.0f);
+    tracks.highBand.assign(frameCount, 0.0f);
 
     for (size_t f = 0; f < frameCount; ++f) {
         const size_t start = f * static_cast<size_t>(hopSize);
         const FrameFeatures features =
             analyzer.analyze(samples + start, static_cast<size_t>(fftSize));
 
-        harmonicity[f] = features.harmonicRatio;
-        flatness[f] = features.spectralFlatness;
-        centroid[f] = features.spectralCentroid;
-        zcr[f] = features.zcr;
-        lowBand[f] = features.lowBandRatio;
-        midBand[f] = features.midBandRatio;
-        highBand[f] = features.highBandRatio;
-        frameLevels[f] = features.levelDb;
+        tracks.harmonicity[f] = features.harmonicRatio;
+        tracks.flatness[f] = features.spectralFlatness;
+        tracks.centroid[f] = features.spectralCentroid;
+        tracks.zcr[f] = features.zcr;
+        tracks.lowBand[f] = features.lowBandRatio;
+        tracks.midBand[f] = features.midBandRatio;
+        tracks.highBand[f] = features.highBandRatio;
+        tracks.levelDb[f] = features.levelDb;
 
         if (settings.detectBreath) {
             const float voice = voicePerFrame.empty() ? -1.0f : voicePerFrame[f];
@@ -305,7 +313,11 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
     }
 
     result.framesAnalyzed = frameCount;
-    result.noiseFloorDb = breathDetector.noiseFloorDb();
+    const std::vector<float>& frameLevels = tracks.levelDb;
+    tracks.noiseFloorDb = breathDetector.noiseFloorDb();
+    tracks.speechLevelDb = speechLevelDb75(tracks.levelDb);
+    tracks.pauses = findPauses(tracks.levelDb, hopSize, sampleRate);
+    result.noiseFloorDb = tracks.noiseFloorDb;
 
     reportProgress(0.72f, "Costruzione delle regioni");
 
@@ -370,7 +382,35 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
     }
 
     // ---------------------------------------------------------------- respiri
-    if (settings.detectBreath) {
+    //
+    // Due generatori possibili:
+    //  - DSP (default): sequenze del punteggio sopra soglia. Veloce, ma un
+    //    fiato tonale non supera le porte e non arriva mai alla rete;
+    //  - larghi (--proposte-larghe + --rete): ogni regione con armonicita'
+    //    < 0.90 e >= 40 ms. La decisione la prende la rete, non le porte.
+    if (settings.detectBreath && settings.usaReteNeurale && settings.proposteLarghe) {
+        const std::vector<WideCandidate> candidati = findWideCandidates(
+            tracks.harmonicity, tracks.levelDb, hopSize, sampleRate);
+        for (const WideCandidate& c : candidati) {
+            const int64_t start = static_cast<int64_t>(c.firstFrame) * hopSize;
+            const int64_t end = (static_cast<int64_t>(c.lastFrame) + 1) * hopSize;
+            if (end <= start || start >= totalSamples) continue;
+
+            Detection detection;
+            detection.kind = DetectionKind::Breath;
+            detection.startSample = std::max<int64_t>(0, start);
+            detection.endSample = std::min<int64_t>(totalSamples, end);
+            if (detection.endSample <= detection.startSample) continue;
+
+            const BreathSegmentFeatures f = computeSegmentFeatures(
+                tracks, c.firstFrame, c.lastFrame, start, end);
+            const float probabilita = reteProbability(f);
+            detection.modelScore = probabilita;
+            detection.peakScore = probabilita;
+            detection.meanScore = probabilita;
+            detections.push_back(detection);
+        }
+    } else if (settings.detectBreath) {
         const std::vector<ScoreRun> runs = extractRuns(breathScores, breathEnter, breathExit);
         const int64_t padSamples = std::max<int64_t>(1, static_cast<int64_t>(msToSamples * 8.0));
         const int64_t minSamples = std::max<int64_t>(1, static_cast<int64_t>(msToSamples * settings.minBreathMs));
@@ -398,19 +438,9 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
         // Si usa un percentile e non il livello medio perche' il parlato ha
         // pause e silenzi che abbasserebbero la media, portando la soglia
         // troppo in basso.
-        float loudLevelDb = -160.0f;
-        {
-            std::vector<float> sorted;
-            sorted.reserve(frameLevels.size());
-            for (float value : frameLevels) {
-                if (value > -150.0f) sorted.push_back(value);   // salta il silenzio digitale
-            }
-            if (sorted.size() >= 32) {
-                std::sort(sorted.begin(), sorted.end());
-                const size_t n = sorted.size();
-                loudLevelDb = sorted[static_cast<size_t>(static_cast<double>(n) * 0.75)];
-            }
-        }
+        // P75 dei frame, calcolato una volta sola in speechLevelDb75: la stessa
+        // definizione usata per il modello e per il dump dei candidati.
+        const float loudLevelDb = tracks.speechLevelDb;
         for (const ScoreRun& run : runs) {
             int64_t start = static_cast<int64_t>(run.firstFrame) * hopSize;
             int64_t end = static_cast<int64_t>(run.lastFrame) * hopSize + fftSize;
@@ -542,94 +572,28 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
     // ------------------------------------------------- modello addestrato
     //
     // Dopo che il DSP ha proposto i candidati, il modello compilato da'
-    // un secondo parere su ciascuno. Non sostituisce le soglie: le affina
-    // secondo gli esempi con cui e' stato addestrato.
-    //
-    // Le 14 grandezze sono aggregate sui frame che il segmento copre, le
-    // stesse che calcola addestra_estrai_dataset.py.
+    // un secondo parere su ciascuno. Le 14 grandezze arrivano da
+    // computeSegmentFeatures: sono le stesse che il dataset di addestramento
+    // ottiene dal dump dei candidati, non una seconda implementazione.
     if (settings.useBreathModel && !frameLevels.empty() && hopSize > 0) {
-        // Livello del parlato: 75esimo percentile dei frame. Si ricalcola qui
-        // perche' quello calcolato sopra vive in un blocco piu' interno.
-        // E' lo stesso riferimento che usa il rilevatore, quindi i due
-        // guardano la stessa cosa.
-        float livelloParlato = -160.0f;
-        {
-            std::vector<float> ordinati;
-            ordinati.reserve(frameLevels.size());
-            for (float v : frameLevels) {
-                if (v > -150.0f) ordinati.push_back(v);
-            }
-            if (ordinati.size() >= 32) {
-                std::sort(ordinati.begin(), ordinati.end());
-                livelloParlato = ordinati[static_cast<size_t>(
-                    static_cast<double>(ordinati.size()) * 0.75)];
-            }
-        }
-
         for (Detection& detection : detections) {
             if (detection.kind != DetectionKind::Breath) continue;
 
-            const size_t primo = static_cast<size_t>(
+            const int primo = static_cast<int>(
                 std::max<int64_t>(0, detection.startSample / hopSize));
-            const size_t ultimo = std::min<size_t>(
-                frameLevels.size() - 1,
-                static_cast<size_t>(std::max<int64_t>(0, detection.endSample / hopSize)));
+            const int ultimo = static_cast<int>(
+                std::max<int64_t>(0, detection.endSample / hopSize));
             if (ultimo < primo) continue;
 
-            BreathSegmentFeatures f;
-            f.durataMs = static_cast<float>(
-                static_cast<double>(detection.endSample - detection.startSample) * 1000.0 / sampleRate);
+            const BreathSegmentFeatures f = computeSegmentFeatures(
+                tracks, primo, ultimo, detection.startSample, detection.endSample);
 
-            double sommaFlat = 0.0;
-            double sommaHarm = 0.0;
-            double sommaDb = 0.0;
-            double sommaCent = 0.0;
-            double sommaZcr = 0.0;
-            double sommaBm = 0.0;
-            double sommaBa = 0.0;
-            float centMin = 1e9f;
-            float centMax = -1e9f;
-            size_t conta = 0;
-
-            for (size_t k = primo; k <= ultimo && k < frameLevels.size(); ++k) {
-                sommaFlat += flatness[k];
-                sommaHarm += harmonicity[k];
-                sommaDb += frameLevels[k];
-                sommaCent += centroid[k];
-                sommaZcr += zcr[k];
-                sommaBm += midBand[k];
-                sommaBa += highBand[k];
-                centMin = std::min(centMin, centroid[k]);
-                centMax = std::max(centMax, centroid[k]);
-                ++conta;
-            }
-            if (conta == 0) continue;
-
-            const float n = static_cast<float>(conta);
-            f.flatMedia = static_cast<float>(sommaFlat) / n;
-            f.harmMedia = static_cast<float>(sommaHarm) / n;
-            f.dbMedia = static_cast<float>(sommaDb) / n;
-            f.centMedia = static_cast<float>(sommaCent) / n;
-            f.centMin = centMin;
-            f.centMax = centMax;
-            f.zcrMedia = static_cast<float>(sommaZcr) / n;
-            f.bmediaMedia = static_cast<float>(sommaBm) / n;
-            f.baltaMedia = static_cast<float>(sommaBa) / n;
-
-            // I dintorni si approssimano con il livello del parlato trovato
-            // sopra: e' il riferimento che il DSP usa gia'.
-            f.viciniDb = livelloParlato;
-            f.sottoViciniDb = f.viciniDb - f.dbMedia;
-            f.sopraFondoDb = f.dbMedia - livelloParlato;
-
-            // Un segmento che sta molto sotto il livello del parlato e' in
-            // una pausa. E' la stessa definizione che usa il rilevatore.
-            f.inPausa = (f.dbMedia < livelloParlato - 12.0f) ? 1.0f : 0.0f;
-
-            const float probabilita = settings.usaReteNeurale
-                ? reteProbability(f)
+            // Il modello largo con i candidati DSP scarta quasi tutto;
+            // il modello precedente resta il migliore su questa famiglia.
+            detection.modelScore = settings.usaReteNeurale
+                ? (settings.proposteLarghe ? reteProbability(f)
+                                           : reteProbabilityNarrow(f))
                 : breathModelProbability(settings.modelWeights, f);
-            detection.modelScore = probabilita;
         }
     }
 
@@ -746,14 +710,14 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
         result.clickRatios = clickRatios;
         result.clickNarrowness = clickNarrowness;
         result.voiceProbabilities = voicePerFrame;
-        result.frameHarmonicity = harmonicity;
-        result.frameFlatness = flatness;
-        result.frameLevelDb = frameLevels;
-    result.frameCentroid = centroid;
-    result.frameZcr = zcr;
-    result.frameLowBand = lowBand;
-    result.frameMidBand = midBand;
-    result.frameHighBand = highBand;
+        result.frameHarmonicity = tracks.harmonicity;
+        result.frameFlatness = tracks.flatness;
+        result.frameLevelDb = tracks.levelDb;
+        result.frameCentroid = tracks.centroid;
+        result.frameZcr = tracks.zcr;
+        result.frameLowBand = tracks.lowBand;
+        result.frameMidBand = tracks.midBand;
+        result.frameHighBand = tracks.highBand;
         result.hopSize = hopSize;
         result.clickSubWindow = subWindow;
     }

@@ -21,6 +21,8 @@
 
 #include "core/ai/vad_detector.h"
 #include "core/detect/offline_analyzer.h"
+#include "core/detect/candidates.h"
+#include "core/detect/segment_features.h"
 #include "core/dsp/silence_gate.h"
 #include "core/model/model_profile.h"
 #include "core/model/regions_json.h"
@@ -59,6 +61,8 @@ struct Options {
     bool useAi = false;
     // Usa la rete neurale compilata invece della regressione.
     bool useNet = false;
+    // Fiati dai candidati larghi valutati dalla rete (implica --rete).
+    bool proposteLarghe = false;
     // L'utente ha scelto la sensibilita' esplicitamente?
     bool sensitivitySet = false;
     // Soglia del modello addestrato. Piu bassa = piu fiati tenuti.
@@ -108,6 +112,8 @@ COMANDI
   device                          Mostra il dispositivo di calcolo realmente usato
   info <file.wav>                 Intestazione e formato del file
   analyze <file.wav>              Rileva respiri e click e stampa un report
+  candidati <file.wav> --json <f> Esporta i candidati larghi con le 14 feature
+                                  (alimenta il dataset di addestramento)
   process <in.wav> <out.wav>      Rileva, corregge e salva un nuovo file
   gen-test [out.wav]              Genera un WAV di prova con respiri e click noti
   selftest                        Verifica il rilevamento su segnale sintetico
@@ -115,6 +121,8 @@ COMANDI
 OPZIONI PRINCIPALI
   --device auto|gpu|cpu    Dispositivo per i modelli ONNX  (default: auto)
   --mode both|breath|click Cosa rilevare                   (default: both)
+  --rete                   Rete neurale compilata (filtra i candidati del DSP)
+  --proposte-larghe        Con --rete: candidati larghi, non solo quelli del DSP
   --sensitivity <0..1>     Sensibilita' comune              (default: 0.5)
   --breath-threshold <0..1>   Soglia respiri                (default: 0.55)
   --click-threshold <0..1>    Soglia click                  (default: 0.55)
@@ -179,6 +187,10 @@ bool parseArgs(int argc, char** argv, Options& options, std::string& command) {
         } else if (argument == "--rete") {
             options.useNet = true;
             options.useAi = true;   // la rete e' un modello: --ai implicito
+        } else if (argument == "--proposte-larghe") {
+            options.proposteLarghe = true;
+            options.useNet = true;   // i candidati larghi hanno senso solo con la rete
+            options.useAi = true;
         } else if (argument == "--ai") {
             options.useAi = true;
         } else if (argument == "--ai-soglia") {
@@ -378,6 +390,7 @@ DetectorSettings buildSettings(const Options& options) {
     settings.useBreathModel = options.useAi;
     settings.breathModelThreshold = options.aiThreshold;
     settings.usaReteNeurale = options.useNet;
+    settings.proposteLarghe = options.proposteLarghe;
 
     // ------------------------------------------------------------------
     //  La rete lavora meglio su un DSP generoso.
@@ -1121,6 +1134,7 @@ int commandSelftest(const Options& options) {
 // la richiama prima della sua definizione.
 int commandSilence(const Options& options);
 int commandRegioni(const Options& options);
+int commandCandidati(const Options& options);
 
 int main(int argc, char** argv) {
 #ifdef _WIN32
@@ -1164,6 +1178,7 @@ int main(int argc, char** argv) {
 
     if (command == "info")     return commandInfo(options);
     if (command == "analyze")  return commandAnalyze(options);
+    if (command == "candidati") return commandCandidati(options);
     if (command == "process")  return commandProcess(options);
     if (command == "selftest") return commandSelftest(options);
     if (command == "silence") return commandSilence(options);
@@ -1289,6 +1304,149 @@ int commandSilence(const Options& options) {
 //  qui come JSON. Questo comando e' il punto di verifica del ponte: se le
 //  regioni si leggono, il resto del programma puo' applicarle.
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+//  Candidati larghi: il dataset di addestramento
+//
+//  Il DSP propone solo cio' che supera le sue porte; la rete ha bisogno di
+//  vedere anche cio' che le porte scartano (il fiato tonale a 17 s). Questo
+//  comando esporta TUTTI i candidati larghi con le 14 grandezze calcolate
+//  dalla stessa funzione usata in analisi: addestra_estrai_dataset.py si
+//  limita ad aggiungere le etichette, non ricalcola niente.
+// ---------------------------------------------------------------------------
+int commandCandidati(const Options& options) {
+    if (options.input.empty() || options.jsonPath.empty()) {
+        std::cerr << "Uso: bc_cli candidati <file.wav> --json <out.json>\n";
+        return 2;
+    }
+
+    AudioBuffer buffer;
+    std::string error;
+    if (!readWav(options.input, buffer, &error)) {
+        std::cerr << "Errore di lettura: " << error << "\n";
+        return 1;
+    }
+
+    const std::vector<float> mono = buffer.toMono();
+
+    // Servono le tracce per frame e il FONDO RUMORE: il BreathDetector lo
+    // insegue in process(), quindi va lasciato girare. I rilevamenti che
+    // produce non servono, ma il fondo si'. Niente click.
+    DetectorSettings settings;
+    settings.includeScores = true;
+    settings.detectBreath = true;
+    settings.detectClicks = false;
+    settings.requirePauseForBreath = false;
+
+    OfflineAnalyzer analyzer;
+    const AnalysisResult result = analyzer.analyze(
+        mono.data(), mono.size(), static_cast<double>(buffer.sampleRate), settings);
+    if (!result.error.empty()) {
+        std::cerr << "Errore: " << result.error << "\n";
+        return 1;
+    }
+
+    FrameTracks tracks;
+    tracks.hopSize = result.hopSize;
+    tracks.sampleRate = result.sampleRate;
+    tracks.harmonicity = result.frameHarmonicity;
+    tracks.flatness = result.frameFlatness;
+    tracks.centroid = result.frameCentroid;
+    tracks.zcr = result.frameZcr;
+    tracks.levelDb = result.frameLevelDb;
+    tracks.lowBand = result.frameLowBand;
+    tracks.midBand = result.frameMidBand;
+    tracks.highBand = result.frameHighBand;
+    tracks.noiseFloorDb = result.noiseFloorDb;
+    tracks.speechLevelDb = speechLevelDb75(tracks.levelDb);
+    tracks.pauses = findPauses(tracks.levelDb, tracks.hopSize, tracks.sampleRate);
+
+    const std::vector<WideCandidate> candidati = findWideCandidates(
+        tracks.harmonicity, tracks.levelDb, tracks.hopSize, tracks.sampleRate);
+
+    std::ofstream file(options.jsonPath, std::ios::binary);
+    if (!file) {
+        std::cerr << "Errore: non riesco a scrivere " << options.jsonPath << "\n";
+        return 1;
+    }
+
+    auto virgolette = [](const std::string& testo) {
+        std::string fuori = "\"";
+        for (char c : testo) {
+            if (c == '\\' || c == '"') fuori += '\\';
+            fuori += c;
+        }
+        fuori += '"';
+        return fuori;
+    };
+
+    const double hopSeconds = tracks.sampleRate > 0.0
+        ? static_cast<double>(tracks.hopSize) / tracks.sampleRate : 0.0;
+
+    file << "{\n";
+    file << " \"file\": " << virgolette(options.input) << ",\n";
+    file << " \"sample_rate\": " << result.sampleRate << ",\n";
+    file << " \"hop_size\": " << tracks.hopSize << ",\n";
+    file << " \"frame\": " << result.framesAnalyzed << ",\n";
+    file << " \"durata_s\": " << std::fixed << std::setprecision(6)
+         << (result.sampleRate > 0.0
+                 ? static_cast<double>(result.totalSamples) / result.sampleRate
+                 : 0.0)
+         << ",\n";
+    file << " \"fondo_rumore_db\": " << std::setprecision(3)
+         << static_cast<double>(tracks.noiseFloorDb) << ",\n";
+    file << " \"livello_parlato_db\": " << static_cast<double>(tracks.speechLevelDb)
+         << ",\n";
+    file << " \"candidati\": [\n";
+
+    for (size_t i = 0; i < candidati.size(); ++i) {
+        const WideCandidate& c = candidati[i];
+        const int64_t startSample = static_cast<int64_t>(c.firstFrame) * tracks.hopSize;
+        const int64_t endSample = (static_cast<int64_t>(c.lastFrame) + 1) * tracks.hopSize;
+        const BreathSegmentFeatures f = computeSegmentFeatures(
+            tracks, c.firstFrame, c.lastFrame, startSample, endSample);
+        const float probabilita = reteProbability(f);
+
+        file << "  {\"inizio_s\": "
+             << (static_cast<double>(c.firstFrame) * hopSeconds)
+             << ", \"fine_s\": " << (static_cast<double>(c.lastFrame + 1) * hopSeconds)
+             << ", \"prima_finestra\": " << c.firstFrame
+             << ", \"ultima_finestra\": " << c.lastFrame
+             << ", \"probabilita_rete\": " << probabilita
+             << ", \"features\": {"
+             << "\"durata_ms\": " << f.durataMs
+             << ", \"flat_media\": " << f.flatMedia
+             << ", \"harm_media\": " << f.harmMedia
+             << ", \"db_media\": " << f.dbMedia
+             << ", \"cent_media\": " << f.centMedia
+             << ", \"cent_min\": " << f.centMin
+             << ", \"cent_max\": " << f.centMax
+             << ", \"zcr_media\": " << f.zcrMedia
+             << ", \"bmedia_media\": " << f.bmediaMedia
+             << ", \"balta_media\": " << f.baltaMedia
+             << ", \"vicini_db\": " << f.viciniDb
+             << ", \"sotto_vicini_db\": " << f.sottoViciniDb
+             << ", \"sopra_fondo_db\": " << f.sopraFondoDb
+             << ", \"in_pausa\": " << f.inPausa
+             << "}}";
+        if (i + 1 < candidati.size()) file << ",";
+        file << "\n";
+    }
+    file << " ]\n}\n";
+
+    if (!file) {
+        std::cerr << "Errore: scrittura interrotta su " << options.jsonPath << "\n";
+        return 1;
+    }
+
+    std::cout << "Candidati       : " << candidati.size() << "\n";
+    std::cout << "Fondo rumore    : " << std::fixed << std::setprecision(1)
+              << static_cast<double>(result.noiseFloorDb) << " dB\n";
+    std::cout << "Livello parlato : " << static_cast<double>(tracks.speechLevelDb)
+              << " dB\n";
+    std::cout << "JSON salvato    : " << options.jsonPath << "\n";
+    return 0;
+}
+
 int commandRegioni(const Options& options) {
     if (options.input.empty()) {
         std::cerr << "Errore: indicare un file JSON di regioni.\n";

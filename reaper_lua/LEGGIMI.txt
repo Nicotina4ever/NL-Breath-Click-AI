@@ -19,10 +19,8 @@ INSTALLAZIONE
 1. Copia questa cartella dove preferisci
    (per esempio  C:\Programmi\BreathClick\reaper_lua )
 
-2. Apri BreathClick_config.lua con Blocco note e controlla i percorsi:
-       C.cli       = la CLI che fa l'analisi
-       C.python    = Python (serve solo se usi il rilevamento AI)
-       C.script_ai = lo script dell'AI (idem)
+2. Apri BreathClick_config.lua con Blocco note e controlla il percorso:
+       C.cli = la CLI che fa l'analisi (contiene anche la rete neurale)
 
 3. In REAPER:
        Azioni -> Mostra elenco azioni
@@ -36,20 +34,30 @@ INSTALLAZIONE
 
 GLI SCRIPT
 ----------
-  BreathClick_Analizza.lua   analizza l'item e crea le regioni
-  BreathClick_Dimezza.lua    accorcia i fiati e chiude il buco
-  BreathClick_Taglia.lua     toglie i fiati e chiude il buco
-  BreathClick_Pulisci.lua    cancella le regioni BreathClick
-  BreathClick_lib.lua        funzioni condivise (non si lancia da solo)
-  BreathClick_config.lua     configurazione (l'unico da modificare)
+  BreathClick_Analizza.lua         analizza l'item e crea le regioni
+  BreathClick_AnalizzaTraccia.lua  analizza tutti gli item delle tracce scelte
+  BreathClick_Annota.lua           aggiunge a mano una regione (fiato o click)
+  BreathClick_Dimezza.lua          accorcia i fiati e chiude il buco
+  BreathClick_Taglia.lua           toglie i fiati e chiude il buco
+  BreathClick_Pulisci.lua          cancella le regioni BreathClick
+  BreathClick_lib.lua              funzioni condivise (non si lancia da solo)
+  BreathClick_config.lua           configurazione (l'unico da modificare)
 
 
 FLUSSO DI LAVORO TIPICO
 -----------------------
-1. Seleziona l'item del voice over
+1. Seleziona l'item del voice over (o la traccia)
 2. BreathClick_Analizza        -> compaiono le regioni arancioni (fiati)
                                   e rosse (click)
+   oppure
+   BreathClick_AnalizzaTraccia -> come sopra, ma su TUTTI gli item delle
+                                  tracce selezionate: ogni file e' analizzato
+                                  una volta sola e ogni regione finisce solo
+                                  nell'item a cui appartiene
 3. Ascolta e correggi a mano: sposta o cancella le regioni sbagliate
+   Se un fiato non e' stato proposto (per esempio quello a 17 s):
+   time selection sul punto e BreathClick_Annota, oppure solo il cursore
+   (crea 0.15 s). Il tipo, fiato o click, e' C.annota_tipo in configurazione.
 4. BreathClick_Dimezza         -> i fiati dimezzati, il resto scorre indietro
    oppure
    BreathClick_Taglia          -> i fiati tolti del tutto
@@ -57,6 +65,12 @@ FLUSSO DI LAVORO TIPICO
 
 Le correzioni manuali fatte al passo 3 sono il materiale con cui si
 addestra il modello: sono quelle che dicono al programma dove ha sbagliato.
+
+"Esporta annotazioni" (dal pannello) non sovrascrive piu' il file: le righe
+dei file che non sono nel progetto restano, si sostituiscono solo quelle dei
+file presenti, e prima di scrivere viene salvata una copia con .bak in fondo
+al nome. Cosi' esportando da un progetto non si perdono le annotazioni
+raccolte negli altri.
 
 
 SORGENTE DELL'ANALISI
@@ -67,11 +81,11 @@ In BreathClick_config.lua:
                        Veloce, sempre disponibile, leggero.
                        Fa parte del pacchetto base.
 
-  C.sorgente = "ai"    rete neurale Respiro-en.
-                       Piu' preciso sui casi difficili (fiati poco
-                       energetici, materiale gia' trattato).
-                       Richiede il pacchetto con l'AI: circa 1 GB fra
-                       Python e PyTorch.
+  C.sorgente = "ai"    rete neurale COMPILATA dentro bc_cli.exe.
+                       Non serve Python, ne' PyTorch, ne' un modello da
+                       caricare: la CLI usa --rete.
+                       Oggi non batte il DSP in modo stabile (servono piu'
+                       dati annotati), quindi il default resta "dsp".
 
 Si possono tenere entrambi e cambiare quando serve.
 
@@ -85,7 +99,7 @@ processo. Per un file da 20 secondi sono un paio di secondi, per uno da
 Non e' un difetto aggirabile: REAPER non offre un modo per lanciare un
 processo e continuare. Meglio saperlo prima che sembri un blocco.
 
-Sopra i 2 minuti lo script chiede conferma prima di partire.
+Sopra i 2 minuti (per file) lo script chiede conferma prima di partire.
 
 
 SE QUALCOSA NON VA
@@ -94,6 +108,11 @@ Non trovo la CLI
     Apri BreathClick_config.lua e correggi C.cli.
     Il percorso deve essere completo e fra [[ ]] (per esempio
     [[C:\Programmi\BreathClick\bc_cli.exe]]).
+
+L'analisi non propone un fiato che c'e'
+    I gate del DSP lo scartano prima che diventi un candidato (e' il caso
+    del fiato a 17 s). Segnalo a mano con BreathClick_Annota: time selection
+    sul fiato, oppure il cursore, e la regione compare.
 
 L'analisi esce con un codice diverso da 0
     Il messaggio mostra il comando esatto che e' stato eseguito:

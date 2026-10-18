@@ -25,13 +25,11 @@ local C = {}
 -- Se il programma e' installato, di solito e' accanto a questa cartella.
 C.cli = [[K:\AI\Auto_Editing\AI_BreathClick\build\bin\Release\bc_cli.exe]]
 
--- L'analisi con la rete neurale (opzionale).
--- Richiede il pacchetto con l'AI: sono circa 1 GB fra Python e PyTorch.
-C.python = [[K:\AI\Auto_Editing\python_win\python.exe]]
-C.script_ai = [[K:\AI\Auto_Editing\AI_Fiati\pulisci_fiati.py]]
-
 -- "dsp"  = rilevamento incorporato. Veloce, sempre disponibile, leggero.
--- "ai"   = rete neurale. Piu' preciso sui casi difficili, richiede il pacchetto AI.
+-- "ai"   = rete neurale COMPILATA dentro bc_cli.exe. Non serve Python, ne'
+--          PyTorch, ne' un modello da caricare: si passa --rete alla CLI.
+--          Oggi non batte il DSP in modo stabile (servono piu' dati), quindi
+--          il default resta "dsp".
 C.sorgente = "dsp"
 
 -- ---------------------------------------------------------------------------
@@ -81,5 +79,11 @@ C.annotazioni = [[K:\AI\Auto_Editing\AI_Fiati\_lavoro\modello\annotazioni.txt]]
 
 -- Vuoi che le regioni si chiamino "BC: fiato 3" invece di "BC: fiato"?
 C.numera_regioni = true
+
+-- Tipo di regione creata da BreathClick_Annota.lua, quello che aggiunge a
+-- mano la regione che l'analisi non ha proposto.
+-- "fiato" e' il caso normale (il fiato che il DSP non trova); "click" per
+-- annotare un click. Il tipo conta per l'export e per l'addestramento.
+C.annota_tipo = "fiato"
 
 return C

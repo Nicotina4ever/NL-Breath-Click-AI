@@ -95,10 +95,11 @@ local function analizza()
     locale.sorgente = (S.sorgente == 2) and "ai" or "dsp"
     locale.profilo = S.profilo
 
-    if locale.sorgente == "ai" and not L.file_esiste(locale.python) then
-        messaggio("Manca Python: il rilevamento AI richiede il pacchetto AI. " ..
-                  "Uso il DSP.", 1.0, 0.7, 0.3)
-        locale.sorgente = "dsp"
+    -- La rete e' compilata dentro la CLI: nessun Python da controllare.
+    if not L.file_esiste(locale.cli) then
+        messaggio("Non trovo la CLI: correggi C.cli in BreathClick_config.lua.",
+                  1.0, 0.5, 0.4)
+        return false
     end
 
     local eventi, errore = L.analizza_item(item, locale)
@@ -203,12 +204,11 @@ local function loop()
             S.sorgente = 2
         end
 
-        -- L'AI richiede il pacchetto con Python. Meglio dirlo qui che far
-        -- fallire l'analisi dopo.
-        if S.sorgente == 2 and not L.file_esiste(cfg.python) then
+        -- La rete e' compilata dentro la CLI: controlliamo quella.
+        if not L.file_esiste(cfg.cli) then
             reaper.ImGui_TextColored(ctx,
                 reaper.ImGui_ColorConvertDouble4ToU32(1.0, 0.6, 0.3, 1.0),
-                "  Python non trovato: serve il pacchetto AI.")
+                "  CLI non trovata: correggi C.cli in BreathClick_config.lua.")
         end
 
         -- --- modello ------------------------------------------------------

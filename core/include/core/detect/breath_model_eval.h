@@ -32,6 +32,7 @@
 
 #include "core/detect/breath_model.h"
 #include "core/detect/breath_model_net.h"
+#include "core/detect/breath_model_net_narrow.h"
 
 namespace bc {
 
@@ -239,6 +240,51 @@ inline float reteProbability(const BreathSegmentFeatures& f) {
     float somma = breath_net::kB2;
     for (int j = 0; j < breath_net::kHidden; ++j) {
         somma += nascosti[j] * breath_net::kW2[j];
+    }
+    if (somma >= 0.0f) {
+        const float e = std::exp(-somma);
+        return 1.0f / (1.0f + e);
+    }
+    const float e = std::exp(somma);
+    return e / (1.0f + e);
+}
+
+
+// ---------------------------------------------------------------------------
+//  Il modello PRECEDENTE (candidati DSP)
+//
+//  Stessa matematica di reteProbability, ma con i pesi di
+//  breath_model_net_narrow.h. Serve perche' il modello nuovo, addestrato sui
+//  candidati larghi, applicato ai soli candidati DSP scarta quasi tutto.
+//  Le feature sono le stesse (computeSegmentFeatures), quindi il confronto
+//  fra i due modelli e' onesto.
+// ---------------------------------------------------------------------------
+inline float reteProbabilityNarrow(const BreathSegmentFeatures& f) {
+    const float valori[breath_net_narrow::kIngressi] = {
+        f.durataMs, f.flatMedia, f.harmMedia, f.dbMedia,
+        f.centMedia, f.centMin, f.centMax, f.zcrMedia,
+        f.bmediaMedia, f.baltaMedia, f.viciniDb, f.sottoViciniDb,
+        f.sopraFondoDb, f.inPausa,
+    };
+
+    float normalizzati[breath_net_narrow::kIngressi];
+    for (int i = 0; i < breath_net_narrow::kIngressi; ++i) {
+        const float d = breath_net_narrow::kDeviazione[i];
+        normalizzati[i] = (d > 1e-9f) ? (valori[i] - breath_net_narrow::kMedia[i]) / d : 0.0f;
+    }
+
+    float nascosti[breath_net_narrow::kHidden];
+    for (int j = 0; j < breath_net_narrow::kHidden; ++j) {
+        float somma = breath_net_narrow::kB1[j];
+        for (int i = 0; i < breath_net_narrow::kIngressi; ++i) {
+            somma += normalizzati[i] * breath_net_narrow::kW1[i * breath_net_narrow::kHidden + j];
+        }
+        nascosti[j] = somma > 0.0f ? somma : 0.0f;
+    }
+
+    float somma = breath_net_narrow::kB2;
+    for (int j = 0; j < breath_net_narrow::kHidden; ++j) {
+        somma += nascosti[j] * breath_net_narrow::kW2[j];
     }
     if (somma >= 0.0f) {
         const float e = std::exp(-somma);

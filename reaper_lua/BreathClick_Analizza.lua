@@ -22,23 +22,13 @@ if not cfg then return end
 --  Controlli preliminari
 -- ---------------------------------------------------------------------------
 
-if cfg.sorgente == "ai" then
-    if not L.file_esiste(cfg.python) then
-        reaper.ShowMessageBox(
-            "Manca Python.\n\nCercato in:\n" .. cfg.python ..
-            "\n\nIl rilevamento AI richiede il pacchetto con l'AI.\n" ..
-            "In alternativa imposta sorgente = \"dsp\" nel file di configurazione.",
-            "BreathClick", 0)
-        return
-    end
-else
-    if not L.file_esiste(cfg.cli) then
-        reaper.ShowMessageBox(
-            "Non trovo la CLI.\n\nCercata in:\n" .. cfg.cli ..
-            "\n\nApri BreathClick_config.lua e correggi il percorso.",
-            "BreathClick", 0)
-        return
-    end
+-- La CLI contiene anche la rete: non serve nessun Python.
+if not L.file_esiste(cfg.cli) then
+    reaper.ShowMessageBox(
+        "Non trovo la CLI.\n\nCercata in:\n" .. cfg.cli ..
+        "\n\nApri BreathClick_config.lua e correggi il percorso.",
+        "BreathClick", 0)
+    return
 end
 
 local item = L.item_selezionati()

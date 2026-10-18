@@ -83,3 +83,32 @@ add_test(NAME bc_silence_tests COMMAND bc_silence_tests)
 set_tests_properties(bc_silence_tests PROPERTIES
     WORKING_DIRECTORY "$<TARGET_FILE_DIR:bc_silence_tests>"
     TIMEOUT 120)
+
+# ---------------------------------------------------------------------------
+#  Feature dei segmenti e candidati larghi
+# ---------------------------------------------------------------------------
+add_executable(bc_feature_tests test_features.cpp)
+
+target_include_directories(bc_feature_tests PRIVATE
+    "${CMAKE_SOURCE_DIR}"
+    "${CMAKE_SOURCE_DIR}/core/include")
+
+target_link_libraries(bc_feature_tests PRIVATE ai_breathclick_core)
+
+if(MSVC)
+    target_link_options(bc_feature_tests PRIVATE "/WHOLEARCHIVE:ai_breathclick_core")
+endif()
+
+set_target_properties(bc_feature_tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+    FOLDER "tests")
+
+bc_deploy_runtime_dependencies(bc_feature_tests)
+
+add_test(NAME bc_feature_tests COMMAND bc_feature_tests)
+set_tests_properties(bc_feature_tests PROPERTIES
+    WORKING_DIRECTORY "$<TARGET_FILE_DIR:bc_feature_tests>"
+    TIMEOUT 120)
+

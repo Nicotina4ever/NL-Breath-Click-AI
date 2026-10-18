@@ -180,24 +180,18 @@ function L.percorso_item(item)
     return percorso
 end
 
--- Analizza un item: restituisce gli eventi con i tempi gia' spostati sulla
--- timeline, oppure nil e il motivo.
-function L.analizza_item(item, cfg)
-    local percorso = L.percorso_item(item)
-    if not percorso then
-        return nil, "l'item non ha un file audio"
-    end
-
-    -- Un item puo' essere tagliato, rallentato o spostato: se il rate non e'
-    -- 1.0 i tempi del file non corrispondono a quelli della timeline.
-    local rate = reaper.GetMediaItemTakeInfo_Value(reaper.GetActiveTake(item),
-                                                   "D_PLAYRATE")
-    if math.abs(rate - 1.0) > 0.001 then
-        return nil, string.format(
-            "l'item ha velocita' %.3f: le posizioni non corrisponderebbero.\n\n" ..
-            "Portala a 1.0 prima di analizzare.", rate)
-    end
-
+-- ---------------------------------------------------------------------------
+--  Analisi di un file
+--
+--  L'analisi lavora sul FILE SORGENTE: la CLI non sa niente di REAPER e non
+--  sa dove stia l'item. Restituisce quindi eventi con i tempi del file, che
+--  sono l'unico riferimento stabile quando lo stesso file compare in piu'
+--  item (tagli diversi, copie sulla timeline): cosi' si analizza una volta
+--  sola e i tempi si spostano dopo, item per item.
+--
+--  Restituisce gli eventi oppure nil e il motivo.
+-- ---------------------------------------------------------------------------
+function L.analizza_file(percorso, cfg)
     local json = percorso .. ".breathclick.json"
 
     -- ------------------------------------------------------------------
@@ -254,6 +248,37 @@ function L.analizza_item(item, cfg)
         return nil, errore
     end
 
+    return eventi
+end
+
+-- Analizza un item: restituisce gli eventi con i tempi gia' spostati sulla
+-- timeline, oppure nil e il motivo.
+--
+-- Resta com'e' sempre stata: sposta TUTTO quello che la CLI ha trovato, anche
+-- i tempi che cadono fuori dall'item (quando l'item e' un ritaglio del file).
+-- Per l'analisi di una traccia intera c'e' L.eventi_item, che invece li
+-- ritaglia: vedi BreathClick_AnalizzaTraccia.lua.
+function L.analizza_item(item, cfg)
+    local percorso = L.percorso_item(item)
+    if not percorso then
+        return nil, "l'item non ha un file audio"
+    end
+
+    -- Un item puo' essere tagliato, rallentato o spostato: se il rate non e'
+    -- 1.0 i tempi del file non corrispondono a quelli della timeline.
+    local rate = reaper.GetMediaItemTakeInfo_Value(reaper.GetActiveTake(item),
+                                                   "D_PLAYRATE")
+    if math.abs(rate - 1.0) > 0.001 then
+        return nil, string.format(
+            "l'item ha velocita' %.3f: le posizioni non corrisponderebbero.\n\n" ..
+            "Portala a 1.0 prima di analizzare.", rate)
+    end
+
+    local eventi, errore = L.analizza_file(percorso, cfg)
+    if not eventi then
+        return nil, errore
+    end
+
     -- Gli eventi sono relativi all'inizio del FILE; le regioni vanno sulla
     -- TIMELINE, quindi si aggiunge la posizione dell'item e si toglie
     -- l'offset della take (se l'item parte da meta' del file).
@@ -267,6 +292,42 @@ function L.analizza_item(item, cfg)
     end
 
     return eventi
+end
+
+-- Eventi di un item, a partire dagli eventi del file analizzato.
+--
+-- Serve quando lo stesso file e' usato da piu' item: il file si analizza una
+-- volta, poi per ogni item si tengono gli eventi che stanno DENTRO l'item
+-- (tenendo conto dell'offset della take, cioe' di quanto l'item e' ritagliato
+-- nel file) e si spostano sulla timeline.
+--
+-- Si tiene l'evento il cui INIZIO cade nell'item, non quello che lo
+-- attraversa appena: se due item sono adiacenti, un fiato a cavallo del taglio
+-- finirebbe in tutti e due e verrebbe esportato due volte. Cosi' invece
+-- appartiene al pezzo in cui comincia. Il fondo viene accorciato al bordo
+-- dell'item, perche' una regione fuori dall'item non ha senso.
+function L.eventi_item(eventi, pos_item, offset, lunghezza)
+    local dentro = {}
+    local da = offset
+    local a = offset + lunghezza
+    local fine_item = pos_item + lunghezza
+
+    for _, e in ipairs(eventi) do
+        if e.inizio >= da and e.inizio < a then
+            local inizio = pos_item + (e.inizio - offset)
+            local fine = pos_item + (e.fine - offset)
+
+            if fine > fine_item then fine = fine_item end
+
+            if fine > inizio then
+                dentro[#dentro + 1] = {
+                    tipo = e.tipo, inizio = inizio, fine = fine,
+                }
+            end
+        end
+    end
+
+    return dentro
 end
 
 -- ---------------------------------------------------------------------------
@@ -453,12 +514,26 @@ end
 --
 --  Si esportano i tempi RELATIVI AL FILE, non alla timeline: cosi' il dataset
 --  resta valido anche se l'item viene spostato dopo.
+--
+--  IL FILE NON SI AZZERA
+--  --------------------
+--  Lo stesso file raccoglie le annotazioni di TUTTI i progetti: riscriverlo
+--  da zero a ogni export vorrebbe dire perdere quelle dei file che in questo
+--  momento non sono aperti, e non c'e' modo di rifarle senza riaprire ogni
+--  progetto. Quindi si conservano le righe dei file assenti e si sostituiscono
+--  solo quelle dei file presenti; prima di scrivere resta una copia .bak del
+--  file di prima.
 -- ---------------------------------------------------------------------------
 function L.esporta_annotazioni(cfg, percorso)
     local per_file = {}
     local totale = 0
 
     -- Per ogni item del progetto: si sa a quale file appartiene e dove sta.
+    --
+    -- per_file tiene TUTTI i file del progetto, anche quelli che non hanno
+    -- nemmeno una regione: sono comunque file "presenti", e le loro righe
+    -- vanno rigenerate (anche se il risultato e' zero righe), altrimenti
+    -- resterebbe nel dataset la versione vecchia di un file che hai corretto.
     for t = 0, reaper.CountTracks(0) - 1 do
         local traccia = reaper.GetTrack(0, t)
         for i = 0, reaper.CountTrackMediaItems(traccia) - 1 do
@@ -504,6 +579,54 @@ function L.esporta_annotazioni(cfg, percorso)
         return 0, "nessuna regione da esportare: lancia prima un'analisi"
     end
 
+    -- --- cosa c'era gia' nel file ------------------------------------------
+    --
+    -- Il file delle annotazioni e' un DATASET che cresce: raccoglie le
+    -- correzioni di tutti i progetti, non solo di quello aperto adesso.
+    -- Riscriverlo da zero cancellerebbe le annotazioni dei file che in questo
+    -- momento non ci sono, e quelle non si possono rifare senza riaprire
+    -- ogni progetto. Quindi si leggono le righe di prima, si tengono quelle
+    -- dei file che NON stanno nel progetto, e si sostituiscono solo le altre.
+    local conservate = {}     -- nome file -> righe originali, intatte
+    local esisteva = L.file_esiste(percorso)
+
+    if esisteva then
+        local vecchio = io.open(percorso, "rb")
+        if not vecchio then
+            return 0, "il file delle annotazioni esiste ma non riesco a leggerlo:\n" ..
+                      percorso .. "\n\nNon lo tocco, per non perdere le annotazioni."
+        end
+        local testo = vecchio:read("*a")
+        vecchio:close()
+
+        -- Copia di sicurezza PRIMA di toccare qualsiasi cosa: se la scrittura
+        -- va storta, si torna indietro rinominando il .bak. Costa pochi KB ed
+        -- e' l'unico modo per essere sicuri che un dataset non si perda.
+        local bak = io.open(percorso .. ".bak", "wb")
+        if not bak then
+            return 0, "non riesco a scrivere la copia di sicurezza:\n" ..
+                      percorso .. ".bak\n\nNon tocco il file originale."
+        end
+        bak:write(testo)
+        bak:close()
+
+        for riga in testo:gmatch("[^\r\n]+") do
+            -- Intestazione e commenti si riscrivono da capo: sono nostri.
+            if not riga:match("^%s*#") then
+                -- Il nome del file e' il primo campo. Una riga senza TAB e'
+                -- strana: si tiene lo stesso (col testo intero come nome),
+                -- meglio una riga in piu' che un'annotazione persa.
+                local nome = riga:match("^%s*([^\t]-)%s*\t")
+                             or riga:match("^%s*(.-)%s*$")
+
+                if nome and nome ~= "" and not per_file[nome] then
+                    conservate[nome] = conservate[nome] or {}
+                    conservate[nome][#conservate[nome] + 1] = riga
+                end
+            end
+        end
+    end
+
     -- --- scrittura ---------------------------------------------------------
     --
     -- Formato volutamente semplice: una riga di intestazione e poi una riga
@@ -517,19 +640,29 @@ function L.esporta_annotazioni(cfg, percorso)
     file:write("# BreathClick - annotazioni corrette a orecchio\n")
     file:write("# Ogni riga: file <TAB> tipo <TAB> inizio_s <TAB> fine_s\n")
 
+    -- Un nome per volta, in ordine. I due insiemi non si sovrappongono (in
+    -- conservate finisce solo cio' che non e' nel progetto), quindi basta
+    -- unirli e ordinarli.
     local nomi = {}
     for nome in pairs(per_file) do nomi[#nomi + 1] = nome end
+    for nome in pairs(conservate) do nomi[#nomi + 1] = nome end
     table.sort(nomi)
 
     for _, nome in ipairs(nomi) do
         local voce = per_file[nome]
-        for _, e in ipairs(voce.fiati) do
-            file:write(string.format("%s\tfiato\t%.4f\t%.4f\n",
-                                     nome, e.inizio, e.fine))
-        end
-        for _, e in ipairs(voce.click) do
-            file:write(string.format("%s\tclick\t%.4f\t%.4f\n",
-                                     nome, e.inizio, e.fine))
+        if voce then
+            for _, e in ipairs(voce.fiati) do
+                file:write(string.format("%s\tfiato\t%.4f\t%.4f\n",
+                                         nome, e.inizio, e.fine))
+            end
+            for _, e in ipairs(voce.click) do
+                file:write(string.format("%s\tclick\t%.4f\t%.4f\n",
+                                         nome, e.inizio, e.fine))
+            end
+        else
+            for _, riga in ipairs(conservate[nome]) do
+                file:write(riga, "\n")
+            end
         end
     end
 

@@ -97,6 +97,13 @@ struct DetectorSettings {
     // La rete ha uno strato nascosto e puo' separare casi che una retta non
     // distingue, come un fiato tonale. Costa 1 KB di costanti compilate.
     bool usaReteNeurale = false;
+
+    // Se true (solo con la rete), i fiati vengono dai CANDIDATI LARGHI
+    // (armonicita' < 0.90, >= 40 ms) valutati dalla rete, non dai soli
+    // candidati del DSP. E' l'unico modo per far vedere alla rete un fiato
+    // tonale come quello a 17 s, che le porte del DSP azzerano.
+    // Default false: si attiva con --proposte-larghe e si misura.
+    bool proposteLarghe = false;
     float clickThreshold = 0.55f;
 
     // Sensibilita' utente 0..1 (0.5 = neutra).

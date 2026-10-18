@@ -1,22 +1,91 @@
 # STATO DEL PROGETTO — 18 ottobre 2026
 
 Questo file serve a riprendere il lavoro **da una sessione nuova** senza
-dover rileggere tutta la conversazione precedente.
+rileggere tutta la conversazione precedente.
+
+Aggiornato dopo la sessione che ha misurato il sistema davvero: la pipeline
+di addestramento e' stata unificata in C++, il dataset e' stato rifatto, il
+modello riaddestrato e ogni numero qui sotto e' stato misurato con
+`AI_Fiati/strumenti/valuta.py` (miss + falsi positivi), non con la differenza
+fra conteggi.
 
 Se stai iniziando adesso: leggi questo, poi `AI_Fiati/STATO_ADDESTRAMENTO.txt`.
 
 ---
 
-## Cos'è BreathClick
+## Cos'e' BreathClick
 
 Editor + CLI + script Lua per togliere respiri e click dal voice over.
 L'audio originale **non viene mai modificato**: le correzioni si applicano
 su una copia e ogni operazione e' annullabile.
 
-**Non c'è nessun VST3 e nessuna estensione C++ installata.**
-Sono stati tolti di proposito: l'estensione veniva caricata da REAPER a ogni
-avvio anche quando non la si usava. Al suo posto ci sono script Lua, che
-REAPER legge solo quando lanci l'azione.
+Il VST3 e l'estensione C++ non si installano piu': REAPER usa gli script Lua.
+
+---
+
+## Cosa e' cambiato in questa sessione
+
+### La misura
+`valuta.py` confronta i rilevamenti con la verita' a terra:
+- regioni esportate dal pannello (annotazioni.txt) per 2209/1921/1922;
+- punti VERITA per 1919 (ancora da rifare come regioni);
+- errore = fiati mancati + falsi positivi, uno a uno. Il vecchio "errore 5"
+  era |rilevati - attesi| e nascondeva i falsi positivi: non si usa piu'.
+
+Numeri misurati oggi (31 fiati veri nei 4 file):
+
+| modalita' | miss | falsi positivi | errore |
+|---|---|---|---|
+| DSP 0.8 (default) | 10 | 15 | 25 |
+| DSP 1.0 | 9 | 32 | 41 |
+| rete, modello precedente | 26 | 2 | 28 |
+| rete 0.8, modello precedente | 28 | 0 | 28 |
+| rete + --proposte-larghe | 15 | 10 | 25 |
+
+**Il "15" della sessione precedente non esiste piu'.** Era misurato con le
+feature approssimate del C++ (vicini_db = P75 globale, sopra_fondo_db =
+livello - parlato, in_pausa = db < P75-12). Quando il C++ ha finalmente
+calcolato le stesse feature dell'addestramento, il vecchio modello ha cambiato
+risultato: da 15 a 28. Non era un miglioramento vero, era un artefatto di due
+definizioni diverse. Ora le feature sono UNA sola definizione.
+
+### Il fiato a 17 s
+E' un fiato **tonale** (armonicita' 0.8-0.99, flatness 0.05-0.15): il punteggio
+del DSP e' 0 quasi ovunque, con picchi isolati da 1-2 frame. Abbassare le
+soglie non lo recupera: il punteggio non esiste.
+
+Con `--rete --proposte-larghe` il runtime usa i candidati larghi
+(armonicita' < 0.90, >= 40 ms), gli stessi del dataset. Il fiato a 17 s viene
+trovato (probabilita' 0.999 sul file tenuto fuori). Il prezzo: su 1919
+1 fiato mancato e 7 falsi positivi. Per questo la modalita' resta **opt-in**;
+il default DSP non e' stato cambiato.
+
+### La pipeline dati
+- `bc_cli candidati <wav> --json <f>` estrae i candidati larghi con le 14
+  feature calcolate da `computeSegmentFeatures` (C++), le stesse dell'uso.
+- `addestra_estrai_dataset.py` ora chiama la CLI e aggiunge **solo le
+  etichette** (regioni prima, punti come ripiego). Non usa piu' ffmpeg e non
+  ricalcola le feature in Python. Il bug del `glob` non c'e' piu'.
+- Dataset rifatto: **800 eventi, 71 positivi**, solo i 4 file annotati.
+  1919 resta fuori dall'addestramento.
+- `addestra_rete.py` valida **leave-one-file-out** (addestra su 2 file,
+  misura sul terzo) e allena 14 -> 16 -> 1 (scelto con
+  `prova_iperparametri.py`): media 0.702, fit in addestramento 1.000.
+  Sul file tenuto fuori: 7.0 s 0.918, 14.5 s 1.000, 17.0 s 0.999, 10.1 s 0.047.
+- Il modello precedente e' preservato in `breath_model_net_narrow.h` e usato
+  da `--rete` senza `--proposte-larghe`.
+
+### Il resto del codice
+- Nuovo `core/detect/segment_features.{h,cpp}`: le 14 grandezze in un posto
+  solo (mediana locale +-250 ms, fondo rumore, pause -42 dB / 120 ms).
+- Nuovo `core/detect/candidates.{h,cpp}`: candidati larghi.
+- `bc_cli candidati`; `--proposte-larghe` (implica `--rete`).
+- Test: nuovo `bc_feature_tests`; `ctest -C Release` -> **10/10**.
+- Lua: `BreathClick_AnalizzaTraccia.lua` (tutti gli item delle tracce
+  selezionate, un file analizzato una volta, regioni ritagliate all'item),
+  `BreathClick_Annota.lua` (regione BC: fiato/click al cursore o sulla time
+  selection) e `esporta_annotazioni` che NON sovrascrive piu' il dataset
+  (merge dei file assenti, .bak).
 
 ---
 
@@ -24,151 +93,84 @@ REAPER legge solo quando lanci l'azione.
 
 | Componente | Stato | Prova |
 |---|---|---|
-| **Editor** `bc_editor.exe` | 589 KB, multi-traccia, profili, importa regioni AI | 21/21 controlli funzionali |
-| **CLI** `bc_cli.exe` | 512 KB, analyze / process / silence / regioni / selftest | selftest SUPERATO |
-| **Script Lua** (7 file) | pannello ReaImGui con modello, soglie, anteprima, azioni | 7/7 compilano, provati in REAPER |
-| **Prove automatiche** | 9/9 CTest | `ctest -C Release` |
-| **Rete neurale** | 14→8→1 compilata, 3.483 byte | pesi identici al Python |
-
-### Numeri misurati
-
-Sui 4 file con verita' a terra (fiati attesi: 3, 12, 6, 9):
-
-```
-DSP severo (sensibilita' 0.8)        errore 10
-rete su DSP severo                   errore  8
-rete su DSP generoso (1.0)           errore  5
-```
-
-`--rete` alza la sensibilita' da solo. La rete **non trova** i fiati:
-sceglie fra quelli che il DSP propone. Se il DSP e' severo non le arrivano.
+| Editor `bc_editor.exe` | multi-traccia, profili, importa regioni AI | test funzionali |
+| CLI `bc_cli.exe` | analyze / process / silence / regioni / candidati / selftest | selftest |
+| Script Lua | 9 file, compilano | lupa 9/9 + suite finta REAPER 61/61 |
+| Prove automatiche | 10/10 | `ctest -C Release` |
+| Feature C++ = addestramento | si | test + confronto sul dataset |
+| Il 17 s | trovato con --proposte-larghe, ma con falsi positivi | valuta.py |
 
 ---
 
-## Architettura, e perche'
+## Cosa manca (in ordine)
 
-```
-audio.wav
-   |
-   v
-DSP (soglie)  --->  candidati  --->  RETE NEURALE  --->  regioni
-                                          |
-                                    pesi compilati (3,4 KB)
-                                    oppure pesi.json di un profilo
-```
+### 1. Dati annotati (il collo di bottiglia)
+Servono **2-3 take annotati nuovi** e **1919 rifatto come regioni**.
+Il modello ha 71 positivi da 3 file e generalizza poco (leave-one-file-out
+0.702), anche se ricorda bene l'addestramento (1.000). Senza dati nuovi non
+c'e' modo di dire se la rete puo' battere il DSP in modo stabile.
 
-**La rete e' piccola e compilata di proposito.**
-Respiro-en (33,7 MB, PyTorch, 1 GB di runtime) funziona ma non si puo'
-distribuire. Una rete da 3,4 KB compilata costa zero: nessuna DLL, nessun
-file da caricare. E' il compromesso che rende il pacchetto 1,1 MB.
+Flusso:
+1. apri il take in REAPER, lancia `BreathClick_Analizza` (o Analizza traccia);
+2. correggi a orecchio: cancella/sposta le regioni sbagliate, aggiungi quelle
+   mancanti con `BreathClick_Annota`;
+3. pannello -> "Esporta annotazioni" (ora non sovrascrive: fa il merge e un .bak);
+4. rilancia `addestra_estrai_dataset.py`, `addestra_rete.py`, ricompila,
+   `valuta.py`.
 
-**I pesi possono venire da un file** (`models/<nome>/pesi.json`) oppure
-essere quelli compilati. Cosi' si possono avere piu' modelli e sceglierli
-dal pannello **senza ricompilare**.
+### 2. Il 17 s
+Trovato, ma con 7 falsi positivi su 1919. Resta opt-in finche' il totale non
+migliora. Dopo i dati nuovi si rimisura e si decide se renderlo default.
 
----
+### 3. La traccia intera
+`BreathClick_AnalizzaTraccia.lua` analizza tutti gli item della traccia, ma
+**ogni file sorgente separatamente**: il livello del parlato e il fondo rumore
+sono per file, non per traccia. Se la traccia e' fatta di piu' registrazioni e
+serve un contesto unico, la strada e' un mixdown temporaneo della traccia
+analizzato come un file solo. Non e' ancora fatto.
 
-## Il ciclo di addestramento
-
-```
-1. correggi le regioni a orecchio
-   (pannello REAPER: Analizza -> cancella/sposta -> Esporta annotazioni)
-   oppure (editor: cancella/cambia tipo -> File > Esporta correzioni)
-
-2. python AI_Fiati/strumenti/addestra_estrai_dataset.py
-   python AI_Fiati/strumenti/addestra_rete.py        (rete 14->8->1)
-   python AI_Fiati/strumenti/addestra_modello.py     (retta, per confronto)
-
-3. la rete finisce in core/include/core/detect/breath_model_net.h
-   ricompilare
-
-4. oppure: copiare pesi_rete.json in models/<nome>/pesi.json
-   e sceglierlo dal menu Modello, senza ricompilare
-```
+### 4. Pulizia
+- LEGGIMI e BreathClick_config.lua hanno ancora frasi vecchie su Respiro-en /
+  PyTorch (non esistono piu').
+- STATO_ADDESTRAMENTO.txt e DA_FARE.txt sono del mattino; il primo e' stato
+  riscritto, il secondo no.
+- Il modello "largo" e quello "stretto" convivono: quando il largo migliora
+  anche sui candidati DSP, si toglie il secondo.
 
 ---
 
-## Cosa manca
-
-### 1. Il fiato a 17 s (il limite piu' importante)
-
-Sul file `01-261015_1919.wav` la verita' e' 3 fiati a 7.0, 14.5, 17.0 s.
-Il sistema ne trova **2**.
-
-La rete lo riconosce quando lo vede (probabilita' 0,976), ma **il DSP non
-glielo propone**: viene scartato dai gate prima. Nemmeno a sensibilita' 1.0
-diventa un candidato.
-
-Per risolverlo serve un cambio architetturale: far valutare alla rete **ogni
-frame**, non solo i candidati del DSP. Oppure abbassare i gate e lasciare
-che sia la rete a decidere.
-
-### 2. Pochi dati
-
-717 esempi etichettati, di cui **62 positivi**, da 3 file.
-Accuratezza bilanciata 0,724. La rete sbaglia ancora: classifica come fiato
-il rumore a 10,1 s.
-
-`addestra_modello.py` si rifiuta di addestrare se le annotazioni vengono da
-un solo file, per non produrre un modello che si misura da solo.
-
-### 3. Da provare a mano
-
-- il pannello in REAPER con il selettore Modello (appena aggiunto)
-- l'installer, provato solo con `-Prova` mai eseguito davvero
-- il profilo `esempio_trattato`, con soglie inventate e mai validate
-
----
-
-## Dove sono le cose
-
-```
-K:\AI\Auto_Editing\
-  AI_BreathClick\                 il progetto (git, 21 commit, repo 539 KB)
-    core\                         il motore
-      include\core\detect\
-        breath_model_net.h        LA RETE (generata, non modificare a mano)
-        breath_model.h            la retta (per confronto)
-        breath_model_eval.h       applica pesi e rete
-      src\detect\offline_analyzer.cpp    dove si decide cos'e' un fiato
-    cli\main.cpp                  analyze, --ai, --rete, --profile
-    editor\                       editor Win32
-    reaper_lua\                   7 script + LEGGIMI
-    models\                       base, addestrato, esempio_trattato
-    installer\install.ps1         riscritto per la 3.1.0
-  AI_Fiati\                       gli strumenti Python (NON in git)
-    strumenti\                    addestra_*.py, esporta_*.py, prova_*.py
-    modello\respiro-en.pt         33,7 MB, la rete grande (non distribuita)
-    _lavoro\modello\              dataset.json, pesi.json, pesi_rete.json
-    STATO_ADDESTRAMENTO.txt       perche' l'AI non e' ancora affidabile
-  materiale_flat\                 i take dell'utente
-    analisi a mano\*.csv          marker esportati da REAPER (verita' a terra)
-  da_eliminare\                   roba vecchia, si puo' cancellare
-```
+## Lunghezza dei file e chunk
+Non c'e' un limite di lunghezza: l'analisi e' per frame, non una rete a
+finestra fissa. Un file da 5,7 minuti si analizza in pochi secondi (~150x
+realtime). Il limite pratico e' la memoria (tutto il file in float) e
+l'attesa di REAPER (ExecProcess blocca l'interfaccia). Spezzare in chunk non
+riduce i falsi positivi: aggiunge problemi di bordo. Se mai servisse, va fatto
+con sovrapposizione di 1-2 s e deduplicazione; prima si preferisce analizzare
+il file/traccia intera.
 
 ---
 
 ## Comandi utili
 
 ```powershell
-# compilare e provare
 cd K:\AI\Auto_Editing\AI_BreathClick
-.\build.ps1 -Clean -Test
+.\build.ps1 -Test                      # compila e 10/10
 
-# solo compilare
-& .\cmake-3.28.6-windows-x86_64\bin\cmake.exe --build build --config Release
+# misura onesta
+python ..\python_win\python.exe ..\AI_Fiati\strumenti\valuta.py --dettagli
+python ..\python_win\python.exe ..\AI_Fiati\strumenti\valuta.py --modi retelarga
 
-# installare
-.\installer\install.ps1 -Prova        # mostra cosa farebbe
-.\installer\install.ps1               # installa davvero
+# dataset e addestramento
+python ..\python_win\python.exe ..\AI_Fiati\strumenti\addestra_estrai_dataset.py
+python ..\python_win\python.exe ..\AI_Fiati\strumenti\addestra_rete.py
 
-# analizzare con la rete
+# candidati di un file (debug del modello)
+.\build\bin\Release\bc_cli.exe candidati take.wav --json candidati.json
+
+# analisi
+.\build\bin\Release\bc_cli.exe analyze take.wav
 .\build\bin\Release\bc_cli.exe analyze take.wav --rete
-
-# confrontare i metodi
-.\build\bin\Release\bc_cli.exe analyze take.wav                  # DSP
-.\build\bin\Release\bc_cli.exe analyze take.wav --ai             # retta
-.\build\bin\Release\bc_cli.exe analyze take.wav --rete           # rete
+.\build\bin\Release\bc_cli.exe analyze take.wav --rete --proposte-larghe
 ```
 
 ---
@@ -179,25 +181,7 @@ cd K:\AI\Auto_Editing\AI_BreathClick
 2. **Niente placeholder.** Se una cosa e' collegata ma non migliora i
    risultati, va detto: "collegato" non e' "funzionante".
 3. **Misurare, non supporre.** Ogni affermazione su miglioramenti va
-   accompagnata da un numero misurato sui file con verita' a terra.
-4. **I file di verita' a terra non entrano nell'addestramento.** Servono a
-   misurare, altrimenti ci si racconta una favola.
-5. **Committare spesso.** La troncatura di `editor_window.cpp` del 16/10
-   e' costata 53 funzioni riscritte perche' non c'era git.
-
----
-
-## Se riprendi da qui
-
-La domanda aperta piu' importante e' **come far arrivare alla rete il fiato
-a 17 s**. Le due strade:
-
-**A. Far valutare alla rete ogni frame** invece dei soli candidati.
-   Piu' lavoro, ma e' quella che risolve il problema alla radice.
-
-**B. Abbassare i gate del DSP e lasciare che sia la rete a scartare.**
-   Piu' semplice, ma la rete deve essere abbastanza buona da reggere il
-   rumore: oggi non lo e' (classifica il rumore a 10,1 s come fiato).
-
-Prima di scegliere: **piu' dati**. 62 esempi positivi sono pochi per
-distinguere A da B.
+   accompagnata da un numero misurato, con miss e falsi positivi separati.
+4. **I file di verita' a terra non entrano nell'addestramento.** 1919 resta
+   fuori; gli altri si misurano leave-one-file-out.
+5. **Committare spesso.**
