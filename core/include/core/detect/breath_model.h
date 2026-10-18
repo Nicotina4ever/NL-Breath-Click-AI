@@ -52,10 +52,10 @@ constexpr float kDeviazione[kFeatureCount] = {
 
 // Pesi della regressione logistica.
 constexpr float kPesi[kFeatureCount] = {
-    -0.090133f, 0.101835f, 0.028477f, -0.540995f, 0.014884f, 0.217806f, -0.198239f, -0.036365f, 0.082120f, -0.116307f, -0.624776f, -0.128371f, -0.296998f, 5.377744f
+    0.319475f, 0.033819f, -0.482451f, 0.219732f, -0.323045f, 0.008304f, 0.135330f, -0.388749f, 0.051136f, 0.214438f, 0.154677f, -0.113902f, -0.860646f, 2.703139f
 };
 
-constexpr float kIntercetta = -3.262232f;
+constexpr float kIntercetta = -1.783103f;
 
 // Probabilita' che l'evento sia un fiato. 0..1
 //

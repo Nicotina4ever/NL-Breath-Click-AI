@@ -57,6 +57,8 @@ struct Options {
     std::string regioniPath;
     // Usa il modello addestrato (breath_model.h) sui fiati trovati.
     bool useAi = false;
+    // Soglia del modello addestrato. Piu bassa = piu fiati tenuti.
+    float aiThreshold = 0.50f;
     std::string scoreDumpPath;
     // Profilo di rilevamento (cartella sotto models\)).
     std::string profile = "base";
@@ -172,6 +174,12 @@ bool parseArgs(int argc, char** argv, Options& options, std::string& command) {
             if (!nextValue(options.csvPath)) { options.parseError = "--csv richiede un percorso"; return false; }
         } else if (argument == "--ai") {
             options.useAi = true;
+        } else if (argument == "--ai-soglia") {
+            std::string value;
+            if (!nextValue(value) || !parseFloat(value, options.aiThreshold)) {
+                options.parseError = "--ai-soglia richiede un valore 0..1"; return false;
+            }
+            options.aiThreshold = std::max(0.0f, std::min(1.0f, options.aiThreshold));
         } else if (argument == "--regioni") {
             if (!nextValue(options.regioniPath)) { options.parseError = "--regioni richiede un percorso"; return false; }
         } else if (argument == "--json") {
@@ -360,6 +368,7 @@ void applyProfileToSettingsFromCli(const Options& options, DetectorSettings& set
 DetectorSettings buildSettings(const Options& options) {
     DetectorSettings settings = options.detector;
     settings.useBreathModel = options.useAi;
+    settings.breathModelThreshold = options.aiThreshold;
 
     // Il profilo si applica PRIMA di tutto il resto: le singole opzioni
     // da riga di comando devono poterlo sovrascrivere, non il contrario.
