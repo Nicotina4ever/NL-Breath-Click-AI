@@ -98,6 +98,12 @@ struct DetectorSettings {
     // distingue, come un fiato tonale. Costa 1 KB di costanti compilate.
     bool usaReteNeurale = false;
 
+    // Rete caricata da un profilo (rete.json). Se caricati, questi pesi hanno
+    // la precedenza sulla rete compilata: e' cosi' che si sceglie un modello
+    // dal menu senza ricompilare. usaReteDaFile dice se usarli davvero.
+    BreathNetWeights retePesi;
+    bool usaReteDaFile = false;
+
     // Se true (solo con la rete), i fiati vengono dai CANDIDATI LARGHI
     // (armonicita' < 0.90, >= 40 ms) valutati dalla rete, non dai soli
     // candidati del DSP. E' l'unico modo per far vedere alla rete un fiato

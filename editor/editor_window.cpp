@@ -589,7 +589,7 @@ void EditorWindow::createMenus() {
         {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kFileSaveAs, L"Salva con nome...\tCtrl+S"},
         {MF_STRING, EditorCommand::kFileExport, L"Esporta audio corretto...\tCtrl+E"},
-    {MF_STRING, EditorCommand::kFileExportDataset, L"Esporta correzioni per l'addestramento..."},
+        {MF_STRING, EditorCommand::kFileExportDataset, L"Esporta correzioni per l'addestramento (accanto al file)\tCtrl+Shift+E"},
         {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kFileExit, L"Esci"}};
 
@@ -761,6 +761,11 @@ int EditorWindow::runMessageLoop() {
         {FVIRTKEY, VK_SPACE, EditorCommand::kTransportPlay},
         {FVIRTKEY, VK_ESCAPE, EditorCommand::kEditDeselect},
         {FVIRTKEY, VK_F1, EditorCommand::kHelpShortcuts},
+        {FVIRTKEY, VK_F5, EditorCommand::kAnalyze},
+        {FVIRTKEY, VK_F2, EditorCommand::kAnalyzeSettings},
+        {FVIRTKEY | FCONTROL | FSHIFT, 'E', EditorCommand::kFileExportDataset},
+        {FVIRTKEY | FCONTROL | FSHIFT, 'R', EditorCommand::kModelReload},
+        {FVIRTKEY | FCONTROL | FSHIFT, 'B', EditorCommand::kModelResetToBase},
     };
 
     HACCEL tabella = CreateAcceleratorTableW(
@@ -965,6 +970,16 @@ void EditorWindow::updateStatusBar() {
     // perche' due analisi dello stesso file danno risultati diversi.
     if (!activeProfile_.empty()) {
         testo += "  |  profilo: " + activeProfile_;
+    }
+
+    // Il modello va detto: due analisi dello stesso file danno risultati
+    // diversi a seconda che il profilo applichi una rete o una retta.
+    if (detectorSettings_.usaReteDaFile) {
+        testo += "  |  rete del profilo";
+    } else if (detectorSettings_.usaReteNeurale) {
+        testo += "  |  rete compilata";
+    } else if (detectorSettings_.useBreathModel) {
+        testo += "  |  modello lineare";
     }
 
     if (!deviceStatus_.empty()) {
@@ -1555,13 +1570,16 @@ void EditorWindow::applyModelProfile(const std::string& name) {
     rebuildModelMenu();
     updateStatusBar();
 
-    char messaggio[320];
+    const char* modello = profilo->hasNet()
+        ? ", rete dal profilo"
+        : (profilo->hasBreathModel() ? ", modello lineare" : "");
+
+    char messaggio[400];
     snprintf(messaggio, sizeof(messaggio),
              "profilo '%s' (%s): fiati %.3f, click %.2f%s",
              profilo->name.c_str(), profilo->materialType.c_str(),
              static_cast<double>(profilo->breathThreshold),
-             static_cast<double>(profilo->clickThreshold),
-             profilo->hasBreathModel() ? ", con modello addestrato" : "");
+             static_cast<double>(profilo->clickThreshold), modello);
     setStatusMessage(messaggio);
 }
 
@@ -1697,8 +1715,16 @@ void EditorWindow::commandExportDataset() {
         return;
     }
 
-    const std::string percorso = askSavePath("json");
-    if (percorso.empty()) return;
+    // Accanto al file audio: e' il posto in cui addestra_estrai_dataset.py
+    // cerca le correzioni. Niente finestra di salvataggio a ogni correzione:
+    // il gesto deve costare zero, altrimenti non lo si fa.
+    std::string percorso;
+    if (!document_.sourcePath().empty()) {
+        percorso = document_.sourcePath() + ".dataset.json";
+    } else {
+        percorso = askSavePath("json");
+        if (percorso.empty()) return;
+    }
 
     std::string error;
     if (!document_.exportCorrections(percorso, &error)) {
@@ -1708,10 +1734,10 @@ void EditorWindow::commandExportDataset() {
         return;
     }
 
-    char messaggio[320];
+    char messaggio[512];
     snprintf(messaggio, sizeof(messaggio),
-             "esportate %d correzioni per l'addestramento",
-             static_cast<int>(document_.corrections().size()));
+             "esportate %d correzioni per l'addestramento in %s",
+             static_cast<int>(document_.corrections().size()), percorso.c_str());
     setStatusMessage(messaggio);
 }
 
@@ -1971,7 +1997,11 @@ void EditorWindow::commandShowShortcuts() {
         L"    Ctrl+O ................... apri\n"
         L"    Ctrl+S ................... salva con nome\n"
         L"    Ctrl+E ................... esporta audio corretto\n"
-        L"    Ctrl+R ................... analizza\n"
+        L"    Ctrl+R  o F5 ............. analizza\n"
+        L"    F2 ....................... impostazioni di rilevamento\n"
+        L"    Ctrl+Shift+E ............. esporta correzioni accanto al file\n"
+        L"    Ctrl+Shift+R ............. ricarica l'elenco dei modelli\n"
+        L"    Ctrl+Shift+B ............. torna al profilo base\n"
         L"\n"
         L"  REGIONI\n"
         L"    Alt+trascina ............. sposta una regione o il suo bordo\n"
@@ -1991,7 +2021,9 @@ void EditorWindow::commandAbout() {
                 L"Editor per la rimozione di respiri e click dal voice over.\n\n"
                 L"L'audio originale non viene mai modificato: le correzioni\n"
                 L"si applicano su una copia e ogni operazione e' annullabile.\n\n"
-                L"Rilevamento: DSP puro, senza modelli esterni, solo CPU.",
+                L"Rilevamento: DSP, modello lineare o rete neurale. Il modello si\n"
+        L"sceglie dal menu Modello; una rete installata in models/ si usa\n"
+        L"senza ricompilare. Nessun Python a runtime.",
                 L"Informazioni su BreathClick", MB_OK | MB_ICONINFORMATION);
 }
 

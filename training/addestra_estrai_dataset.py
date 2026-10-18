@@ -72,23 +72,46 @@ def _sovrapposizione(a_in, a_fin, b_in, b_fin):
 
 
 def etichetta_candidato(inizio, fine, verita):
-    """1 se il candidato e' un fiato secondo la verita', 0 altrimenti."""
+    """(etichetta, origine) oppure (None, None) se non si sa.
+
+    Le correzioni dell'editor vengono PRIMA: sono esplicite (positivo per una
+    regione aggiunta, negativo per una cancellata). Se il file ha SOLO
+    correzioni, un candidato non corretto e' sconosciuto e va saltato: dargli
+    0 insegnerebbe al modello che i fiati non corretti non esistono.
+    """
+    for correzione in verita.get("correzioni", []):
+        colpito = (_sovrapposizione(inizio, fine, correzione["inizio"],
+                                    correzione["fine"]) > 0.0
+                   or abs(inizio - correzione["inizio"]) <= 0.20)
+        if not colpito:
+            continue
+        if correzione["tipo"] == "fiato":
+            return (1 if correzione["positivo"] else 0), "editor"
+        if correzione["tipo"] == "click":
+            return 0, "editor"
+
+    fonte = origine_della_fonte(verita.get("fonte"))
     fiati = verita.get("regioni", {}).get("fiato", [])
     for a, b in fiati:
         if _sovrapposizione(inizio, fine, a, b) > 0.0:
-            return 1
+            return 1, fonte
         if abs(inizio - a) <= 0.30:
-            return 1
+            return 1, fonte
         centro = (a + b) / 2.0
         if inizio - 0.10 <= centro <= fine + 0.10:
-            return 1
+            return 1, fonte
 
-    for t in verita.get("punti", {}).get("fiato", []):
+    punti = verita.get("punti", {}).get("fiato", [])
+    for t in punti:
         if inizio - 0.15 <= t <= fine + 0.15:
-            return 1
+            return 1, fonte
         if abs(inizio - t) <= 0.35:
-            return 1
-    return 0
+            return 1, fonte
+
+    # Verita' completa: cio' che non e' un fiato e' un negativo.
+    if fiati or punti:
+        return 0, fonte
+    return None, None
 
 
 def origine_della_fonte(fonte):
@@ -98,6 +121,8 @@ def origine_della_fonte(fonte):
         return "verita"
     if fonte == "csv":
         return "csv"
+    if fonte == "editor":
+        return "editor"
     return "euristica"
 
 
@@ -121,6 +146,7 @@ def main():
 
     annotazioni = V.carica_annotazioni()
     manuali = V.carica_manuali()
+    correzioni = V.carica_correzioni_editor()
 
     nomi = ([args.solo] if args.solo
             else sorted(f for f in os.listdir(args.materiale)
@@ -129,7 +155,7 @@ def main():
     dataset = []
     print()
     for nome in nomi:
-        verita = V.verita_per_file(nome, annotazioni, manuali)
+        verita = V.verita_per_file(nome, annotazioni, manuali, correzioni)
         if verita is None:
             print("  %-26s salto (nessuna annotazione)" % nome)
             continue
@@ -148,12 +174,15 @@ def main():
         with open(uscita, encoding="utf-8") as fh:
             dati = json.load(fh)
 
-        origine = origine_della_fonte(verita.get("fonte"))
         positivi = 0
+        sconosciuti = 0
         for candidato in dati.get("candidati", []):
             inizio = float(candidato["inizio_s"])
             fine = float(candidato["fine_s"])
-            etichetta = etichetta_candidato(inizio, fine, verita)
+            etichetta, origine_voce = etichetta_candidato(inizio, fine, verita)
+            if etichetta is None:
+                sconosciuti += 1
+                continue
             positivi += etichetta
 
             voce = dict(candidato.get("features", {}))
@@ -161,13 +190,13 @@ def main():
             voce["inizio_s"] = inizio
             voce["fine_s"] = fine
             voce["etichetta"] = etichetta
-            voce["origine"] = origine
+            voce["origine"] = origine_voce
             voce["probabilita_rete"] = candidato.get("probabilita_rete")
             dataset.append(voce)
 
         totale = len(dati.get("candidati", []))
-        print("  %-26s %4d candidati  %3d fiati  fonte=%s"
-              % (nome, totale, positivi, verita.get("fonte")))
+        print("  %-26s %4d candidati  %3d fiati  %3d sconosciuti  fonte=%s"
+              % (nome, totale, positivi, sconosciuti, verita.get("fonte")))
 
     positivi = sum(1 for d in dataset if d["etichetta"] == 1)
     print()

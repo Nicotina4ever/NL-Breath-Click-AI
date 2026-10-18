@@ -155,6 +155,22 @@ void buildVoiceTrack(size_t frameCount, std::vector<float>& voicePerFrame) {
     voicePerFrame.assign(frameCount, -1.0f);
 }
 
+// Probabilita' del modello, scelta in un posto solo:
+//   1. rete caricata da un profilo (rete.json)  -> ha la precedenza;
+//   2. rete compilata larga (candidati larghi);
+//   3. rete compilata stretta (candidati DSP);
+//   4. regressione lineare (--ai / profilo con pesi.json).
+float probabilitaDelModello(const DetectorSettings& settings,
+                            const BreathSegmentFeatures& f) {
+    if (!settings.usaReteNeurale) {
+        return breathModelProbability(settings.modelWeights, f);
+    }
+    if (settings.usaReteDaFile) {
+        return reteProbabilityConPesi(settings.retePesi, f);
+    }
+    return settings.proposteLarghe ? reteProbability(f) : reteProbabilityNarrow(f);
+}
+
 } // namespace
 
 const char* detectionKindName(DetectionKind kind) {
@@ -404,7 +420,7 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
 
             const BreathSegmentFeatures f = computeSegmentFeatures(
                 tracks, c.firstFrame, c.lastFrame, start, end);
-            const float probabilita = reteProbability(f);
+            const float probabilita = probabilitaDelModello(settings, f);
             detection.modelScore = probabilita;
             detection.peakScore = probabilita;
             detection.meanScore = probabilita;
@@ -588,12 +604,7 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
             const BreathSegmentFeatures f = computeSegmentFeatures(
                 tracks, primo, ultimo, detection.startSample, detection.endSample);
 
-            // Il modello largo con i candidati DSP scarta quasi tutto;
-            // il modello precedente resta il migliore su questa famiglia.
-            detection.modelScore = settings.usaReteNeurale
-                ? (settings.proposteLarghe ? reteProbability(f)
-                                           : reteProbabilityNarrow(f))
-                : breathModelProbability(settings.modelWeights, f);
+            detection.modelScore = probabilitaDelModello(settings, f);
         }
     }
 

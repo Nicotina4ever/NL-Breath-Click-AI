@@ -110,6 +110,10 @@ bool ModelRegistry::readManifest(const std::string& directory, ModelProfile* out
             profilo.breathMinMs = toInt(valore, profilo.breathMinMs);
         } else if (chiave == "fiati_pesi") {
             profilo.weightsFile = valore;
+        } else if (chiave == "fiati_rete") {
+            profilo.netFile = valore;
+        } else if (chiave == "fiati_larghi") {
+            profilo.wideCandidates = toBool(valore, profilo.wideCandidates);
         } else if (chiave == "click_modello") {
             profilo.clickModel = valore;
         } else if (chiave == "click_soglia") {
@@ -166,6 +170,8 @@ bool ModelRegistry::writeManifest(const ModelProfile& profile, std::string* erro
     file << "fiati_soglia = " << profile.breathThreshold << "\n";
     file << "fiati_min_ms = " << profile.breathMinMs << "\n";
     file << "fiati_pesi = " << profile.weightsFile << "\n";
+    file << "fiati_rete = " << profile.netFile << "\n";
+    file << "fiati_larghi = " << (profile.wideCandidates ? "si" : "no") << "\n";
     file << "\n";
     file << "# Click\n";
     file << "click_modello = " << profile.clickModel << "\n";
@@ -300,6 +306,25 @@ void applyProfile(const ModelProfile& profile, DetectorSettings& settings) {
         settings.modelWeights = pesiIncorporati();
         settings.modelWeights.nome = profile.name;
     }
+
+    // La rete del profilo ha la precedenza su quella compilata. Se il file
+    // non c'e' o e' rotto si ricade sulla compilata (usaReteDaFile = false).
+    if (!profile.netFile.empty()) {
+        const std::filesystem::path percorso =
+            std::filesystem::path(profile.directory) / profile.netFile;
+        std::string errore;
+        settings.retePesi = caricaRete(percorso.string(), &errore);
+        settings.usaReteDaFile = settings.retePesi.caricati;
+    } else {
+        settings.retePesi = BreathNetWeights{};
+        settings.usaReteDaFile = false;
+    }
+
+    // Il profilo DEFINISCE il modello: "base" lo spegne, un profilo con pesi
+    // o rete lo accende. Cosi' il menu Modello cambia davvero il rilevamento.
+    settings.useBreathModel = profile.hasBreathModel() || profile.hasNet();
+    settings.usaReteNeurale = profile.hasNet();
+    settings.proposteLarghe = profile.wideCandidates;
 
     settings.breathThreshold = profile.breathThreshold;
     settings.clickThreshold = profile.clickThreshold;

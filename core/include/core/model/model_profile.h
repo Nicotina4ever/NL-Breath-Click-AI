@@ -50,6 +50,13 @@ struct ModelProfile {
     // File dei pesi addestrati (pesi.json nella cartella del profilo).
     // Vuoto = si usano i pesi compilati nel binario.
     std::string weightsFile;
+    // File della RETE (rete.json appiattito). Se c'e', il profilo usa la
+    // propria rete invece di quella compilata: si sceglie dal menu senza
+    // ricompilare, ed e' il modo per installare un modello riaddestrato.
+    std::string netFile;
+    // La rete del profilo e' addestrata sui CANDIDATI LARGHI: va usata con
+    // quelli, altrimenti le feature sono di un'altra famiglia e scarta tutto.
+    bool wideCandidates = false;
     float breathThreshold = 0.02f;
     int breathMinMs = 90;
 
@@ -63,6 +70,7 @@ struct ModelProfile {
     bool fromBase = false;      // e' il profilo di partenza?
 
     bool hasBreathModel() const { return !breathModel.empty(); }
+    bool hasNet() const { return !netFile.empty(); }
     bool hasClickModel() const { return !clickModel.empty(); }
 };
 

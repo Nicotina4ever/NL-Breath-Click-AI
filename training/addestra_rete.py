@@ -37,6 +37,8 @@ import numpy as np
 LAVORO = r"K:\AI\Auto_Editing\AI_Fiati\_lavoro\modello"
 DATASET = os.path.join(LAVORO, "dataset.json")
 USCITA_JSON = os.path.join(LAVORO, "pesi_rete.json")
+# Formato piatto per il C++ (caricaRete): W1 appiattito, niente JSON annidato.
+USCITA_RETE = os.path.join(LAVORO, "rete.json")
 USCITA_H = r"K:\AI\Auto_Editing\AI_BreathClick\core\include\core\detect\breath_model_net.h"
 
 FEATURE = [
@@ -218,6 +220,23 @@ def main():
     with io.open(USCITA_JSON, "w", encoding="utf-8") as fh:
         json.dump(pesi, fh, indent=1)
 
+    rete = {
+        "tipo": "rete",
+        "ingressi": len(FEATURE),
+        "nascosti": args.nascosti,
+        "media": media.tolist(),
+        "deviazione": devia.tolist(),
+        "W1": W1.reshape(-1).tolist(),
+        "b1": b1.tolist(),
+        "W2": W2.tolist(),
+        "b2": float(b2),
+        "esempi": len(y),
+        "positivi": positivi,
+        "alpha": args.alpha,
+    }
+    with io.open(USCITA_RETE, "w", encoding="utf-8") as fh:
+        json.dump(rete, fh, indent=1)
+
     def floats(valori, per_riga=8):
         righe = []
         for i in range(0, len(valori), per_riga):
@@ -279,6 +298,7 @@ def main():
 
     print()
     print("  pesi esportati in : %s" % USCITA_JSON)
+    print("  rete piatta (C++) : %s" % USCITA_RETE)
     print("  header C++        : %s" % USCITA_H)
     print("  dimensione        : %d numeri"
           % (len(FEATURE) * args.nascosti + args.nascosti + args.nascosti + 1))

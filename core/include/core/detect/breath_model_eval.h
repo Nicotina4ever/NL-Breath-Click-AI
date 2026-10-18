@@ -29,6 +29,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #include "core/detect/breath_model.h"
 #include "core/detect/breath_model_net.h"
@@ -68,6 +69,25 @@ struct BreathModelWeights {
     std::string nome = "base";
 
     bool caricati = false;   // true = letti da un file
+};
+
+// Pesi di una RETE caricati da un profilo (rete.json).
+//
+// Perche' esiste: la rete compilata cambia solo ricompilando. Con questi pesi
+// un profilo porta con se' la propria rete e si sceglie dal menu Modello,
+// senza toccare il binario. Se il file non e' valido si ricade sulla rete
+// compilata: un profilo rotto non deve impedire di analizzare.
+struct BreathNetWeights {
+    int ingressi = 0;
+    int nascosti = 0;
+    std::vector<float> media;
+    std::vector<float> deviazione;
+    std::vector<float> W1;   // ingressi x nascosti, riga per riga
+    std::vector<float> b1;
+    std::vector<float> W2;
+    float b2 = 0.0f;
+    bool caricati = false;
+    std::string origine;
 };
 
 // I pesi compilati in breath_model.h. E' il ripiego sempre disponibile.
@@ -165,6 +185,74 @@ inline bool leggiNumero(const std::string& testo, const std::string& chiave,
 }
 
 } // namespace dettaglio_pesi
+
+// Legge una rete da file: media, deviazione, W1 (appiattito), b1, W2, b2.
+// Il training scrive rete.json gia' piatto, cosi' il lettore resta quello
+// dei numeri e non serve un parser JSON.
+inline BreathNetWeights caricaRete(const std::string& percorso,
+                                   std::string* errore = nullptr) {
+    BreathNetWeights rete;
+
+    std::ifstream file(percorso, std::ios::binary);
+    if (!file) {
+        if (errore) *errore = "non trovo " + percorso;
+        return rete;
+    }
+
+    std::ostringstream contenuto;
+    contenuto << file.rdbuf();
+    const std::string testo = contenuto.str();
+    if (testo.empty()) {
+        if (errore) *errore = "file vuoto";
+        return rete;
+    }
+
+    float ingressi = 0.0f;
+    float nascosti = 0.0f;
+    if (!dettaglio_pesi::leggiNumero(testo, "ingressi", &ingressi) ||
+        !dettaglio_pesi::leggiNumero(testo, "nascosti", &nascosti)) {
+        if (errore) *errore = "mancano ingressi/nascosti";
+        return rete;
+    }
+
+    const int in = static_cast<int>(ingressi + 0.5f);
+    const int na = static_cast<int>(nascosti + 0.5f);
+    if (in != breath_net::kIngressi || na <= 0 || na > 64) {
+        if (errore) {
+            *errore = "dimensioni non compatibili: " + std::to_string(in) +
+                      " -> " + std::to_string(na) +
+                      " (attese " + std::to_string(breath_net::kIngressi) + " ingressi)";
+        }
+        return rete;
+    }
+
+    rete.ingressi = in;
+    rete.nascosti = na;
+    rete.media.assign(static_cast<size_t>(in), 0.0f);
+    rete.deviazione.assign(static_cast<size_t>(in), 0.0f);
+    rete.W1.assign(static_cast<size_t>(in * na), 0.0f);
+    rete.b1.assign(static_cast<size_t>(na), 0.0f);
+    rete.W2.assign(static_cast<size_t>(na), 0.0f);
+
+    const bool ok =
+        dettaglio_pesi::leggiArray(testo, "media", in, rete.media.data()) &&
+        dettaglio_pesi::leggiArray(testo, "deviazione", in, rete.deviazione.data()) &&
+        dettaglio_pesi::leggiArray(testo, "W1", in * na, rete.W1.data()) &&
+        dettaglio_pesi::leggiArray(testo, "b1", na, rete.b1.data()) &&
+        dettaglio_pesi::leggiArray(testo, "W2", na, rete.W2.data()) &&
+        dettaglio_pesi::leggiNumero(testo, "b2", &rete.b2);
+
+    if (!ok) {
+        if (errore) *errore = "formato non riconosciuto";
+        rete = BreathNetWeights{};
+        return rete;
+    }
+
+    rete.caricati = true;
+    rete.origine = percorso;
+    if (errore) errore->clear();
+    return rete;
+}
 
 inline BreathModelWeights caricaPesi(const std::string& percorso,
                                      std::string* errore = nullptr) {
@@ -285,6 +373,60 @@ inline float reteProbabilityNarrow(const BreathSegmentFeatures& f) {
     float somma = breath_net_narrow::kB2;
     for (int j = 0; j < breath_net_narrow::kHidden; ++j) {
         somma += nascosti[j] * breath_net_narrow::kW2[j];
+    }
+    if (somma >= 0.0f) {
+        const float e = std::exp(-somma);
+        return 1.0f / (1.0f + e);
+    }
+    const float e = std::exp(somma);
+    return e / (1.0f + e);
+}
+
+
+// Rete con pesi CARICATI da un profilo. Se non sono validi si ricade sulla
+// rete compilata: chiamare questa funzione non puo' peggiorare nulla.
+inline float reteProbabilityConPesi(const BreathNetWeights& rete,
+                                    const BreathSegmentFeatures& f) {
+    if (!rete.caricati || rete.ingressi != breath_net::kIngressi ||
+        rete.nascosti <= 0 || rete.nascosti > 64 ||
+        rete.media.size() != static_cast<size_t>(rete.ingressi) ||
+        rete.deviazione.size() != static_cast<size_t>(rete.ingressi) ||
+        rete.W1.size() != static_cast<size_t>(rete.ingressi * rete.nascosti) ||
+        rete.b1.size() != static_cast<size_t>(rete.nascosti) ||
+        rete.W2.size() != static_cast<size_t>(rete.nascosti)) {
+        return reteProbability(f);
+    }
+
+    const float valori[breath_net::kIngressi] = {
+        f.durataMs, f.flatMedia, f.harmMedia, f.dbMedia,
+        f.centMedia, f.centMin, f.centMax, f.zcrMedia,
+        f.bmediaMedia, f.baltaMedia, f.viciniDb, f.sottoViciniDb,
+        f.sopraFondoDb, f.inPausa,
+    };
+
+    float normalizzati[breath_net::kIngressi];
+    for (int i = 0; i < breath_net::kIngressi; ++i) {
+        const float d = rete.deviazione[static_cast<size_t>(i)];
+        normalizzati[i] = (d > 1e-9f)
+            ? (valori[i] - rete.media[static_cast<size_t>(i)]) / d
+            : 0.0f;
+    }
+
+    float nascosti[64];
+    for (int j = 0; j < rete.nascosti; ++j) {
+        float somma = rete.b1[static_cast<size_t>(j)];
+        for (int i = 0; i < breath_net::kIngressi; ++i) {
+            somma += normalizzati[i] *
+                     rete.W1[static_cast<size_t>(i) *
+                                 static_cast<size_t>(rete.nascosti) +
+                             static_cast<size_t>(j)];
+        }
+        nascosti[j] = somma > 0.0f ? somma : 0.0f;
+    }
+
+    float somma = rete.b2;
+    for (int j = 0; j < rete.nascosti; ++j) {
+        somma += nascosti[j] * rete.W2[static_cast<size_t>(j)];
     }
     if (somma >= 0.0f) {
         const float e = std::exp(-somma);

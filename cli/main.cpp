@@ -387,9 +387,7 @@ void applyProfileToSettingsFromCli(const Options& options, DetectorSettings& set
 
 DetectorSettings buildSettings(const Options& options) {
     DetectorSettings settings = options.detector;
-    settings.useBreathModel = options.useAi;
     settings.breathModelThreshold = options.aiThreshold;
-    settings.usaReteNeurale = options.useNet;
     settings.proposteLarghe = options.proposteLarghe;
 
     // ------------------------------------------------------------------
@@ -415,6 +413,13 @@ DetectorSettings buildSettings(const Options& options) {
     // Il profilo si applica PRIMA di tutto il resto: le singole opzioni
     // da riga di comando devono poterlo sovrascrivere, non il contrario.
     applyProfileToSettingsFromCli(options, settings);
+
+    // Il profilo definisce il modello, ma una richiesta esplicita da riga di
+    // comando non viene mai spenta: --ai e --rete valgono anche se il
+    // profilo scelto non dichiara pesi.
+    settings.useBreathModel = settings.useBreathModel || options.useAi;
+    settings.usaReteNeurale = settings.usaReteNeurale || options.useNet;
+    settings.proposteLarghe = settings.proposteLarghe || options.proposteLarghe;
     applyModeToSettings(options, settings);
     if (!settings.detectBreath) {
         settings.requirePauseForBreath = false;

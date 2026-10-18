@@ -131,6 +131,52 @@ sorgente "ai").
 
 ---
 
+## Editor standalone: modello e dati di riferimento
+
+Il menu **Modello** c'era ma non applicava niente: il profilo caricava i pesi e
+poi l'analisi non usava il modello. Corretto:
+
+- profilo con **rete** (`fiati_rete = rete.json`, `fiati_larghi = si`) ->
+  l'analisi usa quella rete e i candidati larghi, senza ricompilare;
+- profilo con **pesi.json** (retta) -> usa la regressione lineare;
+- profilo **base** -> solo DSP, modello spento.
+La barra di stato dice quale modello e' attivo ("rete del profilo", "rete
+compilata", "modello lineare").
+
+Per installare un modello riaddestrato:
+
+    python AI_Fiati/strumenti/installa_modello.py --nome mio \
+        --rete AI_Fiati/_lavoro/modello/rete.json
+
+Crea `models/mio/rete.json` + `manifest.txt` nella cartella dei modelli
+accanto all'eseguibile. Da quel momento compare nel menu Modello (editor) e in
+`--profile mio` (CLI/REAPER). Non serve ricompilare.
+
+**Dati di riferimento dall'editor.** "File > Esporta correzioni per
+l'addestramento" ora scrive `<file>.dataset.json` **accanto al wav**, senza
+finestra di salvataggio. `addestra_estrai_dataset.py` le legge come dati
+etichettati: regione aggiunta = positivo, regione cancellata = negativo. Se il
+file ha solo correzioni, i candidati non corretti sono **sconosciuti** e non
+entrano nel dataset (non vengono etichettati 0 per finta).
+
+Tasti aggiunti: F5 (analizza), F2 (impostazioni), Ctrl+Shift+E (correzioni),
+Ctrl+Shift+R (ricarica modelli), Ctrl+Shift+B (base). F1 ha la legenda
+aggiornata. I menu sono File, Modifica, Rilevamento, Regione, Vista, Fade,
+Traccia, Modello, Aiuto.
+
+Cosa l'editor non fa (per scelta): non esegue gli script Lua (sono di REAPER)
+e non analizza una traccia fatta di piu' item come un'unica timeline; per
+quello c'e' `BreathClick_AnalizzaTraccia.lua`. Le funzioni utili del pannello
+(analizza, dimezza/taglia, cancella regioni, modello, correzioni) hanno un
+comando equivalente nell'editor.
+
+**Incrementare un modello** = aggiungere correzioni e riaddestrare: il dataset
+cresce, `addestra_rete.py` allena in pochi secondi, `installa_modello.py`
+crea il profilo. Non e' un fine-tuning online: con 71 positivi sarebbe
+statisticamente rumore.
+
+---
+
 ## Cosa manca (in ordine)
 
 ### 1. Dati annotati (il collo di bottiglia)
