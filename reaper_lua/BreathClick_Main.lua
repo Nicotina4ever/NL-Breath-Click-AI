@@ -470,6 +470,23 @@ local function loop()
                 "Il modello diventa selezionabile qui senza ricompilare.")
         end
 
+        if reaper.ImGui_Button(ctx, "Diagnostica") then
+            local righe = {
+                "BreathClick " .. L.VERSIONE,
+                "Cartella script: " .. tostring(cartella),
+                "CLI: " .. tostring(cfg.cli),
+                "  esiste: " .. tostring(L.file_esiste(tostring(cfg.cli))),
+                "Sorgente: " .. tostring(S.sorgente),
+                "Profilo: " .. tostring(S.profilo),
+                "Script addestramento: " .. tostring(cfg.addestra),
+            }
+            for _, nome in ipairs(S.profili) do
+                righe[#righe + 1] = "  modello: " .. nome
+            end
+            reaper.ShowMessageBox(table.concat(righe, "\n"),
+                                 "BreathClick - diagnostica", 0)
+        end
+
         reaper.ImGui_Separator(ctx)
 
         -- --- stato --------------------------------------------------------

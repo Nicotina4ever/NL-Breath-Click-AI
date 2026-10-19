@@ -128,16 +128,11 @@ Write-Host "  configurazione aggiornata (C.cli = $Cli)" -ForegroundColor Green
 # ---------------------------------------------------------------------------
 Write-Host ""
 Write-Host "  In REAPER:" -ForegroundColor Yellow
-Write-Host "    1. se le azioni esistenti puntano a BreathClick/... basta riavviare"
-Write-Host "       REAPER (o rieseguirle): usano i file appena copiati;"
-Write-Host "    2. la prima volta carica anche le azioni nuove:"
-Write-Host "         Azioni -> Mostra elenco azioni -> ReaScript: Carica..."
-Write-Host "         $Dest\BreathClick_AnalizzaTraccia.lua"
-Write-Host "         $Dest\BreathClick_Annota.lua"
-Write-Host "         $Dest\BreathClick_Diagnostica.lua"
-Write-Host "    3. esegui BreathClick_Diagnostica: mostra versione script, CLI,"
-Write-Host "       versione CLI e profili. Se qualcosa non torna, il messaggio dice"
-Write-Host "       cosa."
+Write-Host "    1. per il pannello basta BreathClick_Main.lua: Annota, Diagnostica,"
+Write-Host "       Esporta correzioni e Addestra sono DENTRO il pannello."
+Write-Host "    2. le azioni separate (AnalizzaTraccia, Annota, Diagnostica) sono"
+Write-Host "       opzionali: caricarle solo se vuoi una scorciatoia."
+Write-Host "    3. riavvia REAPER (o chiudi/riapri il pannello) per ricaricare la lib."
 Write-Host ""
 Write-Host "  Fatto." -ForegroundColor Green
 Write-Host ""

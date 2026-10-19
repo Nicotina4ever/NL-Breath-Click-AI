@@ -6,8 +6,7 @@
 #     .\build.ps1 -Config Debug        compila in Debug
 #     .\build.ps1 -Clean               cancella la cartella di build e ricompila
 #     .\build.ps1 -Test                compila ed esegue tutte le prove
-#     .\build.ps1 -Install             installa il plugin e l'estensione per REAPER
-#     .\build.ps1 -Package             produce il pacchetto di distribuzione
+#     .\build.ps1 -Install             installa CLI, editor e script per REAPER
 #  Lo script individua da solo CMake e il compilatore fra i percorsi noti, cosi'
 #  non serve avere nulla nel PATH. Non ci sono dipendenze da scaricare.
 #
@@ -21,8 +20,7 @@ param(
     [string]$Config = 'Release',
     [switch]$Clean,
     [switch]$Test,
-    [switch]$Install,
-    [switch]$Package
+    [switch]$Install
 )
 
 
@@ -109,14 +107,6 @@ if ($Install) {
     if ($LASTEXITCODE -ne 0) { Write-Host "Installazione incompleta" -ForegroundColor Yellow }
 }
 
-# ----------------------------------------------------------------- pacchetto
-if ($Package) {
-    Write-Host ""
-    Write-Host "Creazione del pacchetto..." -ForegroundColor Cyan
-    & (Join-Path $root 'scripts\package_release.ps1') -Config $Config
-    if ($LASTEXITCODE -ne 0) { throw "Creazione del pacchetto fallita" }
-}
-
 Write-Host ""
 Write-Host "Compilazione completata." -ForegroundColor Green
 Write-Host ""
@@ -129,5 +119,4 @@ Get-ChildItem -LiteralPath (Join-Path $build "bin\$Config") -File -ErrorAction S
 Write-Host ""
 Write-Host "Prossimi passi:"
 Write-Host "  .\build.ps1 -Test -Install     compila, verifica e installa per REAPER"
-Write-Host "  .\build.ps1 -Package           produce lo ZIP di distribuzione"
 

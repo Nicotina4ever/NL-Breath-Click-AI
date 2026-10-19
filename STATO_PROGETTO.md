@@ -284,6 +284,31 @@ correzioni qui sopra.
 
 ---
 
+## Struttura e regole (riordino 19/10/2026)
+
+    K:\AI\Auto_Editing\
+      AI_BreathClick\   repository git: core, cli, editor, reaper_lua,
+                        training, models, tests, tools, docs, installer
+      AI_Fiati\        dati e strumenti fuori git: _lavoro\modello (dataset,
+                        annotazioni, pesi), strumenti live, STATO_ADDESTRAMENTO
+      materiale_flat\  audio originale, analisi a mano, progetto REAPER
+      python_win\      Python per il training
+      da_eliminare\    archivio, diviso per data. NIENTE cancellato:
+                        riordino_19-10 contiene VST3/estensione/SDK (~227 MB),
+                        ONNX/Respiro-en (~46 MB), prova_onnx, pacchetto 3.0.0,
+                        riferimenti storici, vecchi documenti e script.
+
+Le regole stanno in [AGENTS.md](AGENTS.md) (anche nella radice del workspace):
+- niente file sciolti in radice; ogni cosa ha una casa;
+- cio' che non serve si archivia in `da_eliminare/riordino_<data>/` con un
+  README, non si cancella;
+- audio e `_lavoro/modello` non si spostano;
+- per REAPER basta `BreathClick_Main.lua`: Annota, Diagnostica, Esporta
+  correzioni e Addestra sono nel pannello; le altre azioni sono opzionali;
+- a fine sessione: file nuovi/vecchi, test, README/STATO aggiornati.
+
+---
+
 ## Cosa manca (in ordine)
 
 ### 1. Dati annotati (il collo di bottiglia)

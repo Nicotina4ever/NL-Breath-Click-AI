@@ -25,10 +25,13 @@ INSTALLAZIONE
 3. In REAPER:
        Azioni -> Mostra elenco azioni
        (in basso) ReaScript: Carica...
-       scegli BreathClick_Main.lua (il pannello)
-       e, se ti servono, BreathClick_Analizza.lua,
+       scegli BreathClick_Main.lua (il pannello).
+       Basta questo: Annota, Diagnostica, Esporta correzioni e Addestra sono
+       dentro il pannello.
+       Le azioni separate (BreathClick_Analizza.lua,
        BreathClick_AnalizzaTraccia.lua, BreathClick_Annota.lua,
-       BreathClick_Diagnostica.lua.
+       BreathClick_Diagnostica.lua) sono opzionali: servono solo come
+       scorciatoie da caricare una volta.
 
 4. Nella lista azioni, seleziona uno script e premi "Aggiungi..." sotto
    "Scorciatoie" per assegnargli un tasto.
