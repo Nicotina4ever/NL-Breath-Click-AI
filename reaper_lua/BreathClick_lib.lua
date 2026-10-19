@@ -9,7 +9,7 @@ local L = {}
 -- Versione degli script. Serve a capire SUBITO se REAPER sta usando i file
 -- aggiornati o una copia vecchia: il pannello e la diagnostica la mostrano.
 -- Aggiornarla a ogni modifica degli script.
-L.VERSIONE = "2026-10-18f"
+L.VERSIONE = "2026-10-19a"
 
 -- ---------------------------------------------------------------------------
 --  Caricamento della configurazione
@@ -566,10 +566,11 @@ function L.esporta_annotazioni(cfg, percorso)
 
     -- Per ogni item del progetto: si sa a quale file appartiene e dove sta.
     --
-    -- per_file tiene TUTTI i file del progetto, anche quelli che non hanno
-    -- nemmeno una regione: sono comunque file "presenti", e le loro righe
-    -- vanno rigenerate (anche se il risultato e' zero righe), altrimenti
-    -- resterebbe nel dataset la versione vecchia di un file che hai corretto.
+    -- per_file contiene SOLO i file che hanno almeno una regione BC dentro un
+    -- item. Un file presente nel progetto ma senza regioni (magari non
+    -- analizzato in questa sessione) NON va riscritto: le sue righe di prima
+    -- restano. Prima venivano azzerate, e un export dopo aver analizzato una
+    -- sola traccia cancellava le annotazioni delle altre.
     for t = 0, reaper.CountTracks(0) - 1 do
         local traccia = reaper.GetTrack(0, t)
         for i = 0, reaper.CountTrackMediaItems(traccia) - 1 do
@@ -583,9 +584,6 @@ function L.esporta_annotazioni(cfg, percorso)
                 local lunghezza = reaper.GetMediaItemInfo_Value(item, "D_LENGTH")
 
                 local nome = file:match("[^/\\]+$") or file
-                per_file[nome] = per_file[nome] or {
-                    percorso = file, fiati = {}, click = {},
-                }
 
                 -- Le regioni che cadono dentro questo item.
                 local n = reaper.CountProjectMarkers(0)
@@ -599,6 +597,10 @@ function L.esporta_annotazioni(cfg, percorso)
                             local fine_file = a - pos_item + offset
 
                             local voce = per_file[nome]
+                            if not voce then
+                                voce = { percorso = file, fiati = {}, click = {} }
+                                per_file[nome] = voce
+                            end
                             local destinazione = etichetta:find("fiato") and voce.fiati or voce.click
                             destinazione[#destinazione + 1] = {
                                 inizio = inizio_file, fine = fine_file,

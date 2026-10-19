@@ -198,10 +198,24 @@ In alternativa `installer\install.ps1 -ConScriptLua` installa programma e
 script in `%LOCALAPPDATA%\BreathClick` e
 `%APPDATA%\REAPER\Scripts\BreathClick`.
 
-Versione degli script: **`2026-10-18f`** (la mostra il titolo del pannello e
+Versione degli script: **`2026-10-19a`** (la mostra il titolo del pannello e
 `BreathClick_Diagnostica`). La diagnostica dice versione script, cartella,
 CLI, versione della CLI e profili: e' il primo comando da lanciare se
 un'azione da' errore.
+
+**Incidente 19/10 (export annotazioni di 2209).** Il pannello ha esportato
+**4 fiati + 5 click** per 2209 e ha azzerato le righe di 1921/1922. Due cause:
+1. il pannello esporta **solo le regioni presenti**: il modello su 2209 ne
+   trovava 4 su 13, le altre 9 non erano a schermo e quindi non sono entrate;
+2. bug del merge: un file presente nel progetto ma senza regioni veniva
+   riscritto a zero righe, cancellando le annotazioni precedenti.
+
+Ripristinata la verita' del 18/10 (2209 13 fiati + 6 click, 1921 6+1,
+1922 9+2+1) da `annotazioni.txt.bak`; il nuovo export e' conservato in
+`annotazioni_export_20261019_2209.txt`. **Fix 2026-10-19a:** si sostituiscono
+solo le righe dei file che hanno almeno una regione BC; gli altri file
+conservano le righe di prima. Tooltip e stato del pannello ora avvisano che i
+fiati mancanti vanno aggiunti con Annota.
 
 **Bug corretto in 2026-10-18f (freeze di REAPER):** "Anteprima" e
 "Analizza" cancellavano le regioni BreathClick con un ciclo che andava avanti

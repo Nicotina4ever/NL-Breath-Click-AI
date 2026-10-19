@@ -71,9 +71,16 @@ addestra il modello: sono quelle che dicono al programma dove ha sbagliato.
 
 "Esporta annotazioni" (dal pannello) non sovrascrive piu' il file: le righe
 dei file che non sono nel progetto restano, si sostituiscono solo quelle dei
-file presenti, e prima di scrivere viene salvata una copia con .bak in fondo
-al nome. Cosi' esportando da un progetto non si perdono le annotazioni
-raccolte negli altri.
+file che hanno ALMENO UNA regione BC in questo progetto, e prima di scrivere
+viene salvata una copia con .bak in fondo al nome. Cosi' esportando da un
+progetto non si perdono le annotazioni raccolte negli altri.
+
+ATTENZIONE: vengono esportate SOLO le regioni presenti. I fiati che l'analisi
+non ha proposto NON finiscono nel file: vanno aggiunti con BreathClick_Annota
+prima di esportare. Altrimenti il dataset impara che quei fiati non esistono.
+Se vuoi solo aggiungere correzioni (positive/negative) senza una verita'
+completa, usa l'editor standalone: esporta <file>.dataset.json e le regioni
+non toccate restano "sconosciute" per il dataset.
 
 
 SORGENTE DELL'ANALISI

@@ -336,14 +336,18 @@ local function loop()
                 messaggio(tostring(errore), 1.0, 0.5, 0.4)
             else
                 messaggio(string.format(
-                    "Esportate %d regioni per l'addestramento.", n), 0.6, 0.9, 0.6)
+                    "Esportate %d regioni. I fiati mancanti vanno aggiunti con Annota, " ..
+                    "altrimenti non entrano nella verita'.", n), 0.9, 0.8, 0.4)
             end
         end
 
         if reaper.ImGui_IsItemHovered(ctx) then
             reaper.ImGui_SetTooltip(ctx,
                 "Salva le regioni rimaste dopo le tue correzioni.\n" ..
-                "Sono i dati con cui il modello impara dai tuoi errori.")
+                "Sono i dati con cui il modello impara dai tuoi errori.\n\n" ..
+                "ATTENZIONE: vengono esportate SOLO le regioni presenti.\n" ..
+                "I fiati che l'analisi non ha trovato vanno aggiunti con\n" ..
+                "BreathClick_Annota, altrimenti non finiscono nella verita'.")
         end
 
         reaper.ImGui_Separator(ctx)
