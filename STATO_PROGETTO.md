@@ -198,7 +198,7 @@ In alternativa `installer\install.ps1 -ConScriptLua` installa programma e
 script in `%LOCALAPPDATA%\BreathClick` e
 `%APPDATA%\REAPER\Scripts\BreathClick`.
 
-Versione degli script: **`2026-10-19a`** (la mostra il titolo del pannello e
+Versione degli script: **`2026-10-19b`** (la mostra il titolo del pannello e
 `BreathClick_Diagnostica`). La diagnostica dice versione script, cartella,
 CLI, versione della CLI e profili: e' il primo comando da lanciare se
 un'azione da' errore.
@@ -244,6 +244,43 @@ esecuzione.
 Su questa macchina la cartella REAPER era rimasta alla versione delle 01:50
 (senza AnalizzaTraccia/Annota/Diagnostica e con la lib vecchia): aggiornata il
 18/10 alle 12:15 con backup in `backup_20261018_121518`.
+
+---
+
+## Metodo rapido di annotazione e addestramento (2026-10-19b)
+
+La verità completa (ogni fiato presente, ogni click presente) **serve per
+misurare**, non per ogni take di addestramento: richiede troppo lavoro e, se
+fatta a meta', insegna al modello che i fiati mancanti non esistono (incidente
+2209). Per addestrare bastano le **correzioni**.
+
+Nel pannello c'e' la sezione **Addestramento del modello**:
+1. **Anteprima** (eventualmente con "Proponi di piu'" per far comparire piu'
+   candidati; solo per annotare, non per l'uso);
+2. correggi: cancella i falsi, sposta i bordi, aggiungi i fiati mancanti con
+   **Annota fiato / Annota click** (time selection o cursore);
+3. **Esporta correzioni**: confronta le proposte dell'anteprima con le regioni
+   rimaste → presente = positivo, cancellata = negativo, aggiunta = positivo;
+   i candidati non visti restano **sconosciuti**. Scrive
+   `<file>.dataset.json` nella cartella delle annotazioni, lo stesso formato
+   dell'editor;
+4. **Addestra e installa modello**: esegue `addestra_tutto.ps1` (dataset,
+   rete, profilo **auto**) senza ricompilare; il modello compare nel menu
+   Modello.
+
+La verità completa resta il pulsante "Esporta verita'" in alto: serve a
+`valuta.py` e va usata solo quando hai controllato **tutti** i fiati.
+
+Prova eseguita il 19/10: `addestra_tutto.ps1` → dataset 717 eventi / 60
+positivi, leave-one-file-out 0.686, profilo **auto** installato; su 1919 le
+probabilita' restano buone (7.0, 14.5, 17.0 riconosciuti; 10.1 no). Il modello
+non batte ancora il DSP in modo stabile: servono altri take con correzioni.
+
+La verita' di 2209 (13 fiati + 6 click) e' stata ripristinata dal .bak: le
+correzioni fatte sul progetto non vanno perse come informazione, perche' nella
+verita' completa i falsi positivi sono gia' negativi (tutti i candidati che non
+corrispondono a una regione sono 0). Per un take nuovo, usa il giro
+correzioni qui sopra.
 
 ---
 

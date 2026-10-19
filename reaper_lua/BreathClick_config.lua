@@ -82,6 +82,10 @@ C.prefisso = "BC: "
 -- gia' annotati a mano.
 C.annotazioni = [[K:\AI\Auto_Editing\AI_Fiati\_lavoro\modello\annotazioni.txt]]
 
+-- Script che prepara il dataset, addestra e installa il profilo "auto".
+-- Vuoto = il pulsante "Addestra e installa modello" del pannello resta spento.
+C.addestra = [[K:\AI\Auto_Editing\AI_BreathClick\addestra_tutto.ps1]]
+
 -- Vuoi che le regioni si chiamino "BC: fiato 3" invece di "BC: fiato"?
 C.numera_regioni = true
 

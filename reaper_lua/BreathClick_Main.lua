@@ -55,6 +55,7 @@ local S = {
     soglia_click = cfg.soglia_click,
     azione = 1,                                   -- 1 regioni, 2 taglia, 3 dimezza
     attenua_db = cfg.attenua_fiati_db,
+    proponi_di_piu = false,                       -- per l'annotazione, non per l'uso
     stato = "Scegli un item e premi Anteprima.",
     colore_stato = { 0.75, 0.75, 0.75 },
 
@@ -94,6 +95,17 @@ local function analizza()
     locale.soglia_click = S.soglia_click
     locale.sorgente = (S.sorgente == 2) and "ai" or "dsp"
     locale.profilo = S.profilo
+
+    -- Modalita' annotazione: piu' candidati da correggere. Non e' la modalita'
+    -- di produzione (piu' falsi positivi), serve solo a far emergere i fiati
+    -- difficili che poi l'utente cancella o conferma.
+    if S.proponi_di_piu then
+        locale.sensibilita = 1.0
+        locale.ai_soglia = 0.30
+    else
+        locale.sensibilita = nil
+        locale.ai_soglia = nil
+    end
 
     -- La rete e' compilata dentro la CLI: nessun Python da controllare.
     if not L.file_esiste(locale.cli) then
@@ -208,6 +220,27 @@ local function applica()
 
     S.anteprima_fatta = false
     messaggio(esito, 0.6, 0.9, 0.6)
+end
+
+-- ---------------------------------------------------------------------------
+--  Annota a mano una regione (fiato o click) dalla time selection / cursore
+-- ---------------------------------------------------------------------------
+local function annota(tipo)
+    local inizio, fine = reaper.GetSet_LoopTimeRange2(0, false, false, 0, 0, false)
+    if not inizio or not fine or fine - inizio < 0.001 then
+        inizio = reaper.GetCursorPosition()
+        fine = inizio + 0.15
+    end
+
+    reaper.Undo_BeginBlock()
+    reaper.PreventUIRefresh(1)
+    L.aggiungi_regione(cfg, inizio, fine, tipo, nil, nil)
+    reaper.PreventUIRefresh(-1)
+    reaper.Undo_EndBlock("BreathClick: annota " .. tipo, -1)
+    reaper.UpdateArrange()
+
+    messaggio(string.format("Aggiunta regione %s (%.2f-%.2f).", tipo, inizio, fine),
+              0.6, 0.9, 0.6)
 end
 
 -- ---------------------------------------------------------------------------
@@ -330,7 +363,7 @@ local function loop()
         --  Quello che resta e' la verita' a terra, e non costa niente in
         --  piu' rispetto al lavoro che fai gia'.
         -- ------------------------------------------------------------------
-        if reaper.ImGui_Button(ctx, "Esporta annotazioni") then
+        if reaper.ImGui_Button(ctx, "Esporta verita'") then
             local n, errore = L.esporta_annotazioni(cfg, cfg.annotazioni)
             if errore then
                 messaggio(tostring(errore), 1.0, 0.5, 0.4)
@@ -348,6 +381,93 @@ local function loop()
                 "ATTENZIONE: vengono esportate SOLO le regioni presenti.\n" ..
                 "I fiati che l'analisi non ha trovato vanno aggiunti con\n" ..
                 "BreathClick_Annota, altrimenti non finiscono nella verita'.")
+        end
+
+        -- ------------------------------------------------------------------
+        --  Addestramento: correzioni, modello
+        --
+        --  La verita' completa serve per MISURARE. Per addestrare basta
+        --  molto meno: cio' che il rilevatore ha proposto e che hai lasciato
+        --  diventa positivo, cio' che hai cancellato negativo, cio' che hai
+        --  aggiunto positivo. Il resto resta sconosciuto.
+        -- ------------------------------------------------------------------
+        reaper.ImGui_Separator(ctx)
+        reaper.ImGui_Text(ctx, "Addestramento del modello")
+        reaper.ImGui_Text(ctx, "Correggi le regioni; aggiungi i fiati mancanti.")
+        reaper.ImGui_Text(ctx, "Poi esporta le correzioni, non serve annotare tutto.")
+
+        local cambiato, proponi = reaper.ImGui_Checkbox(
+            ctx, "Proponi di piu' (per correggere)", S.proponi_di_piu)
+        if cambiato then S.proponi_di_piu = proponi end
+        if reaper.ImGui_IsItemHovered(ctx) then
+            reaper.ImGui_SetTooltip(ctx,
+                "Alza la sensibilita' e abbassa la soglia del modello:\n" ..
+                "compaiono piu' candidati da accettare o cancellare.\n" ..
+                "Non usarla per applicare: servono solo a etichettare.")
+        end
+
+        if reaper.ImGui_Button(ctx, "Annota fiato") then annota("fiato") end
+        reaper.ImGui_SameLine(ctx)
+        if reaper.ImGui_Button(ctx, "Annota click") then annota("click") end
+
+        if reaper.ImGui_Button(ctx, "Esporta correzioni") then
+            if not S.eventi then
+                messaggio("Prima Anteprima, poi correggi: le proposte servono per i negativi.",
+                          1.0, 0.7, 0.3)
+            else
+                local p, n, percorso, errore = L.scrivi_correzioni_item(
+                    cfg, S.item, S.eventi)
+                if errore then
+                    messaggio(tostring(errore), 1.0, 0.5, 0.4)
+                else
+                    messaggio(string.format(
+                        "Correzioni: %d positive, %d negative in %s",
+                        p, n, tostring(percorso)), 0.6, 0.9, 0.6)
+                end
+            end
+        end
+        if reaper.ImGui_IsItemHovered(ctx) then
+            reaper.ImGui_SetTooltip(ctx,
+                "Confronta le proposte dell'anteprima con le regioni rimaste:\n" ..
+                "presenti = positivo, cancellate = negativo, aggiunte = positivo.\n" ..
+                "I candidati non visti restano sconosciuti.\n" ..
+                "Scrive <file>.dataset.json nella cartella delle annotazioni.")
+        end
+
+        if reaper.ImGui_Button(ctx, "Addestra e installa modello") then
+            if not cfg.addestra or cfg.addestra == "" then
+                messaggio("Configura C.addestra in BreathClick_config.lua.", 1.0, 0.6, 0.3)
+            else
+                local risposta = reaper.ShowMessageBox(
+                    "Addestrare adesso?\n\nREAPER restera' fermo per alcuni secondi " ..
+                    "mentre girano gli script Python.\n\nContinuare?",
+                    "BreathClick", 4)
+                if risposta == 6 then
+                    local comando = 'powershell -NoProfile -ExecutionPolicy Bypass -File ' ..
+                                    L.virgolette(cfg.addestra)
+                    messaggio("Addestramento in corso...", 0.9, 0.8, 0.4)
+                    reaper.ExecProcess(comando, cfg.timeout_ms)
+
+                    S.profili = L.profili_disponibili(cfg)
+                    local trovato = nil
+                    for _, nome in ipairs(S.profili) do
+                        if nome == "auto" then trovato = nome end
+                    end
+                    if trovato then
+                        S.profilo = trovato
+                        messaggio("Modello 'auto' installato e selezionato.",
+                                  0.6, 0.9, 0.6)
+                    else
+                        messaggio("Addestramento terminato, ma 'auto' non c'e': " ..
+                                  "guarda la console o il log.", 1.0, 0.5, 0.4)
+                    end
+                end
+            end
+        end
+        if reaper.ImGui_IsItemHovered(ctx) then
+            reaper.ImGui_SetTooltip(ctx,
+                "Esegue addestra_tutto.ps1: dataset, addestramento, profilo 'auto'.\n" ..
+                "Il modello diventa selezionabile qui senza ricompilare.")
         end
 
         reaper.ImGui_Separator(ctx)

@@ -9,7 +9,7 @@ local L = {}
 -- Versione degli script. Serve a capire SUBITO se REAPER sta usando i file
 -- aggiornati o una copia vecchia: il pannello e la diagnostica la mostrano.
 -- Aggiornarla a ogni modifica degli script.
-L.VERSIONE = "2026-10-19a"
+L.VERSIONE = "2026-10-19b"
 
 -- ---------------------------------------------------------------------------
 --  Caricamento della configurazione
@@ -227,11 +227,22 @@ function L.analizza_file(percorso, cfg)
         profilo = " --profile " .. cfg.profilo
     end
 
+    -- Per l'annotazione si possono chiedere piu' candidati: sensibilita' alta
+    -- e soglia del modello bassa. Servono a far comparire i fiati difficili,
+    -- che poi l'utente accetta o cancella. Non sono i valori di produzione.
+    local extra = ""
+    if cfg.sensibilita then
+        extra = extra .. " --sensitivity " .. tostring(cfg.sensibilita)
+    end
+    if cfg.ai_soglia then
+        extra = extra .. " --ai-soglia " .. tostring(cfg.ai_soglia)
+    end
+
     local comando = string.format(
-        '%s analyze %s --regioni %s --quiet --breath-threshold %s --click-threshold %s%s%s%s',
+        '%s analyze %s --regioni %s --quiet --breath-threshold %s --click-threshold %s%s%s%s%s',
         L.virgolette(cfg.cli), L.virgolette(percorso),
         L.virgolette(json), tostring(cfg.soglia_fiati),
-        tostring(cfg.soglia_click), modello, larghe, profilo)
+        tostring(cfg.soglia_click), modello, larghe, profilo, extra)
 
     -- Un file di regioni rimasto da un'esecuzione precedente non deve far
     -- sembrare riuscita un'analisi fallita.
@@ -400,6 +411,162 @@ function L.cancella_regioni(cfg, da, a)
         end
     end
     return tolte
+end
+
+-- ---------------------------------------------------------------------------
+--  Regioni di un item e correzioni per l'addestramento
+--
+--  L'idea: non serve annotare TUTTI i fiati. Si guarda cosa il rilevatore ha
+--  proposto e cosa e' rimasto dopo le correzioni:
+--    - proposta ancora presente  -> esempio positivo (posizione corretta)
+--    - proposta cancellata       -> esempio negativo
+--    - regione aggiunta a mano   -> esempio positivo
+--  Le proposte non toccate e i candidati mai mostrati restano SCONOSCIUTI: il
+--  dataset li salta. Cosi' una persona deve solo cancellare gli errori, non
+--  rifare tutto il lavoro da zero.
+-- ---------------------------------------------------------------------------
+function L.regioni_item(cfg, item)
+    local fuori = {}
+    if not item then return fuori end
+    local file = L.percorso_item(item)
+    if not file then return fuori end
+    local take = reaper.GetActiveTake(item)
+    if not take then return fuori end
+
+    local pos_item = reaper.GetMediaItemInfo_Value(item, "D_POSITION")
+    local offset = reaper.GetMediaItemTakeInfo_Value(take, "D_STARTOFFS")
+    local lunghezza = reaper.GetMediaItemInfo_Value(item, "D_LENGTH")
+    local fine_item = pos_item + lunghezza
+
+    local n = reaper.CountProjectMarkers(0)
+    for k = 0, n - 1 do
+        local _, isrgn, da, a, etichetta = reaper.EnumProjectMarkers(k)
+        if isrgn and etichetta and etichetta:sub(1, #cfg.prefisso) == cfg.prefisso then
+            if da >= pos_item - 0.001 and da < fine_item + 0.001 then
+                local fine = math.min(a, fine_item)
+                if fine > da then
+                    fuori[#fuori + 1] = {
+                        tipo = etichetta:find("fiato") and "fiato" or "click",
+                        inizio_timeline = da,
+                        fine_timeline = fine,
+                        inizio = da - pos_item + offset,
+                        fine = fine - pos_item + offset,
+                    }
+                end
+            end
+        end
+    end
+    return fuori
+end
+
+function L.correzioni_item(cfg, item, proposte)
+    local correzioni = {}
+    if not item then return correzioni end
+    local take = reaper.GetActiveTake(item)
+    if not take then return correzioni end
+
+    local correnti = L.regioni_item(cfg, item)
+    local pos_item = reaper.GetMediaItemInfo_Value(item, "D_POSITION")
+    local offset = reaper.GetMediaItemTakeInfo_Value(take, "D_STARTOFFS")
+
+    local function in_file(t)
+        return t - pos_item + offset
+    end
+
+    local function sovrapp(a1, a2, b1, b2)
+        return math.max(0.0, math.min(a2, b2) - math.max(a1, b1))
+    end
+
+    local usate = {}
+    for _, p in ipairs(proposte or {}) do
+        local migliore = nil
+        for i, c in ipairs(correnti) do
+            if not usate[i] and c.tipo == p.tipo then
+                local ov = sovrapp(p.inizio, p.fine, c.inizio_timeline, c.fine_timeline)
+                local vicino = math.abs(p.inizio - c.inizio_timeline) <= 0.15
+                if ov > 0.0 or vicino then
+                    migliore = i
+                    break
+                end
+            end
+        end
+
+        if migliore then
+            usate[migliore] = true
+            local c = correnti[migliore]
+            correzioni[#correzioni + 1] = {
+                tipo = c.tipo, positivo = true,
+                inizio = c.inizio, fine = c.fine, motivo = "confermato",
+            }
+        else
+            correzioni[#correzioni + 1] = {
+                tipo = p.tipo, positivo = false,
+                inizio = in_file(p.inizio), fine = in_file(p.fine),
+                motivo = "cancellato",
+            }
+        end
+    end
+
+    for i, c in ipairs(correnti) do
+        if not usate[i] then
+            correzioni[#correzioni + 1] = {
+                tipo = c.tipo, positivo = true,
+                inizio = c.inizio, fine = c.fine, motivo = "aggiunto",
+            }
+        end
+    end
+    return correzioni
+end
+
+-- Scrive <file>.dataset.json nella cartella delle annotazioni.
+-- Formato uguale a quello dell'editor: lo legge addestra_estrai_dataset.py.
+function L.scrivi_correzioni_item(cfg, item, proposte)
+    if not item then
+        return 0, 0, nil, "seleziona un item e fai Anteprima"
+    end
+    local file = L.percorso_item(item)
+    if not file then
+        return 0, 0, nil, "l'item non ha un file audio"
+    end
+
+    local nome = file:match("[^/\\]+$") or file
+    local cartella = tostring(cfg.annotazioni or ""):match("^(.*)[/\\][^/\\]*$")
+    if not cartella then
+        return 0, 0, nil, "C.annotazioni non ha una cartella valida"
+    end
+
+    local percorso = cartella .. "/" .. nome .. ".dataset.json"
+    local correzioni = L.correzioni_item(cfg, item, proposte)
+    local positivi, negativi = 0, 0
+    for _, c in ipairs(correzioni) do
+        if c.positivo then positivi = positivi + 1 else negativi = negativi + 1 end
+    end
+
+    local f = io.open(percorso, "w")
+    if not f then
+        return 0, 0, nil, "non riesco a scrivere " .. percorso
+    end
+
+    local sr = 0
+    local take = reaper.GetActiveTake(item)
+    local sorgente = take and reaper.GetMediaItemTake_Source(take)
+    if sorgente and reaper.GetMediaSourceSampleRate then
+        sr = reaper.GetMediaSourceSampleRate(sorgente) or 0
+    end
+
+    f:write('{\n  "file": "', nome, '",\n  "sample_rate": ', tostring(sr),
+            ',\n  "correzioni": [\n')
+    for i, c in ipairs(correzioni) do
+        f:write(string.format(
+            '    {"tipo": "%s", "positivo": %s, "motivo": "%s", "inizio_s": %.4f, "fine_s": %.4f}%s\n',
+            (c.tipo == "fiato") and "respiro" or "click",
+            c.positivo and "true" or "false",
+            c.motivo, c.inizio, c.fine,
+            (i < #correzioni) and "," or ""))
+    end
+    f:write("  ]\n}\n")
+    f:close()
+    return positivi, negativi, percorso, nil
 end
 
 -- ---------------------------------------------------------------------------

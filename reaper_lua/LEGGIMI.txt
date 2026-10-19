@@ -83,6 +83,26 @@ completa, usa l'editor standalone: esporta <file>.dataset.json e le regioni
 non toccate restano "sconosciute" per il dataset.
 
 
+ADDESTRAMENTO DAL PANNELLO
+--------------------------
+Per addestrare NON serve la verita' completa: bastano le correzioni.
+
+  1. Anteprima (se vuoi piu' candidati spunta "Proponi di piu'";
+     serve solo per annotare, non per applicare).
+  2. Correggi: cancella i falsi, sposta i bordi, aggiungi i fiati mancanti
+     con "Annota fiato" / "Annota click" (time selection o cursore).
+  3. "Esporta correzioni": confronta le proposte dell'anteprima con le
+     regioni rimaste. Presente = positivo, cancellata = negativo, aggiunta =
+     positivo. I candidati non visti restano sconosciuti.
+     Scrive <file>.dataset.json nella cartella delle annotazioni.
+  4. "Addestra e installa modello": esegue addestra_tutto.ps1 (dataset, rete,
+     profilo "auto") e lo seleziona. Non ricompila.
+
+Il percorso dello script sta in C.addestra (BreathClick_config.lua).
+"Esporta verita'" resta per la verita' completa, quella che serve a misurare:
+va usata solo se hai controllato TUTTI i fiati.
+
+
 SORGENTE DELL'ANALISI
 ---------------------
 In BreathClick_config.lua:
