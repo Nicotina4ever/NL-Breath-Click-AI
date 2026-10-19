@@ -9,7 +9,7 @@ local L = {}
 -- Versione degli script. Serve a capire SUBITO se REAPER sta usando i file
 -- aggiornati o una copia vecchia: il pannello e la diagnostica la mostrano.
 -- Aggiornarla a ogni modifica degli script.
-L.VERSIONE = "2026-10-19b"
+L.VERSIONE = "2026-10-19c"
 
 -- ---------------------------------------------------------------------------
 --  Caricamento della configurazione
@@ -236,6 +236,10 @@ function L.analizza_file(percorso, cfg)
     end
     if cfg.ai_soglia then
         extra = extra .. " --ai-soglia " .. tostring(cfg.ai_soglia)
+    end
+    -- I click si possono escludere dall'analisi: l'utente vuole solo i fiati.
+    if cfg.rileva_click == false then
+        extra = extra .. " --mode breath"
     end
 
     local comando = string.format(

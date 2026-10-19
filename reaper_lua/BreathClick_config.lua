@@ -49,6 +49,11 @@ C.soglia_fiati = 0.02
 -- Soglia dei click.
 C.soglia_click = 0.55
 
+-- Rilevare anche i click? Se false (default) l'analisi produce solo fiati:
+-- niente regioni click da correggere. I click si possono sempre aggiungere a
+-- mano con "Annota click" o con BreathClick_Annota.
+C.rileva_click = false
+
 -- Quanto a lungo puo' durare l'analisi prima che lo script rinunci.
 -- Attenzione: mentre la CLI lavora, REAPER resta bloccato (vedi il LEGGIMI).
 C.timeout_ms = 120000

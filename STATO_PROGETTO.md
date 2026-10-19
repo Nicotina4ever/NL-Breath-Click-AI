@@ -198,7 +198,7 @@ In alternativa `installer\install.ps1 -ConScriptLua` installa programma e
 script in `%LOCALAPPDATA%\BreathClick` e
 `%APPDATA%\REAPER\Scripts\BreathClick`.
 
-Versione degli script: **`2026-10-19b`** (la mostra il titolo del pannello e
+Versione degli script: **`2026-10-19c`** (la mostra il titolo del pannello e
 `BreathClick_Diagnostica`). La diagnostica dice versione script, cartella,
 CLI, versione della CLI e profili: e' il primo comando da lanciare se
 un'azione da' errore.
@@ -247,7 +247,14 @@ Su questa macchina la cartella REAPER era rimasta alla versione delle 01:50
 
 ---
 
-## Metodo rapido di annotazione e addestramento (2026-10-19b)
+## Metodo rapido di annotazione e addestramento (2026-10-19c)
+
+**Click esclusi di default (2026-10-19c).** L'analisi produce solo fiati:
+`C.rileva_click = false` in configurazione, la casella "Rileva anche i click"
+nel pannello, e `bc_cli analyze file.wav --mode breath` da riga di comando.
+I click non sono urgenti; si possono sempre aggiungere a mano con "Annota
+click". Con i click esclusi, "Esporta verita'" non li contiene: per la misura
+dei fiati va bene, per la verita' dei click vanno riattivati prima.
 
 La verità completa (ogni fiato presente, ogni click presente) **serve per
 misurare**, non per ogni take di addestramento: richiede troppo lavoro e, se

@@ -56,6 +56,7 @@ local S = {
     azione = 1,                                   -- 1 regioni, 2 taglia, 3 dimezza
     attenua_db = cfg.attenua_fiati_db,
     proponi_di_piu = false,                       -- per l'annotazione, non per l'uso
+    rileva_click = cfg.rileva_click ~= false,     -- default: solo fiati
     stato = "Scegli un item e premi Anteprima.",
     colore_stato = { 0.75, 0.75, 0.75 },
 
@@ -95,6 +96,7 @@ local function analizza()
     locale.soglia_click = S.soglia_click
     locale.sorgente = (S.sorgente == 2) and "ai" or "dsp"
     locale.profilo = S.profilo
+    locale.rileva_click = S.rileva_click
 
     -- Modalita' annotazione: piu' candidati da correggere. Non e' la modalita'
     -- di produzione (piu' falsi positivi), serve solo a far emergere i fiati
@@ -296,10 +298,21 @@ local function loop()
         -- --- regolazioni --------------------------------------------------
         reaper.ImGui_Text(ctx, "Regolazioni")
         local cambiato
+        local cambiato_click
+        cambiato_click, S.rileva_click = reaper.ImGui_Checkbox(
+            ctx, "Rileva anche i click", S.rileva_click)
+        if reaper.ImGui_IsItemHovered(ctx) then
+            reaper.ImGui_SetTooltip(ctx,
+                "Se spento, l'analisi produce SOLO fiati: niente regioni click\n" ..
+                "da correggere. I click non sono urgenti e si possono aggiungere\n" ..
+                "a mano con 'Annota click' quando servono.")
+        end
         cambiato, S.soglia_fiati = reaper.ImGui_SliderDouble(
             ctx, "Soglia fiati", S.soglia_fiati, 0.005, 0.100, "%.3f")
-        cambiato, S.soglia_click = reaper.ImGui_SliderDouble(
-            ctx, "Soglia click", S.soglia_click, 0.30, 0.90, "%.2f")
+        if S.rileva_click then
+            cambiato, S.soglia_click = reaper.ImGui_SliderDouble(
+                ctx, "Soglia click", S.soglia_click, 0.30, 0.90, "%.2f")
+        end
         cambiato, S.attenua_db = reaper.ImGui_SliderDouble(
             ctx, "Attenuazione fiati (dB)", S.attenua_db, -36.0, 0.0, "%.1f")
 

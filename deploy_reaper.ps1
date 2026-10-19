@@ -123,6 +123,12 @@ if (-not $Prova) {
 }
 Write-Host "  configurazione aggiornata (C.cli = $Cli)" -ForegroundColor Green
 
+if ($testo -notmatch 'C\.rileva_click') {
+    $aggiunta = "`r`n-- Aggiunta dall'aggiornamento: click esclusi dall'analisi (default).`r`n" +
+                "C.rileva_click = false`r`n" + '$1'
+    $testo = $testo -replace '(\r?\nreturn C\s*)$', $aggiunta
+}
+
 # ---------------------------------------------------------------------------
 #  Cosa fare in REAPER
 # ---------------------------------------------------------------------------

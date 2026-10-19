@@ -42,7 +42,9 @@ nella CLI, in un processo separato.
 
 Basta caricare in REAPER **BreathClick_Main.lua**: nel pannello ci sono
 Anteprima, correzioni, Annota, Esporta correzioni, Addestra e installa,
-Diagnostica. Le altre azioni (Analizza, AnalizzaTraccia, Dimezza, Taglia,
+Diagnostica. Di default l'analisi rileva **solo fiati**; i click si escludono
+con la casella "Rileva anche i click" (default spenta) o con
+`--mode breath` da CLI. Le altre azioni (Analizza, AnalizzaTraccia, Dimezza, Taglia,
 Pulisci, Annota) servono solo se vuoi una scorciatoia separata.
 
 ## Addestramento

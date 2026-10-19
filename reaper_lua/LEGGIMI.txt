@@ -27,7 +27,8 @@ INSTALLAZIONE
        (in basso) ReaScript: Carica...
        scegli BreathClick_Main.lua (il pannello).
        Basta questo: Annota, Diagnostica, Esporta correzioni e Addestra sono
-       dentro il pannello.
+       dentro il pannello, e i click si escludono con la casella "Rileva
+       anche i click" (default: spenta).
        Le azioni separate (BreathClick_Analizza.lua,
        BreathClick_AnalizzaTraccia.lua, BreathClick_Annota.lua,
        BreathClick_Diagnostica.lua) sono opzionali: servono solo come
@@ -104,6 +105,23 @@ Per addestrare NON serve la verita' completa: bastano le correzioni.
 Il percorso dello script sta in C.addestra (BreathClick_config.lua).
 "Esporta verita'" resta per la verita' completa, quella che serve a misurare:
 va usata solo se hai controllato TUTTI i fiati.
+
+
+CLICK
+-----
+Di default l'analisi rileva SOLO fiati (C.rileva_click = false): niente
+regioni click da correggere. Nel pannello c'e' la casella "Rileva anche i
+click"; da riga di comando:
+
+    bc_cli analyze file.wav --mode breath
+
+I click si possono sempre aggiungere a mano con "Annota click" (nel
+pannello) o con BreathClick_Annota.lua. Se li vuoi anche rilevare:
+C.rileva_click = true nel file di configurazione, oppure spunta la casella.
+
+Attenzione: con i click esclusi, "Esporta verita'" non li contiene. Per la
+misura dei fiati va bene; se ti servono i click nella verita', riattivali
+prima dell'esportazione.
 
 
 SORGENTE DELL'ANALISI
