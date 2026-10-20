@@ -9,7 +9,7 @@ local L = {}
 -- Versione degli script. Serve a capire SUBITO se REAPER sta usando i file
 -- aggiornati o una copia vecchia: il pannello e la diagnostica la mostrano.
 -- Aggiornarla a ogni modifica degli script.
-L.VERSIONE = "2026-10-19c"
+L.VERSIONE = "2026-10-20a"
 
 -- ---------------------------------------------------------------------------
 --  Caricamento della configurazione
@@ -685,10 +685,18 @@ function L.accorcia_fiati(cfg, frazione)
                 -- 3. si spostano indietro le regioni successive
                 local n = reaper.CountProjectMarkers(0)
                 for k = 0, n - 1 do
-                    local _, isrgn, pos, fine, nome = reaper.EnumProjectMarkers(k)
+                    -- EnumProjectMarkers3 restituisce anche ID e colore:
+                    -- SetProjectMarkerByIndex ha 8 argomenti (l'ottavo e' il
+                    -- colore). Senza, Lua passa 7 valori e REAPER va in
+                    -- errore: era il crash di Taglia/Dimezza.
+                    local _, isrgn, pos, fine, id, nome, colore =
+                        reaper.EnumProjectMarkers3(k)
                     if isrgn and pos >= a - 0.0005 then
-                        reaper.SetProjectMarkerByIndex(0, k, true, pos - togli,
-                                                       fine - togli, k, nome)
+                        reaper.SetProjectMarkerByIndex(0, k, true,
+                                                       pos - togli,
+                                                       fine - togli,
+                                                       id or k, nome,
+                                                       colore or 0)
                     end
                 end
 

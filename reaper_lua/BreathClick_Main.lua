@@ -246,6 +246,21 @@ local function annota(tipo)
 end
 
 -- ---------------------------------------------------------------------------
+--  Gesto protetto
+--
+--  Se un'azione va in errore mentre l'ImGui e' aperto, l'errore non deve
+--  uscire dal frame: altrimenti ReaImGui resta senza End() e il pannello
+--  diventa inutilizzabile finche' non riavvii REAPER. Qui l'errore viene
+--  catturato e mostrato nella riga di stato.
+-- ---------------------------------------------------------------------------
+local function protetto(funzione)
+    local ok, errore = pcall(funzione)
+    if not ok then
+        messaggio("Errore: " .. tostring(errore), 1.0, 0.45, 0.4)
+    end
+end
+
+-- ---------------------------------------------------------------------------
 --  Il pannello
 -- ---------------------------------------------------------------------------
 local function loop()
@@ -345,25 +360,30 @@ local function loop()
 
         -- --- pulsanti -----------------------------------------------------
         if reaper.ImGui_Button(ctx, "Anteprima") then
-            analizza()
-            mostra_anteprima()
+            protetto(function()
+                analizza()
+                mostra_anteprima()
+            end)
         end
 
         reaper.ImGui_SameLine(ctx)
 
         if reaper.ImGui_Button(ctx, "Applica") then
-            applica()
+            protetto(applica)
         end
 
         reaper.ImGui_SameLine(ctx)
 
         if reaper.ImGui_Button(ctx, "Pulisci regioni") then
-            reaper.Undo_BeginBlock()
-            local tolte = L.cancella_regioni(cfg)
-            reaper.Undo_EndBlock("BreathClick: pulisci", -1)
-            reaper.UpdateArrange()
-            S.anteprima_fatta = false
-            messaggio(string.format("Cancellate %d regioni.", tolte), 0.6, 0.9, 0.6)
+            protetto(function()
+                reaper.Undo_BeginBlock()
+                local tolte = L.cancella_regioni(cfg)
+                reaper.Undo_EndBlock("BreathClick: pulisci", -1)
+                reaper.UpdateArrange()
+                S.anteprima_fatta = false
+                messaggio(string.format("Cancellate %d regioni.", tolte),
+                          0.6, 0.9, 0.6)
+            end)
         end
 
         reaper.ImGui_SameLine(ctx)

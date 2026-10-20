@@ -198,10 +198,21 @@ In alternativa `installer\install.ps1 -ConScriptLua` installa programma e
 script in `%LOCALAPPDATA%\BreathClick` e
 `%APPDATA%\REAPER\Scripts\BreathClick`.
 
-Versione degli script: **`2026-10-19c`** (la mostra il titolo del pannello e
+Versione degli script: **`2026-10-20a`** (la mostra il titolo del pannello e
 `BreathClick_Diagnostica`). La diagnostica dice versione script, cartella,
 CLI, versione della CLI e profili: e' il primo comando da lanciare se
 un'azione da' errore.
+
+**Bug corretto 2026-10-20a (Taglia/Dimezza e pannello).** Due errori:
+1. `SetProjectMarkerByIndex` era chiamato con **7 argomenti invece di 8**:
+   mancava il colore. Lua passava `nil`, REAPER andava in errore e il pannello
+   restava senza `ImGui_End()` ("context invalid, Missing End()"). Ora si usa
+   `EnumProjectMarkers3` (che restituisce anche ID e colore) e si passa
+   `colore or 0`.
+2. I gesti del pannello (Anteprima, Applica, Pulisci) sono ora dentro
+   `pcall`: un errore viene mostrato nella riga di stato e **non** lascia il
+   contesto ReaImGui rotto. Resta necessario riavviare il pannello/REAPER una
+   volta per uscire dallo stato invalido creato dalla versione precedente.
 
 **Incidente 19/10 (export annotazioni di 2209).** Il pannello ha esportato
 **4 fiati + 5 click** per 2209 e ha azzerato le righe di 1921/1922. Due cause:
