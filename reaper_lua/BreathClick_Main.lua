@@ -374,6 +374,26 @@ local function loop()
 
         reaper.ImGui_SameLine(ctx)
 
+        -- Scorciatoia per il caso piu' frequente: dimezza i fiati
+        -- dell'anteprima e chiude il buco, in un colpo solo.
+        if reaper.ImGui_Button(ctx, "Dimezza") then
+            if not S.eventi or not S.anteprima_fatta then
+                messaggio("Prima Anteprima, poi Dimezza.", 1.0, 0.7, 0.3)
+            else
+                protetto(function()
+                    S.azione = 3
+                    applica()
+                end)
+            end
+        end
+        if reaper.ImGui_IsItemHovered(ctx) then
+            reaper.ImGui_SetTooltip(ctx,
+                "Dimezza i fiati dell'anteprima e chiude il buco.\n" ..
+                "Ctrl+Z annulla. Usa Applica per Taglia/solo regioni.")
+        end
+
+        reaper.ImGui_SameLine(ctx)
+
         if reaper.ImGui_Button(ctx, "Pulisci regioni") then
             protetto(function()
                 reaper.Undo_BeginBlock()

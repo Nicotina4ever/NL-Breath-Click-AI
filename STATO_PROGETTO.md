@@ -198,10 +198,15 @@ In alternativa `installer\install.ps1 -ConScriptLua` installa programma e
 script in `%LOCALAPPDATA%\BreathClick` e
 `%APPDATA%\REAPER\Scripts\BreathClick`.
 
-Versione degli script: **`2026-10-20a`** (la mostra il titolo del pannello e
+Versione degli script: **`2026-10-20b`** (la mostra il titolo del pannello e
 `BreathClick_Diagnostica`). La diagnostica dice versione script, cartella,
 CLI, versione della CLI e profili: e' il primo comando da lanciare se
 un'azione da' errore.
+
+**Scorciatoia 2026-10-20b.** Nel pannello c'e' il pulsante **Dimezza**:
+dopo l'Anteprima e le correzioni, dimezza i fiati e chiude il buco in un colpo
+solo (equivalente a "Dimezza i fiati" + Applica, con Ctrl+Z). Per il caso
+"taglio veloce" e' il gesto principale.
 
 **Bug corretto 2026-10-20a (Taglia/Dimezza e pannello).** Due errori:
 1. `SetProjectMarkerByIndex` era chiamato con **7 argomenti invece di 8**:

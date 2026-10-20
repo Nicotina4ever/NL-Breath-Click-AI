@@ -65,9 +65,11 @@ FLUSSO DI LAVORO TIPICO
    Se un fiato non e' stato proposto (per esempio quello a 17 s):
    time selection sul punto e BreathClick_Annota, oppure solo il cursore
    (crea 0.15 s). Il tipo, fiato o click, e' C.annota_tipo in configurazione.
-4. BreathClick_Dimezza         -> i fiati dimezzati, il resto scorre indietro
-   oppure
-   BreathClick_Taglia          -> i fiati tolti del tutto
+4. Nel pannello: "Dimezza"     -> dimezza i fiati dell'anteprima e chiude
+                                  il buco in un colpo solo (Ctrl+Z annulla).
+   Le azioni separate, se caricate una volta, fanno lo stesso:
+   BreathClick_Dimezza          -> i fiati dimezzati, il resto scorre indietro
+   BreathClick_Taglia           -> i fiati tolti del tutto
 5. Ctrl+Z annulla tutto, come sempre
 
 Le correzioni manuali fatte al passo 3 sono il materiale con cui si
