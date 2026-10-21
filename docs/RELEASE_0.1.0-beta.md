@@ -34,7 +34,10 @@ Sono state eseguite due build da albero sorgente pulito:
 2. commit release `36ab7c3`, con le stesse dipendenze locali.
 
 Entrambe hanno configurato e compilato con Visual Studio 2022 e CMake 3.28.6;
-**16/16 test CTest** sono passati in entrambe.
+**16/16 test CTest** sono passati in entrambe. Anche lo snapshot pulito della
+release (120 file) è stato compilato e testato con 16/16 test, includendo i
+profili `models/base` e `models/esempio_trattato`; il profilo protetto
+`models/addestrato` non è stato pubblicato.
 
 I binari delle due build non sono bit-identici: percorsi di build, timestamp e
 PDB rendono il risultato non deterministico. La riproducibilità verificata è
@@ -70,7 +73,15 @@ originali e ascolto dei raccordi. La checklist breve è in fondo al protocollo.
 
 ## GitHub
 
-Lo snapshot b686266 è stato verificato, ma non è stato pubblicato. Per il
-push va preparato uno snapshot pulito della release, senza cronologia locale
-completa e senza force push. Il repository remoto è attualmente pubblico:
-serve autorizzazione esplicita prima di pubblicare.
+Lo snapshot b686266 è stato verificato e non è stato modificato. È pronto un
+nuovo snapshot pulito della release:
+
+- percorso: `_github_export/NL-Breath-Click-AI-0.1.0-beta`
+- commit: `e32d423`
+- file: 120
+- branch locale: `studio-breathclick-0.1.0-beta`
+- remote `origin` configurato, nessun push eseguito.
+
+Il repository remoto è attualmente pubblico: serve autorizzazione esplicita
+prima di pubblicare. Non va pubblicata la cronologia locale completa e non va
+usato force push.
