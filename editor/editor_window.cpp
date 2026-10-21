@@ -1651,7 +1651,38 @@ void EditorWindow::commandExport() {
 
     // L'esportazione produce un file NUOVO: il documento resta com'era e
     // l'audio originale non viene toccato, per scelta di progetto.
-    setStatusMessage("audio corretto esportato in " + percorso);
+    studio::Report report;
+    report.analysis.inputPath = document_.sourcePath();
+    report.analysis.sampleRate = document_.sampleRate();
+    report.analysis.channels = document_.channels();
+    report.analysis.frames = document_.frameCount();
+    report.analysis.durationSeconds = document_.audio().durationSeconds();
+    report.analysis.detector = studioDetector_;
+    report.outputPath = percorso;
+    report.settings.reductionDb = editSettings_.breathReductionDb;
+    report.settings.fadeMs = editFadeMs_;
+    report.settings.detector = studioDetector_;
+    const AudioBuffer rendered = document_.render(editSettings_);
+    for (const EditRegion& region : document_.regions()) {
+        if (!region.enabled) continue;
+        const int64_t length = region.endSample - region.startSample;
+        if (length <= 0) continue;
+        const int64_t margin = std::max<int64_t>(1, length / 4);
+        studio::EventMetric metric;
+        metric.startSample = region.startSample;
+        metric.endSample = region.endSample;
+        metric.rmsBeforeDb = studio::rmsDb(document_.audio(), region.startSample + margin,
+                                           region.endSample - margin, document_.channels());
+        metric.rmsAfterDb = studio::rmsDb(rendered, region.startSample + margin,
+                                          region.endSample - margin, document_.channels());
+        metric.deltaDb = metric.rmsAfterDb - metric.rmsBeforeDb;
+        report.metrics.push_back(metric);
+        ++report.processedEvents;
+    }
+    std::string reportError;
+    studio::writeReportJson(percorso + ".report.json", report, &reportError);
+    studio::writeReportText(percorso + ".report.txt", report, &reportError);
+    setStatusMessage("audio corretto esportato in " + percorso + " (report accanto)");
 }
 
 // ===========================================================================

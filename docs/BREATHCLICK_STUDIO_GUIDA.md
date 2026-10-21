@@ -34,7 +34,8 @@ La finestra mostra la forma d'onda. Dal menu:
 - **Regione → Conferma/Rifiuta respiro**, **Aggiungi regione sulla selezione**.
 - Trascinando i bordi delle regioni si correggono i confini.
 - **Vista → Ascolta ORIGINALE / ELABORATO** per l'A/B.
-- **File → Esporta audio corretto...** scrive una nuova copia WAV.
+- **File → Esporta audio corretto...** scrive una nuova copia WAV e un
+  report `.report.json`/`.report.txt` accanto alla copia.
 - **File → Salva/Apri sessione...** conserva regioni, correzioni, fade e dB.
 - **File → Elabora cartella in batch...** apre la finestra con elenco file,
   stato e barra di avanzamento; l'uscita va in `breathclick_out` dentro la

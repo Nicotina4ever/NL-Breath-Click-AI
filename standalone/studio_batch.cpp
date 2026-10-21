@@ -87,13 +87,21 @@ void addListResult(BatchState* state, const std::wstring& file, int events,
 void scan(BatchState* state) {
     std::error_code ec;
     const std::filesystem::path root = std::filesystem::u8path(state->inputDirectory);
-    for (const auto& entry : std::filesystem::recursive_directory_iterator(root, ec)) {
+    for (auto it = std::filesystem::recursive_directory_iterator(root, ec);
+         it != std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
         if (ec) break;
-        if (!entry.is_regular_file(ec)) continue;
-        std::string ext = entry.path().extension().u8string();
+        if (it->is_directory(ec)) {
+            const std::string dirName = it->path().filename().u8string();
+            if (dirName.rfind("breathclick_out", 0) == 0) {
+                it.disable_recursion_pending();
+                continue;
+            }
+        }
+        if (!it->is_regular_file(ec)) continue;
+        std::string ext = it->path().extension().u8string();
         std::transform(ext.begin(), ext.end(), ext.begin(),
                        [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        if (ext == ".wav") state->files.push_back(entry.path());
+        if (ext == ".wav") state->files.push_back(it->path());
     }
     std::sort(state->files.begin(), state->files.end());
 }
