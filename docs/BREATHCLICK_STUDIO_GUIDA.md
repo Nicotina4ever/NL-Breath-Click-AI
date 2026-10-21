@@ -31,10 +31,29 @@ Tre modalità per evento:
 
 - **Attenua**: −12 dB (configurabile), fade 15 ms (configurabile), durata
   invariata.
-- **Taglia**: rimuove l'intervallo approvato e raccorda i bordi con una rampa
-  di fade; la timeline si accorcia.
-- **Dimezza**: conserva una percentuale configurabile (default 50%) del
-  respiro, rimuovendo preferibilmente la parte centrale.
+- **Taglia**: rimuove il nucleo dell'intervallo approvato e raccorda i bordi
+  con una rampa di fade; la timeline si accorcia.
+- **Dimezza**: conserva una percentuale configurabile del nucleo tagliabile,
+  rimuovendo la parte centrale.
+
+Semantica esatta (sample rate SR):
+
+- `lunghezza = end - start`
+- `margine = min(round(margin_ms * SR / 1000), lunghezza / 2)`
+- `nucleo = lunghezza - 2 * margine`
+- **Taglia** rimuove `nucleo` campioni; **Dimezza** rimuove
+  `round(nucleo * (1 - percentuale))` campioni centrali.
+- La percentuale e' quindi la frazione del **nucleo tagliabile** che resta,
+  non la frazione dell'intero respiro e non include i margini.
+- Con margine 0: Taglia rimuove l'intero intervallo; Dimezza 50% ne rimuove
+  esattamente la meta'. Con margine > 0 i margini restano sempre.
+- Se `nucleo <= 0` l'evento non viene tagliato e viene riportato.
+- Il fade non aggiunge ne' toglie campioni: modifica solo il guadagno dei
+  campioni conservati vicino alla giunzione. Il report dichiara
+  `fade_frames` e la TimeMap descrive i campioni conservati.
+
+La GUI offre 25%, 50%, 75% e un valore libero. Le tre modalita' sono
+applicabili al singolo evento o a tutti gli eventi selezionati.
 
 Il piano è versionato (`schema: 2`) e contiene eventi approvati, intervalli
 originali, modalità, percentuale, fade, durata eliminata e marker/regioni
@@ -48,7 +67,25 @@ vengono scartati e riportati.
 copia nuova e il report `.edit.json`. L'originale non può essere sovrascritto.
 
 I chunk BWF (`bext`) e gli altri chunk non-fmt/data del WAV sorgente vengono
-ricopiati nel file di uscita.
+ricopiati nel file di uscita, con padding RIFF corretto per i chunk dispari e
+ordine preservato. `cue `, `smpl`, `inst` e `PEAK` vengono scartati perche'
+contengono offset campione non piu' validi e sono elencati nel report; `bext`
+resta byte per byte ma il suo TimeReference non viene rimappato.
+
+## 1.2 Batch revisionato
+
+`File -> Batch con piani revisionati...` applica solo i `.plan.json` presenti
+nella cartella piani. Un WAV senza piano non viene analizzato ne' tagliato:
+resta `da_rivedere`. Il comando CLI equivalente e':
+
+```powershell
+bc_studio_cli batch-review C:\registrazioni --out-dir out --plans C:\piani
+```
+
+La fusione e' sperimentale: sul materiale valutato (1919/2209/1921/1922) non
+ha accettato alcun contributo esclusivo DSP e i render sono identici ad AI.
+Non e' presentata come superiore; la provenienza e' nel report
+`docs/FUSION_REPORT_2026-10-21.md`.
 
 ## 2. Avvio rapido
 
@@ -60,7 +97,8 @@ Aprire `bc_studio.exe` con un WAV:
 
 La finestra mostra la forma d'onda. Dal menu:
 
-- **Rilevamento → Metodo** sceglie DSP, Respiro-en o fusione.
+- **Rilevamento → Metodo** sceglie DSP, Respiro-en o fusione (la fusione e'
+  sperimentale: sul materiale valutato coincide con AI).
 - **Rilevamento → Analizza** popola le regioni.
 - **Rilevamento → Attenuazione e fade...** imposta dB e fade.
 - **Regione → Conferma/Rifiuta respiro**, **Aggiungi regione sulla selezione**.
@@ -68,10 +106,18 @@ La finestra mostra la forma d'onda. Dal menu:
 - **Vista → Ascolta ORIGINALE / ELABORATO** per l'A/B.
 - **File → Esporta audio corretto...** scrive una nuova copia WAV, il report
   `.edit.json` e il piano condivisibile `.plan.json` accanto alla copia.
-- **File → Salva/Apri sessione...** conserva regioni, correzioni, fade e dB.
+- **File → Salva/Apri sessione...** conserva regioni, correzioni, fade, dB,
+  modalita' e stato di approvazione. `bc_studio.exe --session <file>` riapre
+  una sessione direttamente.
+- **Rilevamento → Esporta piano versionato...** scrive il `.plan.json`
+  condivisibile senza esportare l'audio.
 - **File → Elabora cartella in batch...** apre la finestra con elenco file,
   stato e barra di avanzamento; l'uscita va in `breathclick_out` dentro la
-  cartella scelta.
+  cartella scelta. Questo batch classico usa l'attenuazione.
+- **File → Batch con piani revisionati...** richiede una cartella di
+  `.plan.json` revisionati e applica solo quelli; i file senza piano restano
+  `da_rivedere` e non vengono toccati. Il comando CLI equivalente e'
+  `batch-review`.
 
 ## 3. CLI
 
@@ -158,9 +204,10 @@ numerico, probabilità coerenti.
   molti falsi positivi rispetto ai 48 kHz.
 - La GUI non mostra ancora una lista file integrata nella schermata
   principale: il batch ha la sua finestra con elenco/stato/progresso.
-- Il batch usa l'attenuazione; taglia/dimezza sono disponibili nel flusso
-  singolo e nella CLI `edit`/piano. Estendere il batch alle tre modalità è il
-  prossimo passo.
+- Il batch classico usa l'attenuazione; il batch revisionato applica piani
+  che possono contenere Attenua/Taglia/Dimezza. Non esiste ancora una coda
+  grafica con anteprima per singolo file: i piani vanno preparati nel flusso
+  singolo.
 - Il raccordo di Taglia/Dimezza è una rampa fade-out/fade-in, non un
   overlap-add con campioni sovrapposti; va giudicato in ascolto.
 - Marker e regioni sono supportati dal motore/TimeMap e dai test, ma la GUI
@@ -176,7 +223,8 @@ cd K:\AI\Auto_Editing\AI_BreathClick\build
 ..\cmake-3.28.6-windows-x86_64\bin\ctest.exe -C Release -R bc_studio --output-on-failure
 ```
 
-oppure:
+`ctest -C Release` esegue 16 test (6 BreathClick Studio + 10 preesistenti).
+In alternativa:
 
 ```powershell
 build\bin\Release\bc_studio_cli.exe selftest

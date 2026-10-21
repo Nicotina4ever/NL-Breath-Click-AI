@@ -1,0 +1,36 @@
+[
+  {
+    "file": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\review_1919_final\\1919_reviewed_cut.wav",
+    "joins": [
+      {
+        "edited_pos": 335504,
+        "seconds": 6.9896666666666665,
+        "max_adjacent_jump": 0.011146306991577148,
+        "rms_local": 0.004508878104388714
+      },
+      {
+        "edited_pos": 716128,
+        "seconds": 14.919333333333332,
+        "max_adjacent_jump": 0.00363004207611084,
+        "rms_local": 0.0018861163407564163
+      }
+    ]
+  },
+  {
+    "file": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\review_1919_final\\1919_reviewed_halve.wav",
+    "joins": [
+      {
+        "edited_pos": 336776,
+        "seconds": 7.016166666666667,
+        "max_adjacent_jump": 0.017746567726135254,
+        "rms_local": 0.005484116729348898
+      },
+      {
+        "edited_pos": 720424,
+        "seconds": 15.008833333333333,
+        "max_adjacent_jump": 0.016465187072753906,
+        "rms_local": 0.0057304236106574535
+      }
+    ]
+  }
+]

@@ -23,6 +23,7 @@ struct Settings {
     // almeno questa probabilita' sullo stesso intervallo (evita di attenuare
     // parlato che il DSP scambia per respiro).
     float fusionAiFloor = 0.02f;
+    double cutMarginMs = 0.0;
     std::string modelPath;
     // "dsp", "ai" oppure "fusion" (unione DSP + Respiro-en).
     std::string detector = "dsp";
@@ -45,8 +46,15 @@ struct Event {
     bool approved = false;     // l'utente ha approvato l'intervento
     std::string state = "proposed"; // proposed | ai | confirmed | rejected | manual
     EditMode mode = EditMode::Attenuate;
-    double keepFraction = 0.5; // solo Halve
+    double keepFraction = 0.5; // solo Halve, frazione del nucleo tagliabile
     double fadeMs = 15.0;      // fade/raccordo dell'evento
+    double safetyMarginMs = 0.0; // margine non tagliato ai bordi dell'evento
+    // Provenienza nella fusione: "dsp", "ai" o "shared".
+    std::string source;
+    std::string reason;
+    float dspScore = 0.0f;
+    float aiScore = 0.0f;
+    float aiMaxProbability = 0.0f;
 };
 
 struct TimelineMarker {
@@ -77,9 +85,25 @@ public:
 struct EditOperationResult {
     Event event;
     int64_t removedSamples = 0;
+    int64_t safetyMarginSamples = 0;
+    int64_t fadeFrames = 0;
     int64_t editedStart = 0;
     bool applied = false;
     std::string note;
+};
+
+struct WavChunkInfo {
+    std::string id;
+    uint64_t size = 0;
+    bool copied = false;
+    std::string note;
+};
+
+struct WavWriteReport {
+    std::vector<WavChunkInfo> sourceChunks;
+    std::vector<WavChunkInfo> writtenChunks;
+    bool dataPadding = false;
+    bool riffSizePatched = false;
 };
 
 struct EditResult {
@@ -91,6 +115,7 @@ struct EditResult {
     int64_t removedSamples = 0;
     int appliedEvents = 0;
     int rejectedEvents = 0;
+    WavWriteReport wav;
 };
 
 struct EditPlan {
@@ -122,6 +147,7 @@ struct Analysis {
     double durationSeconds = 0.0;
     std::string detector;
     std::vector<Event> events;
+    std::vector<Event> excludedEvents;
 };
 
 struct Report {
@@ -135,6 +161,7 @@ struct Report {
     int processedEvents = 0;
     int skippedEvents = 0;
     double processingSeconds = 0.0;
+    WavWriteReport wav;
     std::string error;
 };
 
@@ -155,6 +182,29 @@ bool processFolder(const std::string& inputDirectory,
                    const std::string& batchReportPath,
                    std::vector<Report>* reports,
                    std::string* error = nullptr);
+
+struct BatchReviewItem {
+    std::string inputPath;
+    std::string outputPath;
+    std::string planPath;
+    std::string status;   // applicato | da_rivedere | errore
+    std::string error;
+};
+
+struct BatchReviewReport {
+    std::vector<BatchReviewItem> items;
+    int applied = 0;
+    int skipped = 0;
+};
+
+// Batch con coda di revisione: elabora solo i file per cui esiste un piano
+// revisionato nella cartella plansDirectory. Non analizza ne' taglia nulla
+// automaticamente.
+bool processFolderReviewed(const std::string& inputDirectory,
+                           const std::string& outputDirectory,
+                           const std::string& plansDirectory,
+                           BatchReviewReport* report,
+                           std::string* error = nullptr);
 
 bool writeAnalysisJson(const std::string& path, const Analysis& analysis,
                        std::string* error = nullptr);
@@ -186,7 +236,8 @@ bool writeWavWithMetadata(const std::string& sourcePath,
                           const std::string& outputPath,
                           const AudioBuffer& audio,
                           WavFormat format,
-                          std::string* error = nullptr);
+                          std::string* error = nullptr,
+                          WavWriteReport* report = nullptr);
 
 // Riduce di `reductionDb` con rampe a coseno di `fadeMs`. Non modifica
 // l'originale: lavora su una copia passata dal chiamante.

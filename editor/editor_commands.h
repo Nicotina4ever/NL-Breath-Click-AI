@@ -30,6 +30,7 @@ enum Id : int {
     kFileOpenSession = 1008,
     // Batch su una cartella.
     kFileBatchFolder = 1009,
+    kFileBatchReviewed = 1010,
 
     // -------------------------------------------------------------------
     //  Gli identificatori dei comandi edit hanno TUTTI il valore esplicito.
@@ -63,6 +64,7 @@ enum Id : int {
     kStudioDetectorFusion = 1207,
     kStudioPreview = 1208,
     kStudioApply = 1209,
+    kStudioExportPlan = 1210,
 
     kRegionDelete = 1300,
     kRegionToggleEnabled,
@@ -82,6 +84,16 @@ enum Id : int {
     kRegionAudition = 1319,
     kRegionNext = 1320,
     kRegionPrevious = 1321,
+    kRegionSelectAll = 1322,
+    kRegionClearSelection = 1323,
+    kRegionApproveAll = 1324,
+    kRegionRejectAll = 1325,
+    kRegionKeep25 = 1326,
+    kRegionKeep50 = 1327,
+    kRegionKeep75 = 1328,
+    kRegionMargin0 = 1329,
+    kRegionMargin10 = 1330,
+    kRegionMargin20 = 1331,
 
     // Accorciamento dei fiati: taglia una parte della regione e richiude il
     // buco, spostando indietro tutto cio' che segue. E' l'operazione che

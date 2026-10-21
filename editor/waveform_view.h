@@ -90,8 +90,13 @@ public:
     int64_t selectionStart() const { return selectionStart_; }
     int64_t selectionEnd() const { return selectionEnd_; }
 
-    void setSelectedRegion(int index) { selectedRegion_ = index; invalidate(); }
+    void setSelectedRegion(int index);
     int selectedRegion() const { return selectedRegion_; }
+    const std::vector<int>& selectedRegions() const { return selectedRegions_; }
+    void toggleSelectedRegion(int index);
+    void selectAllRegions();
+    void clearRegionSelection();
+    bool isRegionSelected(int index) const;
 
     // --- conversioni -------------------------------------------------------
     int64_t frameAtX(int x) const;
@@ -155,6 +160,7 @@ private:
     int64_t playheadFrame_ = 0;
 
     int selectedRegion_ = -1;
+    std::vector<int> selectedRegions_;
     int hoveredRegion_ = -1;
 
     // Trascinamento in corso

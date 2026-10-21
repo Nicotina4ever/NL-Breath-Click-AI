@@ -44,6 +44,7 @@ public:
 
     // Apre un file all'avvio (dalla riga di comando).
     void openInitialFile(const std::string& path);
+    bool openSessionFile(const std::string& path);
     void setStudioMode(bool enabled) { studioMode_ = enabled; }
 
 private:
@@ -68,14 +69,21 @@ private:
     void commandSaveSession();
     void commandOpenSession();
     void commandBatchFolder();
+    void commandBatchReviewed();
     void commandAttenuationSettings();
     void commandDetectorMode(const std::string& mode);
     void commandRegionMode(int mode);
     void commandRegionKeepFraction();
+    void commandRegionKeepPreset(double fraction);
+    void commandRegionMarginPreset(double marginMs);
     void commandAuditionRegion();
     void commandRegionStep(int delta);
+    void commandRegionSelectAll();
+    void commandRegionClearSelection();
+    void commandRegionDecisionAll(bool approve);
     void commandPreview();
     void commandApplyPreview();
+    void commandExportPlan();
     void commandAnalyze();
     // Importa le regioni da un file JSON prodotto dall'analisi AI.
     void commandImportAiRegions();

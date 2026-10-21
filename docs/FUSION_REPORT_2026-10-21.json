@@ -1,0 +1,1651 @@
+{
+  "schema": 1,
+  "note": "nessuna soglia modificata",
+  "files": {
+    "1919": {
+      "file": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\input\\1919.wav",
+      "methods": {
+        "dsp": {
+          "events": 3,
+          "events_detail": [
+            {
+              "start_s": 6.98967,
+              "end_s": 7.09567,
+              "score": 0.853273,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 0.853273,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 10.0457,
+              "end_s": 10.1567,
+              "score": 0.919414,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 0.919414,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 15.0253,
+              "end_s": 15.1713,
+              "score": 1,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 1,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            }
+          ],
+          "excluded": []
+        },
+        "ai": {
+          "events": 4,
+          "events_detail": [
+            {
+              "start_s": 2.675,
+              "end_s": 3.61,
+              "score": 0.999955,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999955,
+              "ai_max_probability": 0.999955
+            },
+            {
+              "start_s": 6.715,
+              "end_s": 7.15,
+              "score": 0.999859,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999859,
+              "ai_max_probability": 0.999859
+            },
+            {
+              "start_s": 14.815,
+              "end_s": 15.28,
+              "score": 0.999955,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999955,
+              "ai_max_probability": 0.999955
+            },
+            {
+              "start_s": 18.815,
+              "end_s": 19.22,
+              "score": 0.958272,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.958272,
+              "ai_max_probability": 0.958272
+            }
+          ],
+          "excluded": []
+        },
+        "fusion": {
+          "events": 4,
+          "events_detail": [
+            {
+              "start_s": 2.675,
+              "end_s": 3.61,
+              "score": 0.999955,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999955,
+              "ai_max_probability": 0.999955
+            },
+            {
+              "start_s": 6.715,
+              "end_s": 7.15,
+              "score": 0.999859,
+              "enabled": true,
+              "state": "ai",
+              "source": "shared",
+              "reason": "proposta condivisa DSP + Respiro-en",
+              "dsp_score": 0.853273,
+              "ai_score": 0.999859,
+              "ai_max_probability": 0.999859
+            },
+            {
+              "start_s": 14.815,
+              "end_s": 15.28,
+              "score": 0.999955,
+              "enabled": true,
+              "state": "ai",
+              "source": "shared",
+              "reason": "proposta condivisa DSP + Respiro-en",
+              "dsp_score": 1,
+              "ai_score": 0.999955,
+              "ai_max_probability": 0.999955
+            },
+            {
+              "start_s": 18.815,
+              "end_s": 19.22,
+              "score": 0.958272,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.958272,
+              "ai_max_probability": 0.958272
+            }
+          ],
+          "excluded": [
+            {
+              "start_s": 10.0457,
+              "end_s": 10.1567,
+              "source": "dsp",
+              "reason": "candidato solo-DSP escluso: probabilita' AI massima 0.0000 < soglia 0.0200",
+              "dsp_score": 0.919414,
+              "ai_max_probability": 0
+            }
+          ]
+        }
+      },
+      "fusion_sources": {
+        "ai": 2,
+        "shared": 2
+      },
+      "fusion_exclusive_dsp": [],
+      "ai_fusion_render_equal": true,
+      "render_sha256": {
+        "ai": "541e566c00c8e5a1a4a9f85a70527aa5de51b7d5af65d3d8dd325b85fde11f3c",
+        "fusion": "541e566c00c8e5a1a4a9f85a70527aa5de51b7d5af65d3d8dd325b85fde11f3c"
+      }
+    },
+    "2209": {
+      "file": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\input\\01-261013_2209.wav",
+      "methods": {
+        "dsp": {
+          "events": 17,
+          "events_detail": [
+            {
+              "start_s": 9.27733,
+              "end_s": 9.41333,
+              "score": 1,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 1,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 10.3123,
+              "end_s": 10.4283,
+              "score": 1,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 1,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 11.6557,
+              "end_s": 11.8067,
+              "score": 0.818881,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 0.818881,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 13.491,
+              "end_s": 13.612,
+              "score": 0.718167,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 0.718167,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 13.8483,
+              "end_s": 14.0193,
+              "score": 0.695012,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 0.695012,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 18.6377,
+              "end_s": 18.7787,
+              "score": 0.76815,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 0.76815,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 20.227,
+              "end_s": 20.338,
+              "score": 0.521986,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 0.521986,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 35.2563,
+              "end_s": 35.4123,
+              "score": 0.707242,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 0.707242,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 41.7363,
+              "end_s": 41.9173,
+              "score": 0.67509,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 0.67509,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 50.755,
+              "end_s": 50.926,
+              "score": 0.549115,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 0.549115,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 54.5787,
+              "end_s": 54.7597,
+              "score": 0.721086,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 0.721086,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 59.7843,
+              "end_s": 59.9553,
+              "score": 0.625949,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 0.625949,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 64.4403,
+              "end_s": 64.6213,
+              "score": 0.567165,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 0.567165,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 66.1097,
+              "end_s": 66.2407,
+              "score": 0.413838,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 0.413838,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 68.69,
+              "end_s": 68.796,
+              "score": 1,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 1,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 74.7013,
+              "end_s": 74.8773,
+              "score": 0.72775,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 0.72775,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 75.938,
+              "end_s": 76.049,
+              "score": 0.988243,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 0.988243,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            }
+          ],
+          "excluded": []
+        },
+        "ai": {
+          "events": 17,
+          "events_detail": [
+            {
+              "start_s": 0.925,
+              "end_s": 2.61,
+              "score": 0.999992,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999992,
+              "ai_max_probability": 0.999992
+            },
+            {
+              "start_s": 11.515,
+              "end_s": 11.86,
+              "score": 0.99996,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.99996,
+              "ai_max_probability": 0.99996
+            },
+            {
+              "start_s": 13.755,
+              "end_s": 14.06,
+              "score": 0.999936,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999936,
+              "ai_max_probability": 0.999936
+            },
+            {
+              "start_s": 18.375,
+              "end_s": 18.86,
+              "score": 0.999964,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999964,
+              "ai_max_probability": 0.999964
+            },
+            {
+              "start_s": 24.635,
+              "end_s": 24.98,
+              "score": 0.999962,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999962,
+              "ai_max_probability": 0.999962
+            },
+            {
+              "start_s": 32.385,
+              "end_s": 33.01,
+              "score": 0.999982,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999982,
+              "ai_max_probability": 0.999982
+            },
+            {
+              "start_s": 35.155,
+              "end_s": 35.47,
+              "score": 0.999973,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999973,
+              "ai_max_probability": 0.999973
+            },
+            {
+              "start_s": 41.185,
+              "end_s": 41.93,
+              "score": 0.999976,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999976,
+              "ai_max_probability": 0.999976
+            },
+            {
+              "start_s": 44.615,
+              "end_s": 45.14,
+              "score": 0.994388,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.994388,
+              "ai_max_probability": 0.994388
+            },
+            {
+              "start_s": 50.605,
+              "end_s": 50.95,
+              "score": 0.999891,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999891,
+              "ai_max_probability": 0.999891
+            },
+            {
+              "start_s": 54.355,
+              "end_s": 54.76,
+              "score": 0.999909,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999909,
+              "ai_max_probability": 0.999909
+            },
+            {
+              "start_s": 59.295,
+              "end_s": 59.94,
+              "score": 0.99888,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.99888,
+              "ai_max_probability": 0.99888
+            },
+            {
+              "start_s": 64.245,
+              "end_s": 64.67,
+              "score": 0.999975,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999975,
+              "ai_max_probability": 0.999975
+            },
+            {
+              "start_s": 65.705,
+              "end_s": 66.29,
+              "score": 0.999987,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999987,
+              "ai_max_probability": 0.999987
+            },
+            {
+              "start_s": 67.285,
+              "end_s": 67.58,
+              "score": 0.999971,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999971,
+              "ai_max_probability": 0.999971
+            },
+            {
+              "start_s": 71.785,
+              "end_s": 72.06,
+              "score": 0.999991,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999991,
+              "ai_max_probability": 0.999991
+            },
+            {
+              "start_s": 74.305,
+              "end_s": 74.9,
+              "score": 0.99998,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.99998,
+              "ai_max_probability": 0.99998
+            }
+          ],
+          "excluded": []
+        },
+        "fusion": {
+          "events": 17,
+          "events_detail": [
+            {
+              "start_s": 0.925,
+              "end_s": 2.61,
+              "score": 0.999992,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999992,
+              "ai_max_probability": 0.999992
+            },
+            {
+              "start_s": 11.515,
+              "end_s": 11.86,
+              "score": 0.99996,
+              "enabled": true,
+              "state": "ai",
+              "source": "shared",
+              "reason": "proposta condivisa DSP + Respiro-en",
+              "dsp_score": 0.818881,
+              "ai_score": 0.99996,
+              "ai_max_probability": 0.99996
+            },
+            {
+              "start_s": 13.755,
+              "end_s": 14.06,
+              "score": 0.999936,
+              "enabled": true,
+              "state": "ai",
+              "source": "shared",
+              "reason": "proposta condivisa DSP + Respiro-en",
+              "dsp_score": 0.695012,
+              "ai_score": 0.999936,
+              "ai_max_probability": 0.999936
+            },
+            {
+              "start_s": 18.375,
+              "end_s": 18.86,
+              "score": 0.999964,
+              "enabled": true,
+              "state": "ai",
+              "source": "shared",
+              "reason": "proposta condivisa DSP + Respiro-en",
+              "dsp_score": 0.76815,
+              "ai_score": 0.999964,
+              "ai_max_probability": 0.999964
+            },
+            {
+              "start_s": 24.635,
+              "end_s": 24.98,
+              "score": 0.999962,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999962,
+              "ai_max_probability": 0.999962
+            },
+            {
+              "start_s": 32.385,
+              "end_s": 33.01,
+              "score": 0.999982,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999982,
+              "ai_max_probability": 0.999982
+            },
+            {
+              "start_s": 35.155,
+              "end_s": 35.47,
+              "score": 0.999973,
+              "enabled": true,
+              "state": "ai",
+              "source": "shared",
+              "reason": "proposta condivisa DSP + Respiro-en",
+              "dsp_score": 0.707242,
+              "ai_score": 0.999973,
+              "ai_max_probability": 0.999973
+            },
+            {
+              "start_s": 41.185,
+              "end_s": 41.93,
+              "score": 0.999976,
+              "enabled": true,
+              "state": "ai",
+              "source": "shared",
+              "reason": "proposta condivisa DSP + Respiro-en",
+              "dsp_score": 0.67509,
+              "ai_score": 0.999976,
+              "ai_max_probability": 0.999976
+            },
+            {
+              "start_s": 44.615,
+              "end_s": 45.14,
+              "score": 0.994388,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.994388,
+              "ai_max_probability": 0.994388
+            },
+            {
+              "start_s": 50.605,
+              "end_s": 50.95,
+              "score": 0.999891,
+              "enabled": true,
+              "state": "ai",
+              "source": "shared",
+              "reason": "proposta condivisa DSP + Respiro-en",
+              "dsp_score": 0.549115,
+              "ai_score": 0.999891,
+              "ai_max_probability": 0.999891
+            },
+            {
+              "start_s": 54.355,
+              "end_s": 54.76,
+              "score": 0.999909,
+              "enabled": true,
+              "state": "ai",
+              "source": "shared",
+              "reason": "proposta condivisa DSP + Respiro-en",
+              "dsp_score": 0.721086,
+              "ai_score": 0.999909,
+              "ai_max_probability": 0.999909
+            },
+            {
+              "start_s": 59.295,
+              "end_s": 59.94,
+              "score": 0.99888,
+              "enabled": true,
+              "state": "ai",
+              "source": "shared",
+              "reason": "proposta condivisa DSP + Respiro-en",
+              "dsp_score": 0.625949,
+              "ai_score": 0.99888,
+              "ai_max_probability": 0.99888
+            },
+            {
+              "start_s": 64.245,
+              "end_s": 64.67,
+              "score": 0.999975,
+              "enabled": true,
+              "state": "ai",
+              "source": "shared",
+              "reason": "proposta condivisa DSP + Respiro-en",
+              "dsp_score": 0.567165,
+              "ai_score": 0.999975,
+              "ai_max_probability": 0.999975
+            },
+            {
+              "start_s": 65.705,
+              "end_s": 66.29,
+              "score": 0.999987,
+              "enabled": true,
+              "state": "ai",
+              "source": "shared",
+              "reason": "proposta condivisa DSP + Respiro-en",
+              "dsp_score": 0.413838,
+              "ai_score": 0.999987,
+              "ai_max_probability": 0.999987
+            },
+            {
+              "start_s": 67.285,
+              "end_s": 67.58,
+              "score": 0.999971,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999971,
+              "ai_max_probability": 0.999971
+            },
+            {
+              "start_s": 71.785,
+              "end_s": 72.06,
+              "score": 0.999991,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999991,
+              "ai_max_probability": 0.999991
+            },
+            {
+              "start_s": 74.305,
+              "end_s": 74.9,
+              "score": 0.99998,
+              "enabled": true,
+              "state": "ai",
+              "source": "shared",
+              "reason": "proposta condivisa DSP + Respiro-en",
+              "dsp_score": 0.72775,
+              "ai_score": 0.99998,
+              "ai_max_probability": 0.99998
+            }
+          ],
+          "excluded": [
+            {
+              "start_s": 9.27733,
+              "end_s": 9.41333,
+              "source": "dsp",
+              "reason": "candidato solo-DSP escluso: probabilita' AI massima 0.0000 < soglia 0.0200",
+              "dsp_score": 1,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 10.3123,
+              "end_s": 10.4283,
+              "source": "dsp",
+              "reason": "candidato solo-DSP escluso: probabilita' AI massima 0.0000 < soglia 0.0200",
+              "dsp_score": 1,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 13.491,
+              "end_s": 13.612,
+              "source": "dsp",
+              "reason": "candidato solo-DSP escluso: probabilita' AI massima 0.0000 < soglia 0.0200",
+              "dsp_score": 0.718167,
+              "ai_max_probability": 5.96046e-08
+            },
+            {
+              "start_s": 20.227,
+              "end_s": 20.338,
+              "source": "dsp",
+              "reason": "candidato solo-DSP escluso: probabilita' AI massima 0.0000 < soglia 0.0200",
+              "dsp_score": 0.521986,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 68.69,
+              "end_s": 68.796,
+              "source": "dsp",
+              "reason": "candidato solo-DSP escluso: probabilita' AI massima 0.0000 < soglia 0.0200",
+              "dsp_score": 1,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 75.938,
+              "end_s": 76.049,
+              "source": "dsp",
+              "reason": "candidato solo-DSP escluso: probabilita' AI massima 0.0000 < soglia 0.0200",
+              "dsp_score": 0.988243,
+              "ai_max_probability": 0
+            }
+          ]
+        }
+      },
+      "fusion_sources": {
+        "ai": 6,
+        "shared": 11
+      },
+      "fusion_exclusive_dsp": [],
+      "ai_fusion_render_equal": true,
+      "render_sha256": {
+        "ai": "28e9b260e301b21b0e013815dae64ac8815d44d6b01fc574c06e0e3d5fa29e97",
+        "fusion": "28e9b260e301b21b0e013815dae64ac8815d44d6b01fc574c06e0e3d5fa29e97"
+      },
+      "annotation": {
+        "truth_breaths": 13,
+        "evaluation": {
+          "dsp": {
+            "tp": 12,
+            "fp": 5,
+            "fn": 1,
+            "matched_truth": 12
+          },
+          "ai": {
+            "tp": 11,
+            "fp": 6,
+            "fn": 2,
+            "matched_truth": 11
+          },
+          "fusion": {
+            "tp": 11,
+            "fp": 6,
+            "fn": 2,
+            "matched_truth": 11
+          }
+        }
+      }
+    },
+    "1921": {
+      "file": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\input\\01-261015_1921.wav",
+      "methods": {
+        "dsp": {
+          "events": 4,
+          "events_detail": [
+            {
+              "start_s": 15.9967,
+              "end_s": 16.1627,
+              "score": 0.877654,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 0.877654,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 19.3363,
+              "end_s": 19.4623,
+              "score": 0.777263,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 0.777263,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 24.0237,
+              "end_s": 24.1697,
+              "score": 1,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 1,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 27.059,
+              "end_s": 27.2,
+              "score": 0.548825,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 0.548825,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            }
+          ],
+          "excluded": []
+        },
+        "ai": {
+          "events": 5,
+          "events_detail": [
+            {
+              "start_s": 0.825,
+              "end_s": 1.2,
+              "score": 0.995357,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.995357,
+              "ai_max_probability": 0.995357
+            },
+            {
+              "start_s": 15.515,
+              "end_s": 16.19,
+              "score": 0.999712,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999712,
+              "ai_max_probability": 0.999712
+            },
+            {
+              "start_s": 19.195,
+              "end_s": 19.53,
+              "score": 0.999215,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999215,
+              "ai_max_probability": 0.999215
+            },
+            {
+              "start_s": 26.535,
+              "end_s": 27.3,
+              "score": 0.999979,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999979,
+              "ai_max_probability": 0.999979
+            },
+            {
+              "start_s": 30.705,
+              "end_s": 31.47,
+              "score": 0.999981,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999981,
+              "ai_max_probability": 0.999981
+            }
+          ],
+          "excluded": []
+        },
+        "fusion": {
+          "events": 5,
+          "events_detail": [
+            {
+              "start_s": 0.825,
+              "end_s": 1.2,
+              "score": 0.995357,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.995357,
+              "ai_max_probability": 0.995357
+            },
+            {
+              "start_s": 15.515,
+              "end_s": 16.19,
+              "score": 0.999712,
+              "enabled": true,
+              "state": "ai",
+              "source": "shared",
+              "reason": "proposta condivisa DSP + Respiro-en",
+              "dsp_score": 0.877654,
+              "ai_score": 0.999712,
+              "ai_max_probability": 0.999712
+            },
+            {
+              "start_s": 19.195,
+              "end_s": 19.53,
+              "score": 0.999215,
+              "enabled": true,
+              "state": "ai",
+              "source": "shared",
+              "reason": "proposta condivisa DSP + Respiro-en",
+              "dsp_score": 0.777263,
+              "ai_score": 0.999215,
+              "ai_max_probability": 0.999215
+            },
+            {
+              "start_s": 26.535,
+              "end_s": 27.3,
+              "score": 0.999979,
+              "enabled": true,
+              "state": "ai",
+              "source": "shared",
+              "reason": "proposta condivisa DSP + Respiro-en",
+              "dsp_score": 0.548825,
+              "ai_score": 0.999979,
+              "ai_max_probability": 0.999979
+            },
+            {
+              "start_s": 30.705,
+              "end_s": 31.47,
+              "score": 0.999981,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999981,
+              "ai_max_probability": 0.999981
+            }
+          ],
+          "excluded": [
+            {
+              "start_s": 24.0237,
+              "end_s": 24.1697,
+              "source": "dsp",
+              "reason": "candidato solo-DSP escluso: probabilita' AI massima 0.0000 < soglia 0.0200",
+              "dsp_score": 1,
+              "ai_max_probability": 0
+            }
+          ]
+        }
+      },
+      "fusion_sources": {
+        "ai": 2,
+        "shared": 3
+      },
+      "fusion_exclusive_dsp": [],
+      "ai_fusion_render_equal": true,
+      "render_sha256": {
+        "ai": "4be7a4ba369d3efe5f96228f80f4210142e3e0d14541f0fa7132041b214ece90",
+        "fusion": "4be7a4ba369d3efe5f96228f80f4210142e3e0d14541f0fa7132041b214ece90"
+      },
+      "annotation": {
+        "truth_breaths": 6,
+        "evaluation": {
+          "dsp": {
+            "tp": 1,
+            "fp": 3,
+            "fn": 5,
+            "matched_truth": 1
+          },
+          "ai": {
+            "tp": 3,
+            "fp": 2,
+            "fn": 3,
+            "matched_truth": 3
+          },
+          "fusion": {
+            "tp": 3,
+            "fp": 2,
+            "fn": 3,
+            "matched_truth": 3
+          }
+        }
+      }
+    },
+    "1922": {
+      "file": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\input\\01-261015_1922.wav",
+      "methods": {
+        "dsp": {
+          "events": 12,
+          "events_detail": [
+            {
+              "start_s": 14.2057,
+              "end_s": 14.3317,
+              "score": 0.980052,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 0.980052,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 16.3327,
+              "end_s": 16.4587,
+              "score": 1,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 1,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 28.419,
+              "end_s": 28.53,
+              "score": 1,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 1,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 30.2957,
+              "end_s": 30.4767,
+              "score": 0.991923,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 0.991923,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 32.611,
+              "end_s": 32.792,
+              "score": 0.700841,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 0.700841,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 33.0953,
+              "end_s": 33.2663,
+              "score": 0.995526,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 0.995526,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 38.451,
+              "end_s": 38.612,
+              "score": 0.607488,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 0.607488,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 40.2963,
+              "end_s": 40.4023,
+              "score": 0.868224,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 0.868224,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 55.5913,
+              "end_s": 55.6973,
+              "score": 1,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 1,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 62.1257,
+              "end_s": 62.2317,
+              "score": 0.34535,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 0.34535,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 62.6697,
+              "end_s": 62.7757,
+              "score": 0.891167,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 0.891167,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 65.3363,
+              "end_s": 65.5073,
+              "score": 0.708694,
+              "enabled": true,
+              "state": "proposed",
+              "source": "dsp",
+              "reason": "",
+              "dsp_score": 0.708694,
+              "ai_score": 0,
+              "ai_max_probability": 0
+            }
+          ],
+          "excluded": []
+        },
+        "ai": {
+          "events": 11,
+          "events_detail": [
+            {
+              "start_s": 0.805,
+              "end_s": 2.06,
+              "score": 0.999984,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999984,
+              "ai_max_probability": 0.999984
+            },
+            {
+              "start_s": 6.325,
+              "end_s": 6.58,
+              "score": 0.99997,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.99997,
+              "ai_max_probability": 0.99997
+            },
+            {
+              "start_s": 15.325,
+              "end_s": 15.63,
+              "score": 0.999906,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999906,
+              "ai_max_probability": 0.999906
+            },
+            {
+              "start_s": 30.265,
+              "end_s": 30.58,
+              "score": 0.999457,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999457,
+              "ai_max_probability": 0.999457
+            },
+            {
+              "start_s": 33.025,
+              "end_s": 33.36,
+              "score": 0.855809,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.855809,
+              "ai_max_probability": 0.855809
+            },
+            {
+              "start_s": 38.265,
+              "end_s": 38.65,
+              "score": 0.878746,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.878746,
+              "ai_max_probability": 0.878746
+            },
+            {
+              "start_s": 42.905,
+              "end_s": 43.34,
+              "score": 0.996012,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.996012,
+              "ai_max_probability": 0.996012
+            },
+            {
+              "start_s": 59.125,
+              "end_s": 59.38,
+              "score": 0.999911,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999911,
+              "ai_max_probability": 0.999911
+            },
+            {
+              "start_s": 61.885,
+              "end_s": 62.25,
+              "score": 0.999942,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999942,
+              "ai_max_probability": 0.999942
+            },
+            {
+              "start_s": 65.115,
+              "end_s": 65.56,
+              "score": 0.992858,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.992858,
+              "ai_max_probability": 0.992858
+            },
+            {
+              "start_s": 68.665,
+              "end_s": 69.0318,
+              "score": 0.846394,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.846394,
+              "ai_max_probability": 0.846394
+            }
+          ],
+          "excluded": []
+        },
+        "fusion": {
+          "events": 11,
+          "events_detail": [
+            {
+              "start_s": 0.805,
+              "end_s": 2.06,
+              "score": 0.999984,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999984,
+              "ai_max_probability": 0.999984
+            },
+            {
+              "start_s": 6.325,
+              "end_s": 6.58,
+              "score": 0.99997,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.99997,
+              "ai_max_probability": 0.99997
+            },
+            {
+              "start_s": 15.325,
+              "end_s": 15.63,
+              "score": 0.999906,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999906,
+              "ai_max_probability": 0.999906
+            },
+            {
+              "start_s": 30.265,
+              "end_s": 30.58,
+              "score": 0.999457,
+              "enabled": true,
+              "state": "ai",
+              "source": "shared",
+              "reason": "proposta condivisa DSP + Respiro-en",
+              "dsp_score": 0.991923,
+              "ai_score": 0.999457,
+              "ai_max_probability": 0.999457
+            },
+            {
+              "start_s": 33.025,
+              "end_s": 33.36,
+              "score": 0.855809,
+              "enabled": true,
+              "state": "ai",
+              "source": "shared",
+              "reason": "proposta condivisa DSP + Respiro-en",
+              "dsp_score": 0.995526,
+              "ai_score": 0.855809,
+              "ai_max_probability": 0.855809
+            },
+            {
+              "start_s": 38.265,
+              "end_s": 38.65,
+              "score": 0.878746,
+              "enabled": true,
+              "state": "ai",
+              "source": "shared",
+              "reason": "proposta condivisa DSP + Respiro-en",
+              "dsp_score": 0.607488,
+              "ai_score": 0.878746,
+              "ai_max_probability": 0.878746
+            },
+            {
+              "start_s": 42.905,
+              "end_s": 43.34,
+              "score": 0.996012,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.996012,
+              "ai_max_probability": 0.996012
+            },
+            {
+              "start_s": 59.125,
+              "end_s": 59.38,
+              "score": 0.999911,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.999911,
+              "ai_max_probability": 0.999911
+            },
+            {
+              "start_s": 61.885,
+              "end_s": 62.25,
+              "score": 0.999942,
+              "enabled": true,
+              "state": "ai",
+              "source": "shared",
+              "reason": "proposta condivisa DSP + Respiro-en",
+              "dsp_score": 0.34535,
+              "ai_score": 0.999942,
+              "ai_max_probability": 0.999942
+            },
+            {
+              "start_s": 65.115,
+              "end_s": 65.56,
+              "score": 0.992858,
+              "enabled": true,
+              "state": "ai",
+              "source": "shared",
+              "reason": "proposta condivisa DSP + Respiro-en",
+              "dsp_score": 0.708694,
+              "ai_score": 0.992858,
+              "ai_max_probability": 0.992858
+            },
+            {
+              "start_s": 68.665,
+              "end_s": 69.0318,
+              "score": 0.846394,
+              "enabled": true,
+              "state": "ai",
+              "source": "ai",
+              "reason": "proposta solo Respiro-en",
+              "dsp_score": 0,
+              "ai_score": 0.846394,
+              "ai_max_probability": 0.846394
+            }
+          ],
+          "excluded": [
+            {
+              "start_s": 14.2057,
+              "end_s": 14.3317,
+              "source": "dsp",
+              "reason": "candidato solo-DSP escluso: probabilita' AI massima 0.0000 < soglia 0.0200",
+              "dsp_score": 0.980052,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 16.3327,
+              "end_s": 16.4587,
+              "source": "dsp",
+              "reason": "candidato solo-DSP escluso: probabilita' AI massima 0.0000 < soglia 0.0200",
+              "dsp_score": 1,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 28.419,
+              "end_s": 28.53,
+              "source": "dsp",
+              "reason": "candidato solo-DSP escluso: probabilita' AI massima 0.0000 < soglia 0.0200",
+              "dsp_score": 1,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 32.611,
+              "end_s": 32.792,
+              "source": "dsp",
+              "reason": "candidato solo-DSP escluso: probabilita' AI massima 0.0000 < soglia 0.0200",
+              "dsp_score": 0.700841,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 40.2963,
+              "end_s": 40.4023,
+              "source": "dsp",
+              "reason": "candidato solo-DSP escluso: probabilita' AI massima 0.0000 < soglia 0.0200",
+              "dsp_score": 0.868224,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 55.5913,
+              "end_s": 55.6973,
+              "source": "dsp",
+              "reason": "candidato solo-DSP escluso: probabilita' AI massima 0.0000 < soglia 0.0200",
+              "dsp_score": 1,
+              "ai_max_probability": 0
+            },
+            {
+              "start_s": 62.6697,
+              "end_s": 62.7757,
+              "source": "dsp",
+              "reason": "candidato solo-DSP escluso: probabilita' AI massima 0.0000 < soglia 0.0200",
+              "dsp_score": 0.891167,
+              "ai_max_probability": 0
+            }
+          ]
+        }
+      },
+      "fusion_sources": {
+        "ai": 6,
+        "shared": 5
+      },
+      "fusion_exclusive_dsp": [],
+      "ai_fusion_render_equal": true,
+      "render_sha256": {
+        "ai": "36229b390dd5d7191634079f8d122602e03a953f64f2fd88786834394d836d1c",
+        "fusion": "36229b390dd5d7191634079f8d122602e03a953f64f2fd88786834394d836d1c"
+      },
+      "annotation": {
+        "truth_breaths": 9,
+        "evaluation": {
+          "dsp": {
+            "tp": 2,
+            "fp": 10,
+            "fn": 7,
+            "matched_truth": 2
+          },
+          "ai": {
+            "tp": 7,
+            "fp": 4,
+            "fn": 2,
+            "matched_truth": 7
+          },
+          "fusion": {
+            "tp": 7,
+            "fp": 4,
+            "fn": 2,
+            "matched_truth": 7
+          }
+        }
+      }
+    }
+  }
+}

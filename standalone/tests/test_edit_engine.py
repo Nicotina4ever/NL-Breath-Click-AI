@@ -15,6 +15,9 @@ import tempfile
 import numpy as np
 import soundfile as sf
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from riff_strict import parse as parse_riff
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CLI = os.path.join(ROOT, "build", "bin", "Release", "bc_studio_cli.exe")
 GEN = os.path.join(ROOT, "build", "bin", "Release", "bc_cli.exe")
@@ -50,10 +53,11 @@ def make_plan(path, sr, frames, events, markers=None, fade_ms=0.0):
     json.dump(plan, open(os.path.join(os.path.dirname(path), "plan.json"), "w"), indent=2)
 
 
-def event(start, end, mode, approved=True, keep=0.5, fade=0.0):
+def event(start, end, mode, approved=True, keep=0.5, fade=0.0, margin_ms=0.0):
     return {"start": start, "end": end, "score": 0.8, "enabled": True,
             "approved": approved, "state": "manual", "mode": mode,
-            "keep_fraction": keep, "fade_ms": fade}
+            "keep_fraction": keep, "fade_ms": fade,
+            "safety_margin_ms": margin_ms}
 
 
 def report_for(outdir):
@@ -110,6 +114,9 @@ def main():
         assert report["edited_frames"] == frames - expected_removed, report
         out, out_sr = sf.read(output_wav(outdir), dtype="int16")
         assert out_sr == sr
+        chunks = parse_riff(output_wav(outdir))
+        assert chunks[0][0] == "fmt ", chunks
+        assert chunks[-1][0] == "data", chunks
         kept = []
         cursor = 0
         for e in events:
@@ -153,6 +160,51 @@ def main():
         assert report["removed_samples"] == expected_half, report
         assert sha(source) == original_hash
         print("OK dimezza 50%, durata, sorgente invariata")
+
+        # Percentuali 25/50/75: la percentuale e' la frazione del nucleo
+        # tagliabile che resta, quindi la rimozione e' (1-p)*core.
+        for percent in (0.25, 0.50, 0.75):
+            pct_events = [dict(e) for e in half_events]
+            for e in pct_events:
+                e["keep_fraction"] = percent
+            make_plan(source, sr, frames, pct_events)
+            outdir = os.path.join(temp, f"pct_{int(percent * 100)}")
+            run(CLI, "edit", source, "--out-dir", outdir, "--plan",
+                os.path.join(temp, "plan.json"))
+            report = report_for(outdir)
+            expected = 0
+            for e in pct_events:
+                core = e["end"] - e["start"]
+                expected += core - int(round(core * percent))
+            assert report["removed_samples"] == expected, (percent, report)
+            print(f"OK dimezza {int(percent * 100)}%: rimossi {expected} campioni")
+
+        # Margine di sicurezza: il taglio non tocca i primi/ultimi margin ms.
+        margin_ms = 10.0
+        margin_frames = int(round(margin_ms * sr / 1000.0))
+        margin_events = [dict(e) for e in events[:1]]
+        margin_events[0]["safety_margin_ms"] = margin_ms
+        make_plan(source, sr, frames, margin_events)
+        outdir = os.path.join(temp, "margin")
+        run(CLI, "edit", source, "--out-dir", outdir, "--plan",
+            os.path.join(temp, "plan.json"))
+        report = report_for(outdir)
+        core = margin_events[0]["end"] - margin_events[0]["start"] - 2 * margin_frames
+        assert report["removed_samples"] == core, report
+        assert report["operations"][0]["safety_margin_samples"] == margin_frames, report
+        print("OK margine di sicurezza e formula Taglia")
+
+        # Respiro piu' breve del margine: non deve essere tagliato.
+        short = event(1000, 1000 + 2 * margin_frames - 4, "cut",
+                      margin_ms=margin_ms)
+        make_plan(source, sr, frames, [short])
+        outdir = os.path.join(temp, "short")
+        run(CLI, "edit", source, "--out-dir", outdir, "--plan",
+            os.path.join(temp, "plan.json"))
+        report = report_for(outdir)
+        assert report["removed_samples"] == 0, report
+        assert report["rejected_events"] == 1, report
+        print("OK respiro piu' breve del margine non tagliato")
 
         # Crossfade: con fade 10 ms il raccordo non deve produrre un salto
         # maggiore di un click sintetico; si misura il massimo salto attorno
@@ -213,8 +265,11 @@ def main():
                 data = payload
             pos += 8 + size + (size & 1)
         bext = (b"BWF-TEST-" + b"0" * 40).ljust(602, b"\0")
+        cue = b"\0\0\0\0" + b"\0" * 24  # cue point fittizio: non va ricopiato
+        junk = b"JUNK-TEST-" + b"0" * 4
         body = b"WAVE"
-        for cid, payload in ((b"bext", bext), (b"fmt ", fmt), (b"data", data)):
+        for cid, payload in ((b"bext", bext), (b"fmt ", fmt), (b"junk", junk),
+                             (b"cue ", cue), (b"data", data)):
             body += cid + struct.pack("<I", len(payload)) + payload
             if len(payload) & 1:
                 body += b"\0"
@@ -229,6 +284,23 @@ def main():
         assert b"bext" in outraw
         assert bext[:40] in outraw
         assert sha(bwf) == bwf_hash
+        bwf_chunks = parse_riff(bwf)
+        out_chunks = parse_riff(output_wav(outdir))
+        assert bwf_chunks[0][0] == "bext", bwf_chunks
+        assert out_chunks[0][0] == "bext", out_chunks
+        assert "bext" in [c[0] for c in out_chunks]
+        # data PCM16 pari: nessun padding necessario; per PCM24 mono il test
+        # del padding e' in test_studio_pipeline.py.
+        assert os.path.getsize(output_wav(outdir)) > 0
+        assert "cue " not in [c[0] for c in out_chunks]
+        assert "junk" in [c[0] for c in out_chunks]
+        edit_json = json.load(open(os.path.join(
+            outdir, [n for n in os.listdir(outdir) if n.endswith(".edit.json")][0]),
+            encoding="utf-8"))
+        notes = {c["id"]: c["note"] for c in edit_json["wav_chunks"]}
+        assert "cue " in notes, notes
+        assert "non piu' validi" in notes["cue "], notes
+        assert edit_json["wav_padding"] in (True, False)
         print("OK chunk BWF conservato, sorgente invariata")
 
         print("EDIT ENGINE TEST OK")

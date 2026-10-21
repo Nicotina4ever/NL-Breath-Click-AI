@@ -1,5 +1,14 @@
 # STATO DEL PROGETTO — 18 ottobre 2026
 
+> **Aggiornamento 21/10/2026 — correzioni audit.** Revisione end-to-end del
+> 1919 con rifiuto a 10,036 s verificata campione per campione via TimeMap;
+> piano/sessione reali per 1919 e 2209; Taglia/Dimezza con margine e
+> percentuali 25/50/75 documentate; writer RIFF con padding e ordine chunk,
+> cue/smpl/PEAK scartati e bext preservato; report fusione con provenienza
+> (nessun contributo esclusivo DSP sui file valutati, fusione sperimentale);
+> batch revisionato solo da piani. 16/16 test CTest. REAPER P1 resta
+> congelato.
+
 > **Aggiornamento 21/10/2026 — revisione e tre modalità.** BreathClick Studio
 > ora ha revisione obbligatoria (proposti non approvati), EditPlan schema 2,
 > TimeMap, Attenua/Taglia/Dimezza, anteprima e applicazione con conservazione

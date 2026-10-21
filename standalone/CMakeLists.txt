@@ -113,6 +113,24 @@ if(BC_PYTHON_EXECUTABLE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_studi
     set_tests_properties(bc_studio_pipeline_formats PROPERTIES
         WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
         TIMEOUT 600)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_review_end_to_end.py" AND
+       EXISTS "K:/AI/Auto_Editing/AI_Fiati/_lavoro/breathclick_studio/2026-10-21/input/1919.wav")
+        add_test(NAME bc_studio_review_e2e
+            COMMAND "${BC_PYTHON_EXECUTABLE}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_review_end_to_end.py")
+        set_tests_properties(bc_studio_review_e2e PROPERTIES
+            WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+            TIMEOUT 600)
+    endif()
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_batch_review.py" AND
+       EXISTS "K:/AI/Auto_Editing/AI_Fiati/_lavoro/breathclick_studio/2026-10-21/input/1919.wav")
+        add_test(NAME bc_studio_batch_review
+            COMMAND "${BC_PYTHON_EXECUTABLE}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_batch_review.py")
+        set_tests_properties(bc_studio_batch_review PROPERTIES
+            WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+            TIMEOUT 600)
+    endif()
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_edit_engine.py")
         add_test(NAME bc_studio_edit_engine
             COMMAND "${BC_PYTHON_EXECUTABLE}"

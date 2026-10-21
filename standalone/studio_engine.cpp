@@ -258,6 +258,7 @@ bool analyzeFile(const std::string& path, const Settings& settings,
     }
     analysis->detector = detectorMode;
     analysis->events.clear();
+    analysis->excludedEvents.clear();
 
     const std::vector<float> mono = buffer.toMono();
     const double preFrames = settings.prePadMs * buffer.sampleRate / 1000.0;
@@ -303,6 +304,8 @@ bool analyzeFile(const std::string& path, const Settings& settings,
             event.score = detection.peakScore;
             event.enabled = true;
             event.state = "proposed";
+            event.source = "dsp";
+            event.dspScore = detection.peakScore;
             dspEvents.push_back(event);
         }
     }
@@ -334,6 +337,9 @@ bool analyzeFile(const std::string& path, const Settings& settings,
             event.score = ai.score;
             event.enabled = true;
             event.state = "ai";
+            event.source = "ai";
+            event.aiScore = ai.score;
+            event.aiMaxProbability = ai.score;
             aiEvents.push_back(event);
         }
     }
@@ -343,40 +349,78 @@ bool analyzeFile(const std::string& path, const Settings& settings,
     } else if (detectorMode == "ai") {
         analysis->events = std::move(aiEvents);
     } else {
-        // Fusione: si parte dalle proposte AI e si aggiungono i candidati DSP
-        // che non hanno una sovrapposizione forte. L'utente corregge comunque.
+        // Fusione tracciabile: ogni evento dichiara se viene da AI, DSP o da
+        // entrambi. Un candidato solo-DSP entra solo con supporto AI minimo;
+        // altrimenti finisce in excludedEvents con il motivo.
         analysis->events = aiEvents;
-        for (const Event& candidate : dspEvents) {
-            bool overlaps = false;
-            for (const Event& accepted : analysis->events) {
+        for (const Event& sourceCandidate : dspEvents) {
+            Event candidate = sourceCandidate;
+            int sharedIndex = -1;
+            int64_t bestOverlap = 0;
+            for (size_t i = 0; i < analysis->events.size(); ++i) {
+                const Event& accepted = analysis->events[i];
                 const int64_t from = std::max(candidate.startSample, accepted.startSample);
                 const int64_t to = std::min(candidate.endSample, accepted.endSample);
-                if (to > from) {
-                    const int64_t overlap = to - from;
-                    const int64_t smaller = std::min(candidate.endSample - candidate.startSample,
-                                                     accepted.endSample - accepted.startSample);
-                    if (smaller > 0 && overlap * 2 >= smaller) {
-                        overlaps = true;
-                        break;
-                    }
+                if (to <= from) continue;
+                const int64_t overlap = to - from;
+                const int64_t smaller = std::min(candidate.endSample - candidate.startSample,
+                                                 accepted.endSample - accepted.startSample);
+                if (smaller > 0 && overlap * 2 >= smaller && overlap > bestOverlap) {
+                    bestOverlap = overlap;
+                    sharedIndex = static_cast<int>(i);
                 }
             }
-            if (!overlaps && !aiProbabilities.empty()) {
+            if (sharedIndex >= 0) {
+                Event& shared = analysis->events[static_cast<size_t>(sharedIndex)];
+                shared.source = "shared";
+                shared.dspScore = candidate.score;
+                shared.aiScore = shared.aiScore > 0.0f ? shared.aiScore : shared.score;
+                shared.reason = "proposta condivisa DSP + Respiro-en";
+                continue;
+            }
+            float maxProbability = 0.0f;
+            if (!aiProbabilities.empty()) {
                 const int64_t startFrame = candidate.startSample * 100 / buffer.sampleRate;
                 const int64_t endFrame = candidate.endSample * 100 / buffer.sampleRate;
-                float maxProbability = 0.0f;
                 for (int64_t frame = std::max<int64_t>(0, startFrame);
                      frame < std::min<int64_t>(static_cast<int64_t>(aiProbabilities.size()), endFrame);
                      ++frame) {
                     maxProbability = std::max(maxProbability,
                         aiProbabilities[static_cast<size_t>(frame)]);
                 }
-                if (maxProbability < settings.fusionAiFloor) overlaps = true;
             }
-            if (!overlaps) analysis->events.push_back(candidate);
+            candidate.aiMaxProbability = maxProbability;
+            if (!aiProbabilities.empty() && maxProbability < settings.fusionAiFloor) {
+                Event excluded = candidate;
+                excluded.enabled = false;
+                excluded.approved = false;
+                excluded.state = "excluded";
+                char reason[256] = {};
+                std::snprintf(reason, sizeof(reason),
+                    "candidato solo-DSP escluso: probabilita' AI massima %.4f < soglia %.4f",
+                    maxProbability, settings.fusionAiFloor);
+                excluded.reason = reason;
+                analysis->excludedEvents.push_back(excluded);
+            } else {
+                candidate.source = "dsp";
+                char reason[256] = {};
+                std::snprintf(reason, sizeof(reason),
+                    "candidato solo-DSP accettato: probabilita' AI massima %.4f >= soglia %.4f",
+                    maxProbability, settings.fusionAiFloor);
+                candidate.reason = reason;
+                analysis->events.push_back(candidate);
+            }
         }
     }
 
+    for (Event& event : analysis->events) {
+        if (event.source == "ai") {
+            event.reason = "proposta solo Respiro-en";
+        } else if (event.source.empty()) {
+            event.source = detectorMode == "ai" ? "ai" : "dsp";
+            event.reason = detectorMode == "ai" ? "proposta Respiro-en" : "proposta DSP";
+        }
+    }
     std::sort(analysis->events.begin(), analysis->events.end(),
               [](const Event& a, const Event& b) { return a.startSample < b.startSample; });
 
@@ -461,6 +505,57 @@ void applyEventGain(AudioBuffer& audio, const Event& event, float reductionDb) {
     }
 }
 
+struct PlannedRemoval {
+    bool valid = false;
+    int64_t removeStart = 0;
+    int64_t removeEnd = 0;
+    int64_t marginFrames = 0;
+    int64_t coreSamples = 0;
+    std::string note;
+};
+
+PlannedRemoval planRemoval(const Event& event, int sampleRate) {
+    PlannedRemoval removal;
+    const int64_t length = event.endSample - event.startSample;
+    if (length <= 0) {
+        removal.note = "intervallo vuoto";
+        return removal;
+    }
+    const int64_t margin = std::max<int64_t>(0, static_cast<int64_t>(
+        std::llround(event.safetyMarginMs * sampleRate / 1000.0)));
+    const int64_t effectiveMargin = std::min<int64_t>(margin, length / 2);
+    const int64_t coreStart = event.startSample + effectiveMargin;
+    const int64_t coreEnd = event.endSample - effectiveMargin;
+    const int64_t coreLength = coreEnd - coreStart;
+    removal.marginFrames = effectiveMargin;
+    removal.coreSamples = std::max<int64_t>(0, coreLength);
+    if (coreLength <= 0) {
+        removal.note = "respiro piu' breve dei margini di sicurezza: nessun taglio";
+        return removal;
+    }
+    if (event.mode == EditMode::Cut) {
+        removal.removeStart = coreStart;
+        removal.removeEnd = coreEnd;
+        removal.valid = true;
+        return removal;
+    }
+    if (event.mode == EditMode::Halve) {
+        const double fraction = std::max(0.0, std::min(1.0, event.keepFraction));
+        int64_t removeLength = static_cast<int64_t>(
+            std::llround(static_cast<double>(coreLength) * (1.0 - fraction)));
+        removeLength = std::max<int64_t>(0, std::min<int64_t>(coreLength, removeLength));
+        if (removeLength <= 0) {
+            removal.note = "percentuale conservata 100%: nessun taglio";
+            return removal;
+        }
+        removal.removeStart = coreStart + (coreLength - removeLength) / 2;
+        removal.removeEnd = removal.removeStart + removeLength;
+        removal.valid = true;
+        return removal;
+    }
+    return removal;
+}
+
 } // namespace
 
 bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
@@ -534,20 +629,10 @@ bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
     // Le operazioni di timeline sono pianificate prima e applicate da destra
     // a sinistra: gli intervalli a sinistra mantengono le coordinate originali.
     for (auto it = timeEvents.rbegin(); it != timeEvents.rend(); ++it) {
-        const Event& event = *it;
-        int64_t removeStart = event.startSample;
-        int64_t removeEnd = event.endSample;
-        if (event.mode == EditMode::Halve) {
-            const int64_t length = event.endSample - event.startSample;
-            const int64_t keep = static_cast<int64_t>(std::llround(length * event.keepFraction));
-            const int64_t head = keep / 2;
-            const int64_t tail = keep - head;
-            removeStart = event.startSample + head;
-            removeEnd = event.endSample - tail;
-        }
-        if (removeEnd > removeStart) {
-            subtractRange(kept, removeStart, removeEnd);
-            removedTotal += removeEnd - removeStart;
+        const PlannedRemoval removal = planRemoval(*it, original.sampleRate);
+        if (removal.valid && removal.removeEnd > removal.removeStart) {
+            subtractRange(kept, removal.removeStart, removal.removeEnd);
+            removedTotal += removal.removeEnd - removal.removeStart;
         }
     }
 
@@ -610,23 +695,20 @@ bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
     }
 
     for (const Event& event : timeEvents) {
-        int64_t removeStart = event.startSample;
-        int64_t removeEnd = event.endSample;
-        if (event.mode == EditMode::Halve) {
-            const int64_t length = event.endSample - event.startSample;
-            const int64_t keep = static_cast<int64_t>(std::llround(length * event.keepFraction));
-            const int64_t head = keep / 2;
-            const int64_t tail = keep - head;
-            removeStart = event.startSample + head;
-            removeEnd = event.endSample - tail;
-        }
+        const PlannedRemoval removal = planRemoval(event, original.sampleRate);
         EditOperationResult operation;
         operation.event = event;
-        operation.removedSamples = std::max<int64_t>(0, removeEnd - removeStart);
+        operation.removedSamples = removal.valid ?
+            std::max<int64_t>(0, removal.removeEnd - removal.removeStart) : 0;
+        operation.safetyMarginSamples = removal.marginFrames;
         operation.editedStart = result->map.mapOriginal(event.startSample);
-        operation.applied = true;
+        operation.fadeFrames = static_cast<int64_t>(
+            std::llround(plan.settings.fadeMs * original.sampleRate / 1000.0));
+        operation.applied = removal.valid;
+        operation.note = removal.note;
         result->operations.push_back(operation);
-        ++result->appliedEvents;
+        if (removal.valid) ++result->appliedEvents;
+        else ++result->rejectedEvents;
     }
 
     for (const TimelineMarker& marker : plan.markers) {
@@ -763,7 +845,8 @@ bool processFile(const std::string& inputPath,
     applyAttenuation(processed, analysis.events, settings);
 
     const WavFormat format = chooseFormat(info);
-    if (!writeWavWithMetadata(inputPath, outputFs.u8string(), processed, format, error)) return false;
+    if (!writeWavWithMetadata(inputPath, outputFs.u8string(), processed, format, error,
+                              &report->wav)) return false;
 
     report->analysis = analysis;
     report->outputPath = outputFs.u8string();
@@ -1085,11 +1168,55 @@ void encodeStudioSample(unsigned char* out, float value, int bits, bool isFloat)
 
 } // namespace
 
+struct RiffChunk {
+    char id[4] = {};
+    uint32_t size = 0;
+    std::vector<unsigned char> data;
+};
+
+bool timingSensitiveChunk(const char* id, std::string* reason) {
+    const std::string name(id, 4);
+    if (name == "cue ") {
+        if (reason) *reason = "cue point con offset campione non piu' validi";
+        return true;
+    }
+    if (name == "smpl") {
+        if (reason) *reason = "loop point con offset campione non piu' validi";
+        return true;
+    }
+    if (name == "inst") {
+        if (reason) *reason = "strumento con riferimenti a campioni";
+        return true;
+    }
+    if (name == "PEAK") {
+        if (reason) *reason = "peak chunk con offset campione non piu' validi";
+        return true;
+    }
+    return false;
+}
+
+void writeBytes(std::ofstream& out, const void* data, size_t bytes) {
+    out.write(static_cast<const char*>(data), static_cast<std::streamsize>(bytes));
+}
+
+void writeChunkHeader(std::ofstream& out, const char* id, uint32_t size) {
+    out.write(id, 4);
+    writeLe32(out, size);
+}
+
+void padChunk(std::ofstream& out, uint32_t size, bool* padded) {
+    if ((size & 1u) == 0) return;
+    const unsigned char zero = 0;
+    writeBytes(out, &zero, 1);
+    if (padded) *padded = true;
+}
+
 bool writeWavWithMetadata(const std::string& sourcePath,
                           const std::string& outputPath,
                           const AudioBuffer& audio,
                           WavFormat format,
-                          std::string* error) {
+                          std::string* error,
+                          WavWriteReport* report) {
     const int bits = format == WavFormat::Pcm16 ? 16 : (format == WavFormat::Pcm24 ? 24 : 32);
     const bool isFloat = format == WavFormat::Float32;
     const int channels = std::max(1, audio.channels);
@@ -1103,30 +1230,37 @@ bool writeWavWithMetadata(const std::string& sourcePath,
         return false;
     }
 
-    std::vector<unsigned char> metadata;
+    std::vector<RiffChunk> sourceChunks;
+    bool sourceHasFmt = false;
+    bool sourceHasData = false;
     std::ifstream source(std::filesystem::u8path(sourcePath), std::ios::binary);
     if (source) {
-        std::vector<unsigned char> header(12);
-        source.read(reinterpret_cast<char*>(header.data()), 12);
-        if (source && std::memcmp(header.data(), "RIFF", 4) == 0 &&
-            std::memcmp(header.data() + 8, "WAVE", 4) == 0) {
+        unsigned char header[12] = {};
+        source.read(reinterpret_cast<char*>(header), 12);
+        if (source && std::memcmp(header, "RIFF", 4) == 0 &&
+            std::memcmp(header + 8, "WAVE", 4) == 0) {
             while (source) {
-                unsigned char chunk[8] = {};
-                source.read(reinterpret_cast<char*>(chunk), 8);
+                unsigned char chunkHeader[8] = {};
+                source.read(reinterpret_cast<char*>(chunkHeader), 8);
                 if (source.gcount() != 8) break;
-                const uint32_t size = readLe32(chunk + 4);
-                if (std::memcmp(chunk, "fmt ", 4) == 0 ||
-                    std::memcmp(chunk, "data", 4) == 0 ||
-                    std::memcmp(chunk, "JUNK", 4) == 0) {
-                    source.seekg(static_cast<std::streamoff>(size + (size & 1u)),
-                                 std::ios::cur);
-                    continue;
+                const uint32_t size = readLe32(chunkHeader + 4);
+                if (size > 0x7FFFFFFFu) break;
+                RiffChunk chunk;
+                std::memcpy(chunk.id, chunkHeader, 4);
+                chunk.size = size;
+                chunk.data.resize(size);
+                if (size > 0) {
+                    source.read(reinterpret_cast<char*>(chunk.data.data()), size);
+                    if (!source) break;
                 }
-                metadata.insert(metadata.end(), chunk, chunk + 8);
-                const size_t start = metadata.size();
-                metadata.resize(start + size + (size & 1u), 0);
-                source.read(reinterpret_cast<char*>(metadata.data() + start), size);
-                if (!source) break;
+                if (size & 1u) {
+                    char pad = 0;
+                    source.read(&pad, 1);
+                    if (!source) break;
+                }
+                if (std::memcmp(chunk.id, "fmt ", 4) == 0) sourceHasFmt = true;
+                if (std::memcmp(chunk.id, "data", 4) == 0) sourceHasData = true;
+                sourceChunks.push_back(std::move(chunk));
             }
         }
     }
@@ -1136,42 +1270,132 @@ bool writeWavWithMetadata(const std::string& sourcePath,
         if (error) *error = "impossibile scrivere il WAV di uscita";
         return false;
     }
+
+    if (report) {
+        report->sourceChunks.clear();
+        report->writtenChunks.clear();
+        report->dataPadding = false;
+        report->riffSizePatched = false;
+        for (const RiffChunk& chunk : sourceChunks) {
+            WavChunkInfo info;
+            info.id = std::string(chunk.id, 4);
+            info.size = chunk.size;
+            report->sourceChunks.push_back(info);
+        }
+    }
+
     out.write("RIFF", 4);
     writeLe32(out, 0);
     out.write("WAVE", 4);
 
     const uint32_t fmtSize = 16;
-    out.write("fmt ", 4);
-    writeLe32(out, fmtSize);
-    writeLe16(out, isFloat ? 3 : 1);
-    writeLe16(out, static_cast<uint16_t>(channels));
-    writeLe32(out, static_cast<uint32_t>(sampleRate));
-    const uint32_t byteRate = static_cast<uint32_t>(sampleRate * channels * bytesPerSample);
-    writeLe32(out, byteRate);
-    writeLe16(out, static_cast<uint16_t>(channels * bytesPerSample));
-    writeLe16(out, static_cast<uint16_t>(bits));
-    if (!metadata.empty()) {
-        out.write(reinterpret_cast<const char*>(metadata.data()),
-                  static_cast<std::streamsize>(metadata.size()));
-    }
-
-    out.write("data", 4);
-    writeLe32(out, static_cast<uint32_t>(dataBytes));
-    std::vector<unsigned char> frame(static_cast<size_t>(channels * bytesPerSample));
-    for (int64_t i = 0; i < frames; ++i) {
-        for (int channel = 0; channel < channels; ++channel) {
-            encodeStudioSample(frame.data() + channel * bytesPerSample,
-                               audio.samples[static_cast<size_t>(i) * audio.channels + channel],
-                               bits, isFloat);
+    auto writeFmt = [&]() {
+        writeChunkHeader(out, "fmt ", fmtSize);
+        writeLe16(out, isFloat ? 3 : 1);
+        writeLe16(out, static_cast<uint16_t>(channels));
+        writeLe32(out, static_cast<uint32_t>(sampleRate));
+        writeLe32(out, static_cast<uint32_t>(sampleRate * channels * bytesPerSample));
+        writeLe16(out, static_cast<uint16_t>(channels * bytesPerSample));
+        writeLe16(out, static_cast<uint16_t>(bits));
+        if (report) {
+            WavChunkInfo info;
+            info.id = "fmt ";
+            info.size = fmtSize;
+            info.copied = true;
+            info.note = "rigenerato dal formato di uscita";
+            report->writtenChunks.push_back(info);
         }
-        out.write(reinterpret_cast<const char*>(frame.data()),
-                  static_cast<std::streamsize>(frame.size()));
+    };
+
+    auto writeData = [&]() {
+        writeChunkHeader(out, "data", static_cast<uint32_t>(dataBytes));
+        std::vector<unsigned char> frame(static_cast<size_t>(channels * bytesPerSample));
+        for (int64_t i = 0; i < frames; ++i) {
+            for (int channel = 0; channel < channels; ++channel) {
+                encodeStudioSample(frame.data() + channel * bytesPerSample,
+                                   audio.samples[static_cast<size_t>(i) * audio.channels + channel],
+                                   bits, isFloat);
+            }
+            writeBytes(out, frame.data(), frame.size());
+        }
+        padChunk(out, static_cast<uint32_t>(dataBytes),
+                 report ? &report->dataPadding : nullptr);
+        if (report) {
+            WavChunkInfo info;
+            info.id = "data";
+            info.size = dataBytes;
+            info.copied = true;
+            info.note = (dataBytes & 1u) ? "riscritto, padding RIFF aggiunto"
+                                         : "riscritto";
+            report->writtenChunks.push_back(info);
+        }
+    };
+
+    if (!sourceHasFmt) writeFmt();
+    bool fmtSeen = false;
+    bool dataSeen = false;
+    for (const RiffChunk& chunk : sourceChunks) {
+        const std::string id(chunk.id, 4);
+        if (id == "fmt ") {
+            writeFmt();
+            fmtSeen = true;
+        } else if (id == "data") {
+            if (!dataSeen) {
+                writeData();
+                dataSeen = true;
+            }
+            if (report) {
+                WavChunkInfo info;
+                info.id = "data";
+                info.size = chunk.size;
+                info.note = "data originale sostituito dai campioni editati";
+                report->writtenChunks.push_back(info);
+            }
+        } else {
+            std::string reason;
+            if (timingSensitiveChunk(chunk.id, &reason)) {
+                if (report) {
+                    WavChunkInfo info;
+                    info.id = id;
+                    info.size = chunk.size;
+                    info.note = "scartato: " + reason;
+                    report->writtenChunks.push_back(info);
+                }
+                continue;
+            }
+            writeChunkHeader(out, chunk.id, chunk.size);
+            if (!chunk.data.empty()) writeBytes(out, chunk.data.data(), chunk.data.size());
+            padChunk(out, chunk.size, nullptr);
+            if (report) {
+                WavChunkInfo info;
+                info.id = id;
+                info.size = chunk.size;
+                info.copied = true;
+                info.note = id == "bext"
+                    ? "preservato byte per byte; TimeReference non rimappato"
+                    : "preservato";
+                report->writtenChunks.push_back(info);
+            }
+        }
     }
-    const std::streampos end = out.tellp();
-    const uint32_t riffSize = static_cast<uint32_t>(end - std::streampos(8));
+    if (!fmtSeen && sourceHasFmt) writeFmt();
+    if (!dataSeen) writeData();
+
+    const std::streampos endPosition = out.tellp();
+    const uint64_t riffSize = static_cast<uint64_t>(endPosition) - 8ull;
+    if (riffSize > 0xFFFFFFFFull) {
+        out.close();
+        if (error) *error = "WAV di uscita troppo grande per RIFF";
+        return false;
+    }
     out.seekp(4, std::ios::beg);
-    writeLe32(out, riffSize);
+    writeLe32(out, static_cast<uint32_t>(riffSize));
     out.close();
+    if (!out.good() && !out.eof()) {
+        if (error) *error = "errore di scrittura del WAV";
+        return false;
+    }
+    if (report) report->riffSizePatched = true;
     return true;
 }
 
@@ -1200,7 +1424,13 @@ bool writeEditPlanJson(const std::string& path, const EditPlan& plan,
             << ", \"state\": \"" << jsonEscape(event.state) << "\""
             << ", \"mode\": \"" << editModeName(event.mode) << "\""
             << ", \"keep_fraction\": " << event.keepFraction
-            << ", \"fade_ms\": " << event.fadeMs << "}";
+            << ", \"fade_ms\": " << event.fadeMs
+            << ", \"safety_margin_ms\": " << event.safetyMarginMs
+            << ", \"source\": \"" << jsonEscape(event.source) << "\""
+            << ", \"reason\": \"" << jsonEscape(event.reason) << "\""
+            << ", \"dsp_score\": " << event.dspScore
+            << ", \"ai_score\": " << event.aiScore
+            << ", \"ai_max_probability\": " << event.aiMaxProbability << "}";
         if (i + 1 < plan.events.size()) out << ",";
         out << "\n";
     }
@@ -1248,6 +1478,8 @@ bool writeEditReportJson(const std::string& path, const EditPlan& plan,
             << ", \"applied\": " << (op.applied ? "true" : "false")
             << ", \"edited_start\": " << op.editedStart
             << ", \"removed_samples\": " << op.removedSamples
+            << ", \"safety_margin_samples\": " << op.safetyMarginSamples
+            << ", \"fade_frames\": " << op.fadeFrames
             << ", \"note\": \"" << jsonEscape(op.note) << "\"}";
         if (i + 1 < result.operations.size()) out << ",";
         out << "\n";
@@ -1262,7 +1494,19 @@ bool writeEditReportJson(const std::string& path, const EditPlan& plan,
         if (i + 1 < result.map.segments.size()) out << ",";
         out << "\n";
     }
-    out << "  ],\n  \"markers\": [\n";
+    out << "  ],\n  \"wav_chunks\": [\n";
+    for (size_t i = 0; i < result.wav.writtenChunks.size(); ++i) {
+        const WavChunkInfo& chunk = result.wav.writtenChunks[i];
+        out << "    {\"id\": \"" << jsonEscape(chunk.id) << "\""
+            << ", \"size\": " << chunk.size
+            << ", \"copied\": " << (chunk.copied ? "true" : "false")
+            << ", \"note\": \"" << jsonEscape(chunk.note) << "\"}";
+        if (i + 1 < result.wav.writtenChunks.size()) out << ",";
+        out << "\n";
+    }
+    out << "  ],\n  \"wav_padding\": " << (result.wav.dataPadding ? "true" : "false")
+        << ",\n  \"riff_size_patched\": " << (result.wav.riffSizePatched ? "true" : "false")
+        << ",\n  \"markers\": [\n";
     for (size_t i = 0; i < result.mappedMarkers.size(); ++i) {
         const TimelineMarker& marker = result.mappedMarkers[i];
         out << "    {\"time\": " << marker.timeSample
@@ -1312,6 +1556,12 @@ bool loadEditPlanJson(const std::string& path, EditPlan* plan,
         if (readObjectString(object, "mode", mode)) editModeFromName(mode, &event.mode);
         if (readObjectNumber(object, "keep_fraction", number)) event.keepFraction = number;
         if (readObjectNumber(object, "fade_ms", number)) event.fadeMs = number;
+        if (readObjectNumber(object, "safety_margin_ms", number)) event.safetyMarginMs = number;
+        readObjectString(object, "source", event.source);
+        readObjectString(object, "reason", event.reason);
+        if (readObjectNumber(object, "dsp_score", number)) event.dspScore = static_cast<float>(number);
+        if (readObjectNumber(object, "ai_score", number)) event.aiScore = static_cast<float>(number);
+        if (readObjectNumber(object, "ai_max_probability", number)) event.aiMaxProbability = static_cast<float>(number);
         plan->events.push_back(event);
     }
     plan->markers.clear();
@@ -1322,6 +1572,121 @@ bool loadEditPlanJson(const std::string& path, EditPlan* plan,
         readObjectBool(object, "is_region", marker.isRegion);
         readObjectString(object, "name", marker.name);
         plan->markers.push_back(marker);
+    }
+    return true;
+}
+
+bool processFolderReviewed(const std::string& inputDirectory,
+                           const std::string& outputDirectory,
+                           const std::string& plansDirectory,
+                           BatchReviewReport* report,
+                           std::string* error) {
+    if (!report) {
+        if (error) *error = "report batch nullo";
+        return false;
+    }
+    std::error_code ec;
+    const std::filesystem::path root = std::filesystem::u8path(inputDirectory);
+    const std::filesystem::path plans = std::filesystem::u8path(plansDirectory);
+    if (!std::filesystem::is_directory(root, ec) ||
+        !std::filesystem::is_directory(plans, ec)) {
+        if (error) *error = "cartella input o piani non trovata";
+        return false;
+    }
+    if (!ensureDirectory(outputDirectory, error)) return false;
+    const std::filesystem::path outputAbs =
+        std::filesystem::absolute(std::filesystem::u8path(outputDirectory), ec).lexically_normal();
+    std::vector<std::filesystem::path> files;
+    for (auto it = std::filesystem::recursive_directory_iterator(root, ec);
+         it != std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
+        if (ec) break;
+        const auto candidate = std::filesystem::absolute(it->path(), ec).lexically_normal();
+        if (!ec && it->is_directory(ec)) {
+            const std::string dirName = it->path().filename().u8string();
+            if (candidate == outputAbs ||
+                dirName.rfind("breathclick_out", 0) == 0 ||
+                dirName.rfind("breathclick_reviewed", 0) == 0) {
+                it.disable_recursion_pending();
+                continue;
+            }
+        }
+        if (!it->is_regular_file(ec)) continue;
+        std::string extension = it->path().extension().u8string();
+        std::transform(extension.begin(), extension.end(), extension.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        if (extension == ".wav") files.push_back(it->path());
+    }
+    std::sort(files.begin(), files.end());
+    report->items.clear();
+    report->applied = 0;
+    report->skipped = 0;
+    for (const auto& file : files) {
+        BatchReviewItem item;
+        item.inputPath = file.u8string();
+        const std::string stem = file.stem().string();
+        const std::vector<std::string> candidates = {
+            stem + ".plan.json",
+            stem + "_reviewed_cut.wav.plan.json",
+            stem + "_reviewed_halve.wav.plan.json",
+            stem + "_reviewed_attenuate.wav.plan.json",
+            stem + "_reviewed.wav.plan.json",
+        };
+        for (const std::string& candidate : candidates) {
+            const auto p = plans / std::filesystem::u8path(candidate);
+            if (std::filesystem::exists(p, ec)) { item.planPath = p.u8string(); break; }
+        }
+        if (item.planPath.empty()) {
+            item.status = "da_rivedere";
+            item.error = "nessun piano revisionato";
+            ++report->skipped;
+            report->items.push_back(item);
+            continue;
+        }
+        EditPlan plan;
+        std::string localError;
+        if (!loadEditPlanJson(item.planPath, &plan, &localError)) {
+            item.status = "errore";
+            item.error = "piano: " + localError;
+            ++report->skipped;
+            report->items.push_back(item);
+            continue;
+        }
+        AudioBuffer original;
+        WavInfo info;
+        if (!readWav(item.inputPath, original, &localError) ||
+            !probeWav(item.inputPath, info, &localError)) {
+            item.status = "errore";
+            item.error = "audio: " + localError;
+            ++report->skipped;
+            report->items.push_back(item);
+            continue;
+        }
+        EditResult result;
+        if (!applyEditPlan(original, plan, &result, &localError)) {
+            item.status = "errore";
+            item.error = "piano: " + localError;
+            ++report->skipped;
+            report->items.push_back(item);
+            continue;
+        }
+        const std::filesystem::path output = std::filesystem::u8path(outputDirectory) /
+            (stem + "_reviewed.wav");
+        const WavFormat format = info.isFloat ? WavFormat::Float32 :
+            (info.bitsPerSample <= 16 ? WavFormat::Pcm16 : WavFormat::Pcm24);
+        if (!writeWavWithMetadata(item.inputPath, output.u8string(), result.audio,
+                                  format, &localError, &result.wav)) {
+            item.status = "errore";
+            item.error = "scrittura: " + localError;
+            ++report->skipped;
+            report->items.push_back(item);
+            continue;
+        }
+        writeEditReportJson(output.u8string() + ".edit.json", plan, result,
+                            output.u8string(), &localError);
+        item.outputPath = output.u8string();
+        item.status = "applicato";
+        ++report->applied;
+        report->items.push_back(item);
     }
     return true;
 }
@@ -1351,8 +1716,25 @@ bool writeAnalysisJson(const std::string& path, const Analysis& analysis,
             << ", \"end_s\": " << static_cast<double>(e.endSample) / analysis.sampleRate
             << ", \"score\": " << e.score
             << ", \"enabled\": " << (e.enabled ? "true" : "false")
-            << ", \"state\": \"" << jsonEscape(e.state) << "\"}";
+            << ", \"state\": \"" << jsonEscape(e.state) << "\""
+            << ", \"source\": \"" << jsonEscape(e.source) << "\""
+            << ", \"reason\": \"" << jsonEscape(e.reason) << "\""
+            << ", \"dsp_score\": " << e.dspScore
+            << ", \"ai_score\": " << e.aiScore
+            << ", \"ai_max_probability\": " << e.aiMaxProbability << "}";
         if (i + 1 < analysis.events.size()) out << ",";
+        out << "\n";
+    }
+    out << "  ],\n  \"excluded_events\": [\n";
+    for (size_t i = 0; i < analysis.excludedEvents.size(); ++i) {
+        const Event& e = analysis.excludedEvents[i];
+        out << "    {\"start_s\": " << static_cast<double>(e.startSample) / analysis.sampleRate
+            << ", \"end_s\": " << static_cast<double>(e.endSample) / analysis.sampleRate
+            << ", \"source\": \"" << jsonEscape(e.source) << "\""
+            << ", \"reason\": \"" << jsonEscape(e.reason) << "\""
+            << ", \"dsp_score\": " << e.dspScore
+            << ", \"ai_max_probability\": " << e.aiMaxProbability << "}";
+        if (i + 1 < analysis.excludedEvents.size()) out << ",";
         out << "\n";
     }
     out << "  ]\n}\n";
@@ -1382,7 +1764,9 @@ bool writeReportJson(const std::string& path, const Report& report,
         << "  \"outside_max_delta_db\": " << std::setprecision(6) << report.outsideMaxDeltaDb << ",\n"
         << "  \"outside_mean_delta_db\": " << report.outsideMeanDeltaDb << ",\n"
         << "  \"processing_s\": " << report.processingSeconds << ",\n"
-        << "  \"events\": [\n";
+        << "  \"wav_padding\": " << (report.wav.dataPadding ? "true" : "false")
+        << ",\n  \"riff_size_patched\": " << (report.wav.riffSizePatched ? "true" : "false")
+        << ",\n  \"events\": [\n";
     for (size_t i = 0; i < report.metrics.size(); ++i) {
         const EventMetric& m = report.metrics[i];
         out << "    {\"start_s\": " << static_cast<double>(m.startSample) / report.analysis.sampleRate

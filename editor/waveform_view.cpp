@@ -282,6 +282,44 @@ void WaveformView::setPlayhead(int64_t frame) {
     invalidate();
 }
 
+void WaveformView::setSelectedRegion(int index) {
+    selectedRegion_ = index;
+    selectedRegions_.clear();
+    if (index >= 0) selectedRegions_.push_back(index);
+    invalidate();
+}
+
+void WaveformView::toggleSelectedRegion(int index) {
+    if (index < 0 || !document_ || index >= static_cast<int>(document_->regions().size())) return;
+    auto it = std::find(selectedRegions_.begin(), selectedRegions_.end(), index);
+    if (it == selectedRegions_.end()) selectedRegions_.push_back(index);
+    else selectedRegions_.erase(it);
+    selectedRegion_ = selectedRegions_.empty() ? -1 : selectedRegions_.back();
+    invalidate();
+}
+
+void WaveformView::selectAllRegions() {
+    selectedRegions_.clear();
+    if (document_) {
+        for (size_t i = 0; i < document_->regions().size(); ++i) {
+            selectedRegions_.push_back(static_cast<int>(i));
+        }
+    }
+    selectedRegion_ = selectedRegions_.empty() ? -1 : selectedRegions_.front();
+    invalidate();
+}
+
+void WaveformView::clearRegionSelection() {
+    selectedRegions_.clear();
+    selectedRegion_ = -1;
+    invalidate();
+}
+
+bool WaveformView::isRegionSelected(int index) const {
+    return std::find(selectedRegions_.begin(), selectedRegions_.end(), index) !=
+           selectedRegions_.end();
+}
+
 void WaveformView::setSelection(int64_t start, int64_t end) {
     if (end < start) std::swap(start, end);
     selectionStart_ = std::max<int64_t>(0, start);
@@ -550,11 +588,15 @@ void WaveformView::drawRegions(HDC dc, const RECT& area) {
         if (right <= left) continue;
 
         const bool isBreath = region.kind == DetectionKind::Breath;
-        const bool selected = static_cast<int>(i) == selectedRegion_;
+        const bool selected = isRegionSelected(static_cast<int>(i));
 
         COLORREF fillColor = isBreath ? EditorColors::kBreathSoft : EditorColors::kClickSoft;
         COLORREF edgeColor = isBreath ? EditorColors::kBreath : EditorColors::kClick;
-        if (!region.enabled) {
+        if (region.applied) {
+            fillColor = RGB(38, 86, 56);
+            edgeColor = RGB(86, 196, 112);
+        }
+        if (!region.enabled && !region.applied) {
             fillColor = RGB(58, 62, 70);
             edgeColor = RGB(96, 102, 112);
         }
@@ -589,9 +631,14 @@ void WaveformView::drawRegions(HDC dc, const RECT& area) {
             if (repaired) {
                 swprintf(label, 64, L"click riparato");
             } else {
+                if (region.applied) {
+                swprintf(label, 64, L"%s applicato",
+                         isBreath ? L"respiro" : L"click");
+            } else {
                 swprintf(label, 64, L"%s %.0f dB",
                          isBreath ? L"respiro" : L"click",
                          static_cast<double>(region.reductionDb));
+            }
             }
             TextOutW(dc, left + 4, area.top + 6, label, static_cast<int>(wcslen(label)));
         }
@@ -690,7 +737,7 @@ void WaveformView::beginDrag(int x, int y) {
             dragMode_ = DragMode::MoveEdge;
             dragRegion_ = regionIndex;
             dragEdge_ = edge;
-            selectedRegion_ = regionIndex;
+            setSelectedRegion(regionIndex);
             if (onRegionSelected) onRegionSelected(regionIndex);
             return;
         }
@@ -711,8 +758,16 @@ void WaveformView::beginDrag(int x, int y) {
 
     // Con Alt premuto su una zona senza regioni si seleziona comunque: meglio
     // un gesto che non fa nulla che uno che fa la cosa sbagliata.
+    if (GetKeyState(VK_CONTROL) & 0x8000) {
+        const int toggleIndex = document_->regionIndexAt(frame);
+        if (toggleIndex >= 0) {
+            toggleSelectedRegion(toggleIndex);
+            if (onRegionSelected) onRegionSelected(selectedRegion_);
+            return;
+        }
+    }
     dragMode_ = DragMode::Select;
-    selectedRegion_ = -1;
+    clearRegionSelection();
     if (onRegionSelected) onRegionSelected(-1);
     dragAnchor_ = frame;
     setSelection(frame, frame);

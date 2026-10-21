@@ -53,6 +53,8 @@ struct EditRegion {
     int editMode = 0;              // 0 attenuate, 1 cut, 2 halve
     double keepFraction = 0.5;     // solo halve
     double fadeMs = 15.0;          // fade/raccordo dell'evento
+    double safetyMarginMs = 0.0;   // margine non tagliato ai bordi
+    bool applied = false;           // gia' esportato in una copia
 
     int64_t lengthSamples() const { return endSample - startSample; }
     double lengthMs(double sampleRate) const {

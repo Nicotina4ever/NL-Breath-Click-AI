@@ -4,12 +4,27 @@
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
+#include <limits>
 #include <string>
 #include <vector>
 
 #include "shared/synthetic_audio.h"
 #include "studio_engine.h"
 #include "studio_session.h"
+
+namespace {
+
+std::string cliJsonEscape(const std::string& text) {
+    std::string out;
+    for (char c : text) {
+        if (c == '\\' || c == '"') { out += '\\'; out += c; }
+        else if (c == '\n') out += "\\n";
+        else out += c;
+    }
+    return out;
+}
+
+} // namespace
 
 namespace {
 
@@ -22,6 +37,8 @@ void usage() {
         "  bc_studio_cli batch <cartella> --out-dir <cartella> [--batch-report <file>]\n"
         "  bc_studio_cli selftest\n"
         "  bc_studio_cli session-selftest\n"
+        "  bc_studio_cli review <file.wav> --reject <secondi> --out-dir <cartella>\n"
+        "  bc_studio_cli batch-review <cartella> --out-dir <cartella> --plans <cartella>\n"
         "  bc_studio_cli plan <file.wav> --out <plan.json> [opzioni]\n"
         "  bc_studio_cli edit <file.wav> --out-dir <cartella> [--plan <plan.json>]\n"
         "                       [--mode attenuate|cut|halve] [--keep-fraction 0..1]\n\n"
@@ -38,7 +55,8 @@ void usage() {
         "  --out <file.json>     piano in uscita per il comando plan\n"
         "  --plan <file.json>    piano da applicare per il comando edit\n"
         "  --mode <modo>         attenuate, cut o halve\n"
-        "  --keep-fraction <f>   percentuale conservata per halve (default 0.5)\n";
+        "  --keep-fraction <f>   percentuale conservata per halve (default 0.5)\n"
+        "  --margin-ms <ms>      margine non tagliato ai bordi (default 0)\n";
 }
 
 bool parseDouble(const std::string& text, double& value) {
@@ -327,6 +345,7 @@ int commandEdit(int argc, char** argv) {
     const auto settings = parseSettings(argc, argv, outDir, planPath, batchReport);
     bc::studio::EditMode mode = bc::studio::EditMode::Attenuate;
     double keepFraction = 0.5;
+    double cutMarginMs = 0.0;
     bool applyAll = true;
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
@@ -343,6 +362,8 @@ int commandEdit(int argc, char** argv) {
             }
         } else if (arg == "--keep-fraction" && next(value)) {
             double d = 0; if (parseDouble(value, d)) keepFraction = d;
+        } else if (arg == "--margin-ms" && next(value)) {
+            double d = 0; if (parseDouble(value, d)) cutMarginMs = std::max(0.0, d);
         } else if (arg == "--plan" && next(value)) {
             planPath = value;
         }
@@ -386,6 +407,7 @@ int commandEdit(int argc, char** argv) {
             event.keepFraction = keepFraction;
             event.approved = applyAll;
             event.fadeMs = settings.fadeMs;
+            event.safetyMarginMs = cutMarginMs;
         }
     }
 
@@ -404,7 +426,8 @@ int commandEdit(int argc, char** argv) {
     }
     const auto format = info.isFloat ? bc::WavFormat::Float32 :
                         (info.bitsPerSample <= 16 ? bc::WavFormat::Pcm16 : bc::WavFormat::Pcm24);
-    if (!bc::studio::writeWavWithMetadata(argv[2], output, result.audio, format, &error)) {
+    if (!bc::studio::writeWavWithMetadata(argv[2], output, result.audio, format, &error,
+                                          &result.wav)) {
         std::cerr << "scrittura fallita: " << error << "\n";
         return 1;
     }
@@ -487,6 +510,362 @@ int sessionSelftest() {
     return 0;
 }
 
+int commandReview(int argc, char** argv) {
+    if (argc < 4) {
+        usage();
+        return 2;
+    }
+    std::string outDir, planPath, batchReport;
+    const auto settings = parseSettings(argc, argv, outDir, planPath, batchReport);
+    std::string rejectText;
+    std::string sessionPath;
+    double keepFraction = 0.5;
+    for (int i = 3; i < argc; ++i) {
+        const std::string arg = argv[i];
+        auto next = [&](std::string& value) {
+            if (i + 1 >= argc) return false;
+            value = argv[++i];
+            return true;
+        };
+        std::string value;
+        if (arg == "--reject" && next(value)) rejectText = value;
+        else if (arg == "--session" && next(value)) sessionPath = value;
+        else if (arg == "--keep-fraction" && next(value)) {
+            double d = 0; if (parseDouble(value, d)) keepFraction = std::max(0.0, std::min(1.0, d));
+        }
+    }
+    if (outDir.empty() || rejectText.empty()) {
+        std::cerr << "--out-dir e --reject sono obbligatori\n";
+        return 2;
+    }
+    double rejectSeconds = 0.0;
+    if (!parseDouble(rejectText, rejectSeconds)) {
+        std::cerr << "tempo di rifiuto non valido\n";
+        return 2;
+    }
+
+    bc::studio::Analysis analysis;
+    std::string error;
+    if (!bc::studio::analyzeFile(argv[2], settings, &analysis, &error)) {
+        std::cerr << "analisi fallita: " << error << "\n";
+        return 1;
+    }
+    const int64_t rejectSample = static_cast<int64_t>(
+        std::llround(rejectSeconds * analysis.sampleRate));
+    int rejectIndex = -1;
+    int64_t bestDistance = std::numeric_limits<int64_t>::max();
+    const int64_t rejectTolerance = static_cast<int64_t>(analysis.sampleRate * 0.1);
+    for (size_t i = 0; i < analysis.events.size(); ++i) {
+        const auto& event = analysis.events[i];
+        int64_t distance = 0;
+        if (rejectSample < event.startSample) distance = event.startSample - rejectSample;
+        else if (rejectSample > event.endSample) distance = rejectSample - event.endSample;
+        if (distance < bestDistance && distance <= rejectTolerance) {
+            bestDistance = distance;
+            rejectIndex = static_cast<int>(i);
+        }
+    }
+    if (rejectIndex < 0) {
+        std::cerr << "nessun evento vicino al tempo di rifiuto (tolleranza 100 ms)\n";
+        return 1;
+    }
+
+    bc::studio::SessionData session;
+    session.sourcePath = analysis.inputPath;
+    session.reductionDb = settings.reductionDb;
+    session.fadeMs = settings.fadeMs;
+    session.events = analysis.events;
+    session.regions.clear();
+    for (size_t i = 0; i < session.events.size(); ++i) {
+        bc::studio::Event& event = session.events[i];
+        const bool rejected = static_cast<int>(i) == rejectIndex;
+        event.approved = !rejected;
+        event.enabled = !rejected;
+        event.state = rejected ? "rejected" : "confirmed";
+        event.mode = bc::studio::EditMode::Attenuate;
+        event.keepFraction = keepFraction;
+        event.fadeMs = settings.fadeMs;
+        event.reason = rejected ? "rifiutato esplicitamente nella revisione"
+                                : "approvato nella revisione";
+        bc::EditRegion region;
+        region.kind = bc::DetectionKind::Breath;
+        region.startSample = event.startSample;
+        region.endSample = event.endSample;
+        region.reductionDb = settings.reductionDb;
+        region.enabled = event.enabled;
+        region.approved = event.approved;
+        region.score = event.score;
+        region.fromDetection = true;
+        region.editMode = 0;
+        region.keepFraction = keepFraction;
+        region.fadeMs = settings.fadeMs;
+        region.safetyMarginMs = 0.0;
+        session.regions.push_back(region);
+    }
+
+    std::error_code ec;
+    std::filesystem::create_directories(std::filesystem::u8path(outDir), ec);
+    const std::string inputStem = std::filesystem::u8path(argv[2]).stem().string();
+    if (sessionPath.empty()) {
+        sessionPath = (std::filesystem::u8path(outDir) /
+            (inputStem + ".review.bcnstudio.json")).u8string();
+    }
+    if (!bc::studio::saveSession(sessionPath, session, &error)) {
+        std::cerr << "sessione non salvata: " << error << "\n";
+        return 1;
+    }
+    bc::studio::SessionData reloaded;
+    if (!bc::studio::loadSession(sessionPath, &reloaded, &error)) {
+        std::cerr << "sessione non rileggibile: " << error << "\n";
+        return 1;
+    }
+    if (reloaded.events.size() != session.events.size()) {
+        std::cerr << "sessione riletta con eventi diversi\n";
+        return 1;
+    }
+
+    bc::AudioBuffer original;
+    if (!bc::readWav(argv[2], original, &error)) {
+        std::cerr << "lettura fallita: " << error << "\n";
+        return 1;
+    }
+    bc::WavInfo info;
+    if (!bc::probeWav(argv[2], info, &error)) {
+        std::cerr << "formato non leggibile: " << error << "\n";
+        return 1;
+    }
+    const bc::WavFormat format = info.isFloat ? bc::WavFormat::Float32 :
+        (info.bitsPerSample <= 16 ? bc::WavFormat::Pcm16 : bc::WavFormat::Pcm24);
+    const std::string stem = inputStem;
+    const std::string baseName = (std::filesystem::u8path(outDir) / stem).u8string();
+
+    const char* modes[] = {"attenuate", "cut", "halve"};
+    const char* labels[] = {"Attenua", "Taglia", "Dimezza"};
+    int failures = 0;
+    std::ofstream summary(std::filesystem::u8path((std::filesystem::u8path(outDir) /
+                           "review.json").u8string()), std::ios::binary);
+    summary << "{\n  \"schema\": 1,\n  \"source\": \"" << cliJsonEscape(argv[2]) << "\",\n"
+            << "  \"reject_seconds\": " << std::setprecision(9) << rejectSeconds << ",\n"
+            << "  \"session\": \"" << cliJsonEscape(sessionPath) << "\",\n  \"modes\": [\n";
+    for (size_t m = 0; m < 3; ++m) {
+        bc::studio::EditPlan plan;
+        plan.sourcePath = reloaded.sourcePath;
+        plan.sampleRate = analysis.sampleRate;
+        plan.channels = analysis.channels;
+        plan.settings = settings;
+        plan.events = reloaded.events;
+        bc::studio::EditMode mode = bc::studio::EditMode::Attenuate;
+        bc::studio::editModeFromName(modes[m], &mode);
+        for (auto& event : plan.events) {
+            if (!event.approved) continue;
+            event.mode = mode;
+            event.keepFraction = keepFraction;
+            event.fadeMs = settings.fadeMs;
+        }
+        plan.settings.detector = analysis.detector;
+        const std::string output = baseName + "_reviewed_" + modes[m] + ".wav";
+        const std::string planOut = output + ".plan.json";
+        const std::string editOut = output + ".edit.json";
+        bc::studio::EditResult result;
+        if (!bc::studio::applyEditPlan(original, plan, &result, &error)) {
+            std::cerr << "applicazione fallita per " << modes[m] << ": " << error << "\n";
+            ++failures;
+            continue;
+        }
+        if (!bc::studio::writeWavWithMetadata(argv[2], output, result.audio, format,
+                                              &error, &result.wav)) {
+            std::cerr << "scrittura fallita per " << modes[m] << ": " << error << "\n";
+            ++failures;
+            continue;
+        }
+        bc::studio::writeEditPlanJson(planOut, plan, &error);
+        bc::studio::writeEditReportJson(editOut, plan, result, output, &error);
+
+        bool rejectedRemoved = false;
+        const int64_t rejectStart = reloaded.events[static_cast<size_t>(rejectIndex)].startSample;
+        const int64_t rejectEnd = reloaded.events[static_cast<size_t>(rejectIndex)].endSample;
+        const int64_t rejectInnerStart = rejectStart + (rejectEnd - rejectStart) / 4;
+        const int64_t rejectInnerEnd = rejectEnd - (rejectEnd - rejectStart) / 4;
+        bool removed = false;
+        const int64_t mappedStart = result.map.mapOriginal(rejectInnerStart, &removed);
+        rejectedRemoved = rejectedRemoved || removed;
+        const int64_t mappedEnd = result.map.mapOriginal(rejectInnerEnd, &removed);
+        rejectedRemoved = rejectedRemoved || removed;
+        double maxDiff = 0.0;
+        if (!rejectedRemoved && mappedEnd > mappedStart) {
+            const int64_t count = std::min(mappedEnd - mappedStart,
+                rejectInnerEnd - rejectInnerStart);
+            for (int64_t i = 0; i < count; ++i) {
+                const int64_t srcIndex = (rejectInnerStart + i) * original.channels;
+                const int64_t dstIndex = (mappedStart + i) * result.audio.channels;
+                for (int c = 0; c < original.channels; ++c) {
+                    maxDiff = std::max(maxDiff, std::abs(
+                        static_cast<double>(original.samples[static_cast<size_t>(srcIndex + c)]) -
+                        static_cast<double>(result.audio.samples[static_cast<size_t>(dstIndex + c)])));
+                }
+            }
+        }
+        const bool preserved = !rejectedRemoved && maxDiff <= 1e-6;
+        if (!preserved) ++failures;
+        summary << "    {\"mode\": \"" << modes[m] << "\", "
+                << "\"output\": \"" << cliJsonEscape(output) << "\", "
+                << "\"plan\": \"" << cliJsonEscape(planOut) << "\", "
+                << "\"edit_report\": \"" << cliJsonEscape(editOut) << "\", "
+                << "\"rejected_preserved\": " << (preserved ? "true" : "false")
+                << ", \"rejected_removed\": " << (rejectedRemoved ? "true" : "false")
+                << ", \"max_abs_diff\": " << std::setprecision(9) << maxDiff
+                << ", \"removed_samples\": " << result.removedSamples << "}";
+        if (m + 1 < 3) summary << ",";
+        summary << "\n";
+        std::cout << modes[m] << ": " << output
+                  << ", rifiutato conservato=" << (preserved ? "si" : "NO")
+                  << ", diff max=" << maxDiff
+                  << ", rimossi=" << result.removedSamples << "\n";
+        (void)labels;
+    }
+    summary << "  ]\n}\n";
+    if (failures > 0) {
+        std::cerr << "revisione fallita: " << failures << " controlli\n";
+        return 1;
+    }
+    std::cout << "REVIEW OK\n  sessione: " << sessionPath << "\n";
+    return 0;
+}
+
+int commandBatchReview(int argc, char** argv) {
+    if (argc < 4) {
+        usage();
+        return 2;
+    }
+    std::string inputDir = argv[2];
+    std::string outDir;
+    std::string plansDir;
+    for (int i = 3; i < argc; ++i) {
+        const std::string arg = argv[i];
+        auto next = [&](std::string& value) {
+            if (i + 1 >= argc) return false;
+            value = argv[++i];
+            return true;
+        };
+        std::string value;
+        if (arg == "--out-dir" && next(value)) outDir = value;
+        else if (arg == "--plans" && next(value)) plansDir = value;
+    }
+    if (outDir.empty() || plansDir.empty()) {
+        std::cerr << "--out-dir e --plans sono obbligatori\n";
+        return 2;
+    }
+    std::error_code ec;
+    if (!std::filesystem::is_directory(std::filesystem::u8path(inputDir), ec) ||
+        !std::filesystem::is_directory(std::filesystem::u8path(plansDir), ec)) {
+        std::cerr << "cartella input o piani non trovata\n";
+        return 1;
+    }
+    std::filesystem::create_directories(std::filesystem::u8path(outDir), ec);
+    std::vector<std::filesystem::path> files;
+    for (auto it = std::filesystem::recursive_directory_iterator(
+             std::filesystem::u8path(inputDir), ec);
+         it != std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
+        if (ec) break;
+        if (it->is_regular_file(ec) &&
+            it->path().extension().u8string() == ".wav") {
+            files.push_back(it->path());
+        }
+    }
+    std::sort(files.begin(), files.end());
+    std::ofstream batch(std::filesystem::u8path(
+        (std::filesystem::u8path(outDir) / "batch_review_report.json").u8string()),
+        std::ios::binary);
+    batch << "{\n  \"schema\": 1,\n  \"input\": \"" << cliJsonEscape(inputDir)
+          << "\",\n  \"plans\": \"" << cliJsonEscape(plansDir)
+          << "\",\n  \"files\": [\n";
+    int done = 0, skipped = 0;
+    for (size_t fi = 0; fi < files.size(); ++fi) {
+        const auto& file = files[fi];
+        const std::string stem = file.stem().string();
+        std::filesystem::path planPath;
+        const std::vector<std::string> candidates = {
+            stem + ".plan.json",
+            stem + "_reviewed_cut.wav.plan.json",
+            stem + "_reviewed_halve.wav.plan.json",
+            stem + "_reviewed_attenuate.wav.plan.json",
+            stem + "_reviewed.wav.plan.json",
+        };
+        for (const std::string& candidate : candidates) {
+            const auto p = std::filesystem::u8path(plansDir) / candidate;
+            if (std::filesystem::exists(p, ec)) { planPath = p; break; }
+        }
+        if (planPath.empty()) {
+            ++skipped;
+            batch << "    {\"file\": \"" << cliJsonEscape(file.u8string())
+                  << "\", \"status\": \"da_rivedere\", \"reason\": \"nessun piano revisionato\"}";
+            if (fi + 1 < files.size()) batch << ",";
+            batch << "\n";
+            continue;
+        }
+        bc::studio::EditPlan plan;
+        std::string error;
+        if (!bc::studio::loadEditPlanJson(planPath.u8string(), &plan, &error)) {
+            ++skipped;
+            batch << "    {\"file\": \"" << cliJsonEscape(file.u8string())
+                  << "\", \"status\": \"errore_piano\", \"error\": \""
+                  << cliJsonEscape(error) << "\"}";
+            if (fi + 1 < files.size()) batch << ",";
+            batch << "\n";
+            continue;
+        }
+        bc::AudioBuffer original;
+        bc::WavInfo info;
+        if (!bc::readWav(file.u8string(), original, &error) ||
+            !bc::probeWav(file.u8string(), info, &error)) {
+            ++skipped;
+            batch << "    {\"file\": \"" << cliJsonEscape(file.u8string())
+                  << "\", \"status\": \"errore_audio\", \"error\": \""
+                  << cliJsonEscape(error) << "\"}";
+            if (fi + 1 < files.size()) batch << ",";
+            batch << "\n";
+            continue;
+        }
+        bc::studio::EditResult result;
+        if (!bc::studio::applyEditPlan(original, plan, &result, &error)) {
+            ++skipped;
+            batch << "    {\"file\": \"" << cliJsonEscape(file.u8string())
+                  << "\", \"status\": \"errore_piano\", \"error\": \""
+                  << cliJsonEscape(error) << "\"}";
+            if (fi + 1 < files.size()) batch << ",";
+            batch << "\n";
+            continue;
+        }
+        const std::filesystem::path output = std::filesystem::u8path(outDir) /
+            (stem + "_reviewed.wav");
+        const bc::WavFormat format = info.isFloat ? bc::WavFormat::Float32 :
+            (info.bitsPerSample <= 16 ? bc::WavFormat::Pcm16 : bc::WavFormat::Pcm24);
+        if (!bc::studio::writeWavWithMetadata(file.u8string(), output.u8string(),
+                                              result.audio, format, &error, &result.wav)) {
+            ++skipped;
+            batch << "    {\"file\": \"" << cliJsonEscape(file.u8string())
+                  << "\", \"status\": \"errore_scrittura\", \"error\": \""
+                  << cliJsonEscape(error) << "\"}";
+            if (fi + 1 < files.size()) batch << ",";
+            batch << "\n";
+            continue;
+        }
+        bc::studio::writeEditReportJson(output.u8string() + ".edit.json", plan, result,
+                                        output.u8string(), &error);
+        ++done;
+        batch << "    {\"file\": \"" << cliJsonEscape(file.u8string())
+              << "\", \"status\": \"applicato\", \"output\": \""
+              << cliJsonEscape(output.u8string()) << "\", \"plan\": \""
+              << cliJsonEscape(planPath.u8string()) << "\"}";
+        if (fi + 1 < files.size()) batch << ",";
+        batch << "\n";
+    }
+    batch << "  ],\n  \"applied\": " << done << ",\n  \"skipped\": " << skipped << "\n}\n";
+    std::cout << "batch revisionato: " << done << " applicati, " << skipped
+              << " da rivedere/saltati\n";
+    return 0;
+}
+
 int main(int argc, char** argv) {
     if (argc < 2) {
         usage();
@@ -495,6 +874,8 @@ int main(int argc, char** argv) {
     const std::string command = argv[1];
     if (command == "selftest") return selftest();
     if (command == "session-selftest") return sessionSelftest();
+    if (command == "review") return commandReview(argc, argv);
+    if (command == "batch-review") return commandBatchReview(argc, argv);
     if (command == "plan") return commandPlan(argc, argv);
     if (command == "edit") return commandEdit(argc, argv);
     if (command == "analyze") return commandAnalyze(argc, argv);

@@ -15,6 +15,9 @@ import tempfile
 import numpy as np
 import soundfile as sf
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from riff_strict import parse as parse_riff
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CLI = os.path.join(ROOT, "build", "bin", "Release", "bc_studio_cli.exe")
 GEN = os.path.join(ROOT, "build", "bin", "Release", "bc_cli.exe")
@@ -60,6 +63,7 @@ def main():
         mono = data if data.ndim == 1 else data[:, 0]
         variants = {
             "pcm16_mono": ("PCM_16", mono),
+            "pcm24_mono": ("PCM_24", mono),
             "pcm24_stereo": ("PCM_24", np.column_stack([mono, mono])),
             "float32_stereo": ("FLOAT", np.column_stack([mono, mono])),
         }
@@ -75,13 +79,21 @@ def main():
             assert os.path.exists(output), output
             out, out_sr = sf.read(output)
             assert out_sr == sr, (out_sr, sr)
-            expected_channels = 1 if name == "pcm16_mono" else 2
+            expected_channels = 1 if name in ("pcm16_mono", "pcm24_mono") else 2
             assert (1 if out.ndim == 1 else out.shape[1]) == expected_channels, name
             assert abs(out.shape[0] - data.shape[0]) <= 2, (out.shape, data.shape)
             assert sha(source) == before, "il file originale e' stato modificato"
             report_path = output + ".report.json"
             report = json.load(open(report_path, encoding="utf-8"))
             assert report["processed_events"] >= 1, report
+            chunks = parse_riff(output)
+            assert chunks[0][0] == "fmt ", chunks
+            assert chunks[-1][0] == "data", chunks
+            if name == "pcm24_mono":
+                # data dispari: il padding RIFF deve rendere il file coerente
+                assert report["wav_padding"] is True, report
+                assert os.path.getsize(output) == os.path.getsize(source), (
+                    os.path.getsize(output), os.path.getsize(source))
             for event in report["events"]:
                 assert abs(event["delta_db"] + 12.0) < 2.0, event
             assert report["outside_max_delta_db"] < 0.25, report

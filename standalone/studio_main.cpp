@@ -55,7 +55,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         return 1;
     }
     window.setStudioMode(true);
-    for (const std::string& path : initialFiles) window.openInitialFile(path);
+    const bool sessionMode = initialFiles.size() >= 2 && initialFiles[0] == "--session";
+    for (size_t i = 0; i < initialFiles.size(); ++i) {
+        if (sessionMode) {
+            if (i == 1) window.openSessionFile(initialFiles[i]);
+            continue;
+        }
+        window.openInitialFile(initialFiles[i]);
+    }
     return window.runMessageLoop();
 }
 

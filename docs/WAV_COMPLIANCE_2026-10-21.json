@@ -1,0 +1,229 @@
+{
+  "schema": 1,
+  "files": [
+    {
+      "file": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\review_1919_final\\1919_reviewed_attenuate.wav",
+      "size": 2961688,
+      "riff_size_ok": true,
+      "chunk_order": [
+        "fmt ",
+        "bext",
+        "junk",
+        "data"
+      ],
+      "data_size": 2960997,
+      "data_padding": true,
+      "expected_size": 2961688,
+      "source": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\input\\1919.wav",
+      "source_sha256": "2c63463b40748623ac30e9d703d759dba95857ace7d7105d14620ecf47b65e77"
+    },
+    {
+      "file": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\review_1919_final\\1919_reviewed_cut.wav",
+      "size": 2925400,
+      "riff_size_ok": true,
+      "chunk_order": [
+        "fmt ",
+        "bext",
+        "junk",
+        "data"
+      ],
+      "data_size": 2924709,
+      "data_padding": true,
+      "expected_size": 2925400,
+      "source": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\input\\1919.wav",
+      "source_sha256": "2c63463b40748623ac30e9d703d759dba95857ace7d7105d14620ecf47b65e77"
+    },
+    {
+      "file": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\review_1919_final\\1919_reviewed_halve.wav",
+      "size": 2943544,
+      "riff_size_ok": true,
+      "chunk_order": [
+        "fmt ",
+        "bext",
+        "junk",
+        "data"
+      ],
+      "data_size": 2942853,
+      "data_padding": true,
+      "expected_size": 2943544,
+      "source": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\input\\1919.wav",
+      "source_sha256": "2c63463b40748623ac30e9d703d759dba95857ace7d7105d14620ecf47b65e77"
+    },
+    {
+      "file": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\review_2209_final\\01-261013_2209_reviewed_attenuate.wav",
+      "size": 11726104,
+      "riff_size_ok": true,
+      "chunk_order": [
+        "fmt ",
+        "bext",
+        "junk",
+        "data"
+      ],
+      "data_size": 11725413,
+      "data_padding": true,
+      "expected_size": 11726104,
+      "source": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\input\\01-261013_2209.wav",
+      "source_sha256": "16e723aafdd9742298cfa553a006e439e905c4e9d01dff1cd3d6bd052de1c620"
+    },
+    {
+      "file": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\review_2209_final\\01-261013_2209_reviewed_cut.wav",
+      "size": 10483384,
+      "riff_size_ok": true,
+      "chunk_order": [
+        "fmt ",
+        "bext",
+        "junk",
+        "data"
+      ],
+      "data_size": 10482693,
+      "data_padding": true,
+      "expected_size": 10483384,
+      "source": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\input\\01-261013_2209.wav",
+      "source_sha256": "16e723aafdd9742298cfa553a006e439e905c4e9d01dff1cd3d6bd052de1c620"
+    },
+    {
+      "file": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\review_2209_final\\01-261013_2209_reviewed_halve.wav",
+      "size": 11104744,
+      "riff_size_ok": true,
+      "chunk_order": [
+        "fmt ",
+        "bext",
+        "junk",
+        "data"
+      ],
+      "data_size": 11104053,
+      "data_padding": true,
+      "expected_size": 11104744,
+      "source": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\input\\01-261013_2209.wav",
+      "source_sha256": "16e723aafdd9742298cfa553a006e439e905c4e9d01dff1cd3d6bd052de1c620"
+    },
+    {
+      "file": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\ascolto_modalita_reviewed\\1919_A_originale.wav",
+      "size": 2961688,
+      "riff_size_ok": true,
+      "chunk_order": [
+        "fmt ",
+        "bext",
+        "junk",
+        "data"
+      ],
+      "data_size": 2960997,
+      "data_padding": true,
+      "expected_size": 2961688,
+      "source": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\input\\1919.wav",
+      "source_sha256": "2c63463b40748623ac30e9d703d759dba95857ace7d7105d14620ecf47b65e77"
+    },
+    {
+      "file": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\ascolto_modalita_reviewed\\1919_B_attenua.wav",
+      "size": 2961688,
+      "riff_size_ok": true,
+      "chunk_order": [
+        "fmt ",
+        "bext",
+        "junk",
+        "data"
+      ],
+      "data_size": 2960997,
+      "data_padding": true,
+      "expected_size": 2961688,
+      "source": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\input\\1919.wav",
+      "source_sha256": "2c63463b40748623ac30e9d703d759dba95857ace7d7105d14620ecf47b65e77"
+    },
+    {
+      "file": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\ascolto_modalita_reviewed\\1919_B_dimezza.wav",
+      "size": 2943544,
+      "riff_size_ok": true,
+      "chunk_order": [
+        "fmt ",
+        "bext",
+        "junk",
+        "data"
+      ],
+      "data_size": 2942853,
+      "data_padding": true,
+      "expected_size": 2943544,
+      "source": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\input\\1919.wav",
+      "source_sha256": "2c63463b40748623ac30e9d703d759dba95857ace7d7105d14620ecf47b65e77"
+    },
+    {
+      "file": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\ascolto_modalita_reviewed\\1919_B_taglia.wav",
+      "size": 2925400,
+      "riff_size_ok": true,
+      "chunk_order": [
+        "fmt ",
+        "bext",
+        "junk",
+        "data"
+      ],
+      "data_size": 2924709,
+      "data_padding": true,
+      "expected_size": 2925400,
+      "source": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\input\\1919.wav",
+      "source_sha256": "2c63463b40748623ac30e9d703d759dba95857ace7d7105d14620ecf47b65e77"
+    },
+    {
+      "file": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\ascolto_modalita_reviewed\\2209_A_originale.wav",
+      "size": 11726104,
+      "riff_size_ok": true,
+      "chunk_order": [
+        "fmt ",
+        "bext",
+        "junk",
+        "data"
+      ],
+      "data_size": 11725413,
+      "data_padding": true,
+      "expected_size": 11726104,
+      "source": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\input\\01-261013_2209.wav",
+      "source_sha256": "16e723aafdd9742298cfa553a006e439e905c4e9d01dff1cd3d6bd052de1c620"
+    },
+    {
+      "file": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\ascolto_modalita_reviewed\\2209_B_attenua.wav",
+      "size": 11726104,
+      "riff_size_ok": true,
+      "chunk_order": [
+        "fmt ",
+        "bext",
+        "junk",
+        "data"
+      ],
+      "data_size": 11725413,
+      "data_padding": true,
+      "expected_size": 11726104,
+      "source": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\input\\01-261013_2209.wav",
+      "source_sha256": "16e723aafdd9742298cfa553a006e439e905c4e9d01dff1cd3d6bd052de1c620"
+    },
+    {
+      "file": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\ascolto_modalita_reviewed\\2209_B_dimezza.wav",
+      "size": 11104744,
+      "riff_size_ok": true,
+      "chunk_order": [
+        "fmt ",
+        "bext",
+        "junk",
+        "data"
+      ],
+      "data_size": 11104053,
+      "data_padding": true,
+      "expected_size": 11104744,
+      "source": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\input\\01-261013_2209.wav",
+      "source_sha256": "16e723aafdd9742298cfa553a006e439e905c4e9d01dff1cd3d6bd052de1c620"
+    },
+    {
+      "file": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\ascolto_modalita_reviewed\\2209_B_taglia.wav",
+      "size": 10483384,
+      "riff_size_ok": true,
+      "chunk_order": [
+        "fmt ",
+        "bext",
+        "junk",
+        "data"
+      ],
+      "data_size": 10482693,
+      "data_padding": true,
+      "expected_size": 10483384,
+      "source": "K:\\AI\\Auto_Editing\\AI_Fiati\\_lavoro\\breathclick_studio\\2026-10-21\\input\\01-261013_2209.wav",
+      "source_sha256": "16e723aafdd9742298cfa553a006e439e905c4e9d01dff1cd3d6bd052de1c620"
+    }
+  ]
+}

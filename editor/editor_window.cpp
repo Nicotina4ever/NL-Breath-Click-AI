@@ -599,6 +599,7 @@ void EditorWindow::createMenus() {
         {MF_STRING, EditorCommand::kFileSaveSession, L"Salva sessione..."},
         {MF_STRING, EditorCommand::kFileOpenSession, L"Apri sessione..."},
         {MF_STRING, EditorCommand::kFileBatchFolder, L"Elabora cartella in batch..."},
+        {MF_STRING, EditorCommand::kFileBatchReviewed, L"Batch con piani revisionati..."},
         {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kFileExit, L"Esci"}};
 
@@ -625,10 +626,11 @@ void EditorWindow::createMenus() {
         {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kStudioDetectorDsp, L"Metodo: DSP"},
         {MF_STRING, EditorCommand::kStudioDetectorAi, L"Metodo: Respiro-en (AI)"},
-        {MF_STRING, EditorCommand::kStudioDetectorFusion, L"Metodo: fusione DSP + AI"},
+        {MF_STRING, EditorCommand::kStudioDetectorFusion, L"Metodo: fusione DSP + AI (sperimentale)"},
         {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kStudioPreview, L"Anteprima del risultato"},
         {MF_STRING, EditorCommand::kStudioApply, L"Applica ed esporta il risultato..."},
+        {MF_STRING, EditorCommand::kStudioExportPlan, L"Esporta piano versionato..."},
         {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kStudioAttenuationSettings, L"Attenuazione e fade..."}};
 
@@ -639,11 +641,21 @@ void EditorWindow::createMenus() {
         {MF_STRING, EditorCommand::kRegionAudition, L"Ascolta l'evento selezionato"},
         {MF_STRING, EditorCommand::kRegionNext, L"Evento successivo"},
         {MF_STRING, EditorCommand::kRegionPrevious, L"Evento precedente"},
+        {MF_STRING, EditorCommand::kRegionSelectAll, L"Seleziona tutti gli eventi"},
+        {MF_STRING, EditorCommand::kRegionClearSelection, L"Deseleziona eventi"},
+        {MF_STRING, EditorCommand::kRegionApproveAll, L"Approva tutti i proposti"},
+        {MF_STRING, EditorCommand::kRegionRejectAll, L"Rifiuta tutti i proposti"},
         {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kRegionModeAttenuate, L"Modalita': Attenua"},
         {MF_STRING, EditorCommand::kRegionModeCut, L"Modalita': Taglia"},
         {MF_STRING, EditorCommand::kRegionModeHalve, L"Modalita': Dimezza"},
         {MF_STRING, EditorCommand::kRegionKeepFraction, L"Percentuale conservata (Dimezza)..."},
+        {MF_STRING, EditorCommand::kRegionKeep25, L"Dimezza: conserva 25%"},
+        {MF_STRING, EditorCommand::kRegionKeep50, L"Dimezza: conserva 50%"},
+        {MF_STRING, EditorCommand::kRegionKeep75, L"Dimezza: conserva 75%"},
+        {MF_STRING, EditorCommand::kRegionMargin0, L"Margine sicurezza: 0 ms"},
+        {MF_STRING, EditorCommand::kRegionMargin10, L"Margine sicurezza: 10 ms"},
+        {MF_STRING, EditorCommand::kRegionMargin20, L"Margine sicurezza: 20 ms"},
         {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kRegionDelete, L"Elimina regione"},
         {MF_STRING, EditorCommand::kRegionToggleEnabled, L"Attiva / disattiva regione"},
@@ -996,11 +1008,16 @@ void EditorWindow::updateStatusBar() {
              std::to_string(click) + " click";
     if (studioMode_) {
         int approvati = 0;
+        int applicati = 0;
         for (const EditRegion& regione : document_.regions()) {
             if (regione.approved) ++approvati;
+            if (regione.applied) ++applicati;
         }
         testo += "  |  approvati: " + std::to_string(approvati) + "/" +
                  std::to_string(document_.regions().size());
+        if (applicati > 0) {
+            testo += "  |  applicati: " + std::to_string(applicati);
+        }
         const int index = view_.selectedRegion();
         if (index >= 0 && index < static_cast<int>(document_.regions().size())) {
             const EditRegion& regione = document_.regions()[static_cast<size_t>(index)];
@@ -1194,6 +1211,7 @@ void EditorWindow::onCommand(int commandId) {
         case EditorCommand::kFileSaveSession: commandSaveSession(); break;
         case EditorCommand::kFileOpenSession: commandOpenSession(); break;
         case EditorCommand::kFileBatchFolder: commandBatchFolder(); break;
+        case EditorCommand::kFileBatchReviewed: commandBatchReviewed(); break;
         case EditorCommand::kFileExit: PostMessageW(window_, WM_CLOSE, 0, 0); break;
 
         // --- tracce -------------------------------------------------------
@@ -1230,6 +1248,7 @@ void EditorWindow::onCommand(int commandId) {
         case EditorCommand::kStudioDetectorFusion: commandDetectorMode("fusion"); break;
         case EditorCommand::kStudioPreview: commandPreview(); break;
         case EditorCommand::kStudioApply: commandApplyPreview(); break;
+        case EditorCommand::kStudioExportPlan: commandExportPlan(); break;
         case EditorCommand::kClearRegions:
             document_.clearRegions();
             view_.setSelectedRegion(-1);
@@ -1259,9 +1278,19 @@ void EditorWindow::onCommand(int commandId) {
         case EditorCommand::kRegionModeCut: commandRegionMode(1); break;
         case EditorCommand::kRegionModeHalve: commandRegionMode(2); break;
         case EditorCommand::kRegionKeepFraction: commandRegionKeepFraction(); break;
+        case EditorCommand::kRegionKeep25: commandRegionKeepPreset(0.25); break;
+        case EditorCommand::kRegionKeep50: commandRegionKeepPreset(0.50); break;
+        case EditorCommand::kRegionKeep75: commandRegionKeepPreset(0.75); break;
+        case EditorCommand::kRegionMargin0: commandRegionMarginPreset(0.0); break;
+        case EditorCommand::kRegionMargin10: commandRegionMarginPreset(10.0); break;
+        case EditorCommand::kRegionMargin20: commandRegionMarginPreset(20.0); break;
         case EditorCommand::kRegionAudition: commandAuditionRegion(); break;
         case EditorCommand::kRegionNext: commandRegionStep(1); break;
         case EditorCommand::kRegionPrevious: commandRegionStep(-1); break;
+        case EditorCommand::kRegionSelectAll: commandRegionSelectAll(); break;
+        case EditorCommand::kRegionClearSelection: commandRegionClearSelection(); break;
+        case EditorCommand::kRegionApproveAll: commandRegionDecisionAll(true); break;
+        case EditorCommand::kRegionRejectAll: commandRegionDecisionAll(false); break;
         case EditorCommand::kRegionShortenHalf: commandShortenRegions(0.5f); break;
         case EditorCommand::kRegionShortenThird: commandShortenRegions(0.34f); break;
         case EditorCommand::kRegionShortenQuarter: commandShortenRegions(0.25f); break;
@@ -1782,15 +1811,19 @@ void EditorWindow::commandOpenSession() {
                         L"bcnstudio.json", path)) {
         return;
     }
+    openSessionFile(path);
+}
+
+bool EditorWindow::openSessionFile(const std::string& path) {
     studio::SessionData session;
     std::string error;
     if (!studio::loadSession(path, &session, &error)) {
         MessageBoxW(window_, toWide("Sessione non leggibile:\n\n" + error).c_str(),
                     L"BreathClick Studio", MB_OK | MB_ICONERROR);
-        return;
+        return false;
     }
     if (!document_.isLoaded() || document_.sourcePath() != session.sourcePath) {
-        if (!loadFile(session.sourcePath)) return;
+        if (!loadFile(session.sourcePath)) return false;
     }
     document_.clearRegions();
     document_.clearCorrections();
@@ -1813,6 +1846,7 @@ void EditorWindow::commandOpenSession() {
     view_.refreshDocument(false);
     markDocumentChanged(false);
     setStatusMessage("sessione aperta: " + path);
+    return true;
 }
 
 void EditorWindow::commandBatchFolder() {
@@ -1831,6 +1865,28 @@ void EditorWindow::commandBatchFolder() {
     settings.aiThreshold = aiThreshold_;
     runBatchWindow(window_, directory, settings);
     setStatusMessage("batch completato; cartella breathclick_out nella cartella scelta");
+}
+
+void EditorWindow::commandBatchReviewed() {
+    std::string inputDirectory;
+    std::string plansDirectory;
+    if (!chooseDirectory(window_, L"Cartella con registrazioni WAV", inputDirectory)) return;
+    if (!chooseDirectory(window_, L"Cartella con i piani .plan.json revisionati", plansDirectory)) return;
+    const std::string outputDirectory = (std::filesystem::u8path(inputDirectory) /
+                                         "breathclick_reviewed").u8string();
+    studio::BatchReviewReport report;
+    std::string error;
+    if (!studio::processFolderReviewed(inputDirectory, outputDirectory, plansDirectory,
+                                      &report, &error)) {
+        MessageBoxW(window_, toWide("Batch revisionato non riuscito:\n\n" + error).c_str(),
+                    L"BreathClick Studio", MB_OK | MB_ICONERROR);
+        return;
+    }
+    std::string message = "Batch revisionato: " + std::to_string(report.applied) +
+        " applicati, " + std::to_string(report.skipped) + " da rivedere/saltati.\n\n" +
+        "Uscita: " + outputDirectory;
+    MessageBoxW(window_, toWide(message).c_str(), L"BreathClick Studio", MB_OK);
+    setStatusMessage("batch revisionato: " + std::to_string(report.applied) + " applicati");
 }
 
 void EditorWindow::commandAttenuationSettings() {
@@ -1886,6 +1942,7 @@ bool EditorWindow::buildEditPlan(studio::EditPlan* plan, std::string* error) {
             std::max(0, std::min(2, region.editMode)));
         event.keepFraction = region.keepFraction;
         event.fadeMs = region.fadeMs;
+        event.safetyMarginMs = region.safetyMarginMs;
         plan->events.push_back(event);
     }
     if (plan->events.empty()) {
@@ -1896,34 +1953,95 @@ bool EditorWindow::buildEditPlan(studio::EditPlan* plan, std::string* error) {
 }
 
 void EditorWindow::commandRegionMode(int mode) {
-    const int index = view_.selectedRegion();
-    if (index < 0 || index >= static_cast<int>(document_.regions().size())) {
-        setStatusMessage("selezionare un respiro");
+    std::vector<int> indices = view_.selectedRegions();
+    if (indices.empty() && view_.selectedRegion() >= 0) indices.push_back(view_.selectedRegion());
+    if (indices.empty()) {
+        setStatusMessage("selezionare almeno un evento");
         return;
     }
-    EditRegion region = document_.regions()[static_cast<size_t>(index)];
-    region.editMode = std::max(0, std::min(2, mode));
-    document_.updateRegion(index, region);
+    int changed = 0;
+    int skipped = 0;
+    for (int index : indices) {
+        if (index < 0 || index >= static_cast<int>(document_.regions().size())) continue;
+        EditRegion region = document_.regions()[static_cast<size_t>(index)];
+        if (mode != 0 && !region.approved) { ++skipped; continue; }
+        region.editMode = std::max(0, std::min(2, mode));
+        document_.updateRegion(index, region);
+        ++changed;
+    }
     hasPreview_ = false;
     view_.refreshDocument(false);
     const char* names[] = {"Attenua", "Taglia", "Dimezza"};
-    setStatusMessage(std::string("modalita' regione: ") + names[region.editMode]);
+    char message[128] = {};
+    std::snprintf(message, sizeof(message), "modalita' %s su %d eventi (%d non approvati)",
+                  names[std::max(0, std::min(2, mode))], changed, skipped);
+    setStatusMessage(message);
     markDocumentChanged(false);
 }
 
 void EditorWindow::commandRegionKeepFraction() {
-    const int index = view_.selectedRegion();
-    if (index < 0 || index >= static_cast<int>(document_.regions().size())) {
-        setStatusMessage("selezionare un respiro");
+    std::vector<int> indices = view_.selectedRegions();
+    if (indices.empty() && view_.selectedRegion() >= 0) indices.push_back(view_.selectedRegion());
+    if (indices.empty()) {
+        setStatusMessage("selezionare almeno un evento");
         return;
     }
-    EditRegion region = document_.regions()[static_cast<size_t>(index)];
-    if (!showKeepFractionDialog(window_, region.keepFraction)) return;
-    document_.updateRegion(index, region);
+    int anchor = indices.front();
+    if (anchor < 0 || anchor >= static_cast<int>(document_.regions().size())) return;
+    double fraction = document_.regions()[static_cast<size_t>(anchor)].keepFraction;
+    if (!showKeepFractionDialog(window_, fraction)) return;
+    for (int index : indices) {
+        if (index < 0 || index >= static_cast<int>(document_.regions().size())) continue;
+        EditRegion region = document_.regions()[static_cast<size_t>(index)];
+        region.keepFraction = fraction;
+        document_.updateRegion(index, region);
+    }
     hasPreview_ = false;
     view_.refreshDocument(false);
     char message[96] = {};
-    snprintf(message, sizeof(message), "Dimezza: conserva %.0f%%", region.keepFraction * 100.0);
+    snprintf(message, sizeof(message), "Dimezza: conserva %.0f%%", fraction * 100.0);
+    setStatusMessage(message);
+    markDocumentChanged(false);
+}
+
+void EditorWindow::commandRegionKeepPreset(double fraction) {
+    std::vector<int> indices = view_.selectedRegions();
+    if (indices.empty() && view_.selectedRegion() >= 0) indices.push_back(view_.selectedRegion());
+    if (indices.empty()) {
+        setStatusMessage("selezionare almeno un evento");
+        return;
+    }
+    for (int index : indices) {
+        if (index < 0 || index >= static_cast<int>(document_.regions().size())) continue;
+        EditRegion region = document_.regions()[static_cast<size_t>(index)];
+        region.keepFraction = fraction;
+        document_.updateRegion(index, region);
+    }
+    hasPreview_ = false;
+    view_.refreshDocument(false);
+    char message[96] = {};
+    std::snprintf(message, sizeof(message), "Dimezza: conserva %.0f%%", fraction * 100.0);
+    setStatusMessage(message);
+    markDocumentChanged(false);
+}
+
+void EditorWindow::commandRegionMarginPreset(double marginMs) {
+    std::vector<int> indices = view_.selectedRegions();
+    if (indices.empty() && view_.selectedRegion() >= 0) indices.push_back(view_.selectedRegion());
+    if (indices.empty()) {
+        setStatusMessage("selezionare almeno un evento");
+        return;
+    }
+    for (int index : indices) {
+        if (index < 0 || index >= static_cast<int>(document_.regions().size())) continue;
+        EditRegion region = document_.regions()[static_cast<size_t>(index)];
+        region.safetyMarginMs = marginMs;
+        document_.updateRegion(index, region);
+    }
+    hasPreview_ = false;
+    view_.refreshDocument(false);
+    char message[96] = {};
+    std::snprintf(message, sizeof(message), "margine sicurezza: %.0f ms", marginMs);
     setStatusMessage(message);
     markDocumentChanged(false);
 }
@@ -1983,6 +2101,28 @@ void EditorWindow::commandPreview() {
     updateStatusBar();
 }
 
+void EditorWindow::commandExportPlan() {
+    studio::EditPlan plan;
+    std::string error;
+    if (!buildEditPlan(&plan, &error)) {
+        MessageBoxW(window_, toWide("Piano non esportabile:\n\n" + error).c_str(),
+                    L"BreathClick Studio", MB_OK | MB_ICONINFORMATION);
+        return;
+    }
+    std::string path;
+    if (!chooseFilePath(window_, true,
+            L"Piano BreathClick (*.json)\0*.json\0Tutti i file (*.*)\0*.*\0",
+            L"Esporta piano versionato", path)) {
+        return;
+    }
+    if (!studio::writeEditPlanJson(path, plan, &error)) {
+        MessageBoxW(window_, toWide("Piano non scritto:\n\n" + error).c_str(),
+                    L"BreathClick Studio", MB_OK | MB_ICONERROR);
+        return;
+    }
+    setStatusMessage("piano versionato esportato in " + path);
+}
+
 void EditorWindow::commandApplyPreview() {
     if (!hasPreview_) {
         commandPreview();
@@ -2012,7 +2152,7 @@ void EditorWindow::commandApplyPreview() {
     const WavFormat format = info.isFloat ? WavFormat::Float32 :
                              (info.bitsPerSample <= 16 ? WavFormat::Pcm16 : WavFormat::Pcm24);
     if (!studio::writeWavWithMetadata(document_.sourcePath(), path, preview_.audio,
-                                      format, &error)) {
+                                      format, &error, &preview_.wav)) {
         MessageBoxW(window_, toWide("Esportazione non riuscita:\n\n" + error).c_str(),
                     L"BreathClick Studio", MB_OK | MB_ICONERROR);
         return;
@@ -2020,6 +2160,14 @@ void EditorWindow::commandApplyPreview() {
     std::string reportError;
     studio::writeEditReportJson(path + ".edit.json", plan, preview_, path, &reportError);
     studio::writeEditPlanJson(path + ".plan.json", plan, &reportError);
+    for (size_t i = 0; i < document_.regions().size(); ++i) {
+        EditRegion region = document_.regions()[i];
+        if (!region.approved) continue;
+        region.applied = true;
+        document_.updateRegion(static_cast<int>(i), region);
+    }
+    view_.refreshDocument(false);
+    updateStatusBar();
     setStatusMessage("piano applicato ed esportato in " + path);
 }
 
@@ -2532,22 +2680,67 @@ void EditorWindow::commandRegionGain(float deltaDb) {
 }
 
 void EditorWindow::commandRegionDecision(bool confirm) {
-    int index = view_.selectedRegion();
-    if (index < 0) index = document_.regionIndexAt(view_.playhead());
-    if (index < 0) {
-        setStatusMessage("selezionare un respiro sulla forma d'onda");
+    std::vector<int> indices = view_.selectedRegions();
+    if (indices.empty()) {
+        int index = view_.selectedRegion();
+        if (index < 0) index = document_.regionIndexAt(view_.playhead());
+        if (index >= 0) indices.push_back(index);
+    }
+    if (indices.empty()) {
+        setStatusMessage("selezionare almeno un evento");
         return;
     }
-    const EditRegion& current = document_.regions()[static_cast<size_t>(index)];
-    EditRegion region = current;
-    region.enabled = confirm;
-    region.approved = confirm;
-    document_.updateRegion(index, region);
+    int changed = 0;
+    for (int index : indices) {
+        if (index < 0 || index >= static_cast<int>(document_.regions().size())) continue;
+        EditRegion region = document_.regions()[static_cast<size_t>(index)];
+        region.enabled = confirm;
+        region.approved = confirm;
+        document_.updateRegion(index, region);
+        document_.recordCorrection(region.kind, region.startSample, region.endSample,
+                                   confirm, confirm ? "conferma" : "rifiuto");
+        ++changed;
+    }
     hasPreview_ = false;
-    document_.recordCorrection(region.kind, region.startSample, region.endSample,
-                               confirm, confirm ? "conferma" : "rifiuto");
     view_.refreshDocument(false);
-    setStatusMessage(confirm ? "respiro confermato" : "respiro rifiutato");
+    char message[96] = {};
+    std::snprintf(message, sizeof(message), "%d eventi %s",
+                  changed, confirm ? "confermati" : "rifiutati");
+    setStatusMessage(message);
+    markDocumentChanged(false);
+}
+
+void EditorWindow::commandRegionSelectAll() {
+    view_.selectAllRegions();
+    setStatusMessage("tutti gli eventi selezionati");
+    updateStatusBar();
+}
+
+void EditorWindow::commandRegionClearSelection() {
+    view_.clearRegionSelection();
+    setStatusMessage("selezione eventi vuota");
+    updateStatusBar();
+}
+
+void EditorWindow::commandRegionDecisionAll(bool approve) {
+    if (!document_.isLoaded()) return;
+    int changed = 0;
+    for (size_t i = 0; i < document_.regions().size(); ++i) {
+        EditRegion region = document_.regions()[i];
+        if (region.approved == approve) continue;
+        region.approved = approve;
+        region.enabled = approve;
+        document_.updateRegion(static_cast<int>(i), region);
+        document_.recordCorrection(region.kind, region.startSample, region.endSample,
+                                   approve, approve ? "conferma gruppo" : "rifiuto gruppo");
+        ++changed;
+    }
+    hasPreview_ = false;
+    view_.refreshDocument(false);
+    char message[96] = {};
+    std::snprintf(message, sizeof(message), "%d eventi %s", changed,
+                  approve ? "approvati" : "rifiutati");
+    setStatusMessage(message);
     markDocumentChanged(false);
 }
 

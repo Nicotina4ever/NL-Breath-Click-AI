@@ -144,7 +144,9 @@ bool saveSession(const std::string& path, const SessionData& session,
             << ", \"approved\": " << (r.approved ? "true" : "false")
             << ", \"edit_mode\": " << r.editMode
             << ", \"keep_fraction\": " << r.keepFraction
-            << ", \"fade_ms\": " << r.fadeMs << "}";
+            << ", \"fade_ms\": " << r.fadeMs
+            << ", \"safety_margin_ms\": " << r.safetyMarginMs
+            << ", \"applied\": " << (r.applied ? "true" : "false") << "}";
         if (i + 1 < session.regions.size()) out << ",";
         out << "\n";
     }
@@ -170,7 +172,13 @@ bool saveSession(const std::string& path, const SessionData& session,
             << ", \"state\": \"" << escape(event.state) << "\""
             << ", \"mode\": \"" << editModeName(event.mode) << "\""
             << ", \"keep_fraction\": " << event.keepFraction
-            << ", \"fade_ms\": " << event.fadeMs << "}";
+            << ", \"fade_ms\": " << event.fadeMs
+            << ", \"safety_margin_ms\": " << event.safetyMarginMs
+            << ", \"source\": \"" << escape(event.source) << "\""
+            << ", \"reason\": \"" << escape(event.reason) << "\""
+            << ", \"dsp_score\": " << event.dspScore
+            << ", \"ai_score\": " << event.aiScore
+            << ", \"ai_max_probability\": " << event.aiMaxProbability << "}";
         if (i + 1 < session.events.size()) out << ",";
         out << "\n";
     }
@@ -218,6 +226,8 @@ bool loadSession(const std::string& path, SessionData* session,
         if (readNumber(object, "edit_mode", value)) region.editMode = static_cast<int>(value);
         if (readNumber(object, "keep_fraction", value)) region.keepFraction = value;
         if (readNumber(object, "fade_ms", value)) region.fadeMs = value;
+        if (readNumber(object, "safety_margin_ms", value)) region.safetyMarginMs = value;
+        readBool(object, "applied", region.applied);
         session->regions.push_back(region);
     }
     session->events.clear();
@@ -234,6 +244,12 @@ bool loadSession(const std::string& path, SessionData* session,
         if (readString(object, "mode", mode)) editModeFromName(mode, &event.mode);
         if (readNumber(object, "keep_fraction", value)) event.keepFraction = value;
         if (readNumber(object, "fade_ms", value)) event.fadeMs = value;
+        if (readNumber(object, "safety_margin_ms", value)) event.safetyMarginMs = value;
+        readString(object, "source", event.source);
+        readString(object, "reason", event.reason);
+        if (readNumber(object, "dsp_score", value)) event.dspScore = static_cast<float>(value);
+        if (readNumber(object, "ai_score", value)) event.aiScore = static_cast<float>(value);
+        if (readNumber(object, "ai_max_probability", value)) event.aiMaxProbability = static_cast<float>(value);
         session->events.push_back(event);
     }
     session->corrections.clear();
