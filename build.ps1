@@ -1,18 +1,13 @@
-# ============================================================================
-#  build.ps1 - Compilazione completa di BreathClick AI Reducer
+﻿# ============================================================================
+#  build.ps1 — BreathClick Studio (Windows x64)
 #
-#  Uso:
-#     .\build.ps1                      compila tutto (Release, solo CPU)
-#     .\build.ps1 -Config Debug        compila in Debug
-#     .\build.ps1 -Clean               cancella la cartella di build e ricompila
-#     .\build.ps1 -Test                compila ed esegue tutte le prove
-#     .\build.ps1 -Install             installa CLI, editor e script per REAPER
-#  Lo script individua da solo CMake e il compilatore fra i percorsi noti, cosi'
-#  non serve avere nulla nel PATH. Non ci sono dipendenze da scaricare.
+#  .\build.ps1                 configura e compila Release
+#  .\build.ps1 -Test           compila ed esegue CTest
+#  .\build.ps1 -Clean          archivia la build precedente (non la cancella)
+#  .\build.ps1 -Package        crea/aggiorna il pacchetto in dist
 #
-#
-#  Lo script individua da solo CMake e il compilatore fra i percorsi noti, cosi'
-#  non serve avere nulla nel PATH.
+#  Non richiede CMake o Visual Studio nel PATH: usa il toolchain locale in
+#  cmake-3.28.6-windows-x86_64/ oppure CMake standard.
 # ============================================================================
 [CmdletBinding()]
 param(
@@ -20,103 +15,68 @@ param(
     [string]$Config = 'Release',
     [switch]$Clean,
     [switch]$Test,
-    [switch]$Install
+    [switch]$Package
 )
-
 
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $build = Join-Path $root 'build'
-
-function Find-FirstExisting {
-    param([string[]]$Candidates)
-    foreach ($candidate in $Candidates) {
-        if ($candidate -and (Test-Path -LiteralPath $candidate)) { return $candidate }
-    }
-    return $null
-}
-
-Write-Host "BreathClick AI Reducer - compilazione" -ForegroundColor Cyan
-Write-Host "Radice: $root"
-Write-Host ""
-
-# ---------------------------------------------------------------- CMake
-$cmake = Find-FirstExisting @(
+$cmake = $null
+foreach ($candidate in @(
     (Join-Path $root 'cmake-3.28.6-windows-x86_64\bin\cmake.exe'),
     'C:\Program Files\CMake\bin\cmake.exe',
     'C:\Program Files (x86)\CMake\bin\cmake.exe'
-)
+)) {
+    if (Test-Path -LiteralPath $candidate) { $cmake = $candidate; break }
+}
 if (-not $cmake) {
     $onPath = Get-Command cmake -ErrorAction SilentlyContinue
     if ($onPath) { $cmake = $onPath.Source }
 }
 if (-not $cmake) {
-    throw "CMake non trovato. Installare CMake oppure lasciare la cartella cmake-3.28.6-windows-x86_64 accanto al progetto."
+    throw 'CMake non trovato: usare il toolchain locale o installare CMake.'
 }
-Write-Host "CMake    : $cmake"
 
-# ------------------------------------------------------------ compilatore
-$vswhere = 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe'
-$vsPath = $null
-if (Test-Path -LiteralPath $vswhere) {
-    $vsPath = (& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath) | Select-Object -First 1
-}
-if ($vsPath) { Write-Host "Visual Studio: $vsPath" } else { Write-Host "Visual Studio: rilevato automaticamente da CMake" }
+Write-Host "BreathClick Studio — build $Config" -ForegroundColor Cyan
+Write-Host "Radice: $root"
 
-
-# ----------------------------------------------------------------- pulizia
 if ($Clean -and (Test-Path -LiteralPath $build)) {
-    Write-Host ""
-    Write-Host "Rimozione della cartella di build..." -ForegroundColor Yellow
-    Remove-Item -LiteralPath $build -Recurse -Force
+    $stamp = Get-Date -Format 'yyyy-MM-dd_HHmmss'
+    $archive = Join-Path 'K:\AI\Auto_Editing\da eliminare\BreathClick' "$stamp\vecchie_build"
+    New-Item -ItemType Directory -Force -Path $archive | Out-Null
+    $dst = Join-Path $archive 'build'
+    $i = 1
+    while (Test-Path -LiteralPath $dst) { $dst = Join-Path $archive "build__$i"; $i++ }
+    Move-Item -LiteralPath $build -Destination $dst
+    @(
+        'Archivio build creata da build.ps1 -Clean.',
+        "Percorso originale: $build",
+        "Nuovo percorso: $dst",
+        'Ripristino: spostare la cartella al percorso originale.',
+        'Nessun file cancellato.'
+    ) | Set-Content -LiteralPath (Join-Path $dst '_RIPRISTINO.txt') -Encoding UTF8
+    Write-Host "Build precedente archiviata in $dst" -ForegroundColor Yellow
 }
 
-# ------------------------------------------------------------ configurazione
-$configureArgs = @(
-    '-S', $root,
-    '-B', $build,
-    '-G', 'Visual Studio 17 2022',
-    '-A', 'x64'
-)
-
-
-Write-Host ""
-Write-Host "Configurazione..." -ForegroundColor Cyan
-& $cmake @configureArgs
-if ($LASTEXITCODE -ne 0) { throw "Configurazione fallita" }
-
-# ------------------------------------------------------------- compilazione
-Write-Host ""
-Write-Host "Compilazione ($Config)..." -ForegroundColor Cyan
+& $cmake -S $root -B $build -G 'Visual Studio 17 2022' -A x64
+if ($LASTEXITCODE -ne 0) { throw 'Configurazione CMake fallita' }
 & $cmake --build $build --config $Config
-if ($LASTEXITCODE -ne 0) { throw "Compilazione fallita" }
+if ($LASTEXITCODE -ne 0) { throw 'Compilazione fallita' }
 
-# -------------------------------------------------------------------- test
 if ($Test) {
-    Write-Host ""
-    Write-Host "Esecuzione delle prove..." -ForegroundColor Cyan
     & $cmake -E chdir $build ctest -C $Config --output-on-failure
-    if ($LASTEXITCODE -ne 0) { throw "Alcune prove sono fallite" }
+    if ($LASTEXITCODE -ne 0) { throw 'Alcuni test sono falliti' }
 }
 
-# -------------------------------------------------------------- installazione
-if ($Install) {
-    Write-Host ""
-    Write-Host "Installazione..." -ForegroundColor Cyan
-    & $cmake --install $build --config $Config
-    if ($LASTEXITCODE -ne 0) { Write-Host "Installazione incompleta" -ForegroundColor Yellow }
+if ($Package) {
+    $packager = Join-Path $root 'scripts\package_studio.ps1'
+    if (-not (Test-Path -LiteralPath $packager)) { throw 'Packager non trovato' }
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $packager
+    if ($LASTEXITCODE -ne 0) { throw 'Packaging fallito' }
 }
 
-Write-Host ""
-Write-Host "Compilazione completata." -ForegroundColor Green
-Write-Host ""
-Write-Host "Risultati in $(Join-Path $build "bin\$Config")" -ForegroundColor Green
-Get-ChildItem -LiteralPath (Join-Path $build "bin\$Config") -File -ErrorAction SilentlyContinue |
-    Where-Object { $_.Extension -in '.exe', '.vst3', '.dll' -and $_.Name -notmatch '^cudnn|^onnxruntime|^validator|^moduleinfo' } |
-    Sort-Object Name |
-    ForEach-Object { "  {0,-28} {1,8:N0} KB" -f $_.Name, ($_.Length / 1KB) }
-
-Write-Host ""
-Write-Host "Prossimi passi:"
-Write-Host "  .\build.ps1 -Test -Install     compila, verifica e installa per REAPER"
-
+Write-Host ''
+$binPath = Join-Path $build ('bin\' + $Config)
+Write-Host ('Build completata: ' + $binPath) -ForegroundColor Green
+Write-Host 'Test:     .\build.ps1 -Test'
+Write-Host 'Release:  .\build.ps1 -Package'

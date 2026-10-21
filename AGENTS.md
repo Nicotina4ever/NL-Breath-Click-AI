@@ -1,59 +1,61 @@
-# Regole del progetto BreathClick
+# Regole del progetto BreathClick Studio
 
 Valgono per ogni sessione e per chiunque lavori qui (agente o persona).
 
-## 1. Struttura
+## 1. Struttura attiva
 
-    AI_BreathClick\   codice (git), script REAPER, training, modelli, installer
-    AI_Fiati\         dati e strumenti di lavoro (fuori git): _lavoro\modello, strumenti
-    materiale_flat\   audio originale, analisi a mano, progetto REAPER
-    python_win\       Python per il training
-    da_eliminare\     archivio del riordino, diviso per data
+    AI_BreathClick\        repository: core, standalone, editor, cli, tests,
+                           models attivi, reaper congelato, docs, dist
+    AI_Fiati\              dati e lavoro fuori git; _lavoro\modello e' protetto
+    materiale_flat\        audio originale, annotazioni e progetto REAPER: intoccabili
+    python_win\            Python per test/training, non nel runtime
+    da_eliminare\          archivio del riordino, con manifest e hash
 
-## 2. Riordino obbligatorio
+Il vecchio sistema (VST3/estensione, pannello Lua precedente, installer,
+training tools, documenti superati) e' archiviato in
+`K:\AI\Auto_Editing\da_eliminare\BreathClick\2026-10-21_193323\` con
+`MANIFEST.tsv` e `MANIFEST.json`. **Non si cancella: si archivia.**
 
-- Niente file sciolti nella radice del workspace o del repository: un .txt,
-  .bat o script "una volta tanto" non deve restare li'.
-- Prima di creare un file, decidi dove vive:
-  - documento/guida -> `docs/` oppure `STATO_*`;
-  - script di lavoro -> `AI_Fiati/strumenti/`;
-  - copia versionata -> `training/`;
-  - dato/audio -> `materiale_flat/` o `AI_Fiati/_lavoro/`;
-  - esperimento vecchio -> archivio.
-- Cio' che non serve piu' si sposta in
-  `K:\AI\Auto_Editing\da_eliminare\riordino_<AAAA-MM-GG>\`
-  con un `README.md` che elenca cosa e' stato spostato e come ripristinarlo.
-  **Non si cancella**: si archivia.
-- Alla fine di ogni sessione: controllare i file nuovi, quelli piu' vecchi di
-  una settimana fuori posto, e aggiornare README/STATO.
+## 2. Riordino
+
+- Niente file sciolti nella radice del repository: codice in `core/`,
+  `standalone/`, `editor/`, `cli/`; test in `tests/` e `standalone/tests/`;
+  documenti in `docs/`; release in `dist/`.
+- Un file nuovo deve avere un percorso e uno scopo chiari. Report storici e
+  prove superate vanno nell'archivio esterno, non mescolati a `docs/`.
+- `build/`, `third_party/`, `cmake-3.28.../` sono generati/locali: non si
+  committano e non si duplicano in `dist/`.
+- Dopo ogni riordino: manifest, verifica SHA-256, build pulita e test.
 
 ## 3. Dati intoccabili
 
-- Mai modificare/spostare gli audio originali in `materiale_flat`.
-- Mai spostare o riscrivere a mano `AI_Fiati/_lavoro/modello/` (dataset,
-  annotazioni, pesi, rete.json): sono dati di addestramento. Le copie di
-  sicurezza (.bak, annotazioni_2026...) restano.
-- Le prove si fanno su copie; l'audio originale non si tocca.
+- Mai modificare o spostare audio originale in `materiale_flat`.
+- Mai spostare o riscrivere a mano `AI_Fiati/_lavoro/modello/`: dataset,
+  annotazioni, pesi e rete sono dati di addestramento.
+- Non usare le sessioni `review` dimostrative come etichette di training:
+  `decision_source = review_harness` e `training_eligible = false` sono
+  deliberatamente separati da una conferma umana.
+- Le prove si fanno su copie; l'originale non si tocca.
 
-## 4. Build e deploy
+## 4. Build e release
 
-- `build/` e' solo output, non si committa.
-- Il pannello REAPER e' l'azione principale: `BreathClick_Main.lua` contiene
-  Annota, Diagnostica, Esporta correzioni, Addestra e installa. Le altre azioni
-  sono opzionali.
-- Aggiornare REAPER con `deploy_reaper.ps1` (fa il backup) o con l'installer.
-- Dopo un aggiornamento degli script: riavviare il pannello (tiene la lib in
-  memoria); le azioni normali rileggono i file.
+- `build.ps1 -Test` compila, esegue CTest e non cancella nulla.
+- La release corrente e' `dist\BreathClickStudio_2026-10-21.zip`; il pacchetto
+  deve partire senza dipendere da `build/`.
+- Prima di un commit: `ctest -C Release --output-on-failure`.
+- Nessuna affermazione di miglioramento senza una misura; separare sempre
+  decisione editoriale, classificazione e training.
 
-## 5. Misura e commit
+## 5. REAPER
 
-- Nessuna affermazione di miglioramento senza un numero misurato
-  (`valuta.py`: miss + falsi positivi separati).
-- `ctest -C Release` prima di committare; commit piccoli e descrittivi.
-- La verita' completa serve a misurare; per addestrare bastano le correzioni
-  (pannello -> Esporta correzioni).
+- REAPER P1 e' congelato sul branch locale
+  `reaper-p1-congelato-2026-10-21`; non si avvia e non si modifica in questa
+  fase.
+- `reaper/` e' l'integrazione Next congelata; il vecchio `reaper_lua/` e
+  `deploy_reaper.ps1` sono archiviati.
 
 ## 6. Stato
 
-`STATO_PROGETTO.md` e `AI_Fiati/STATO_ADDESTRAMENTO.txt` sono il testimone per
-la sessione successiva: vanno aggiornati quando cambia qualcosa di importante.
+`STATO_PROGETTO.md` e' il testimone per la sessione successiva. Va aggiornato
+quando cambiano build, test, release o stato del repository. Il repository
+GitHub e' privato e non si pubblica senza autorizzazione esplicita.

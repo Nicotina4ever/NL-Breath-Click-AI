@@ -126,6 +126,8 @@ struct EditResult {
 struct EditPlan {
     int schema = 2;
     std::string sourcePath;
+    std::string sourceRelative;  // relativo al file .plan.json, se possibile
+    std::string sourceSha256;
     int sampleRate = 0;
     int channels = 0;
     Settings settings;

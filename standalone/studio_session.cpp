@@ -2,6 +2,7 @@
 
 #include <cctype>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 
@@ -125,8 +126,22 @@ bool saveSession(const std::string& path, const SessionData& session,
         if (error) *error = "impossibile scrivere la sessione";
         return false;
     }
+    std::string sourceRelative;
+    std::string sourceSha;
+    std::error_code relativeError;
+    const std::filesystem::path sourceFs = std::filesystem::u8path(session.sourcePath);
+    const std::filesystem::path sessionFs = std::filesystem::u8path(path);
+    if (std::filesystem::exists(sourceFs, relativeError)) {
+        sourceRelative = sourceFs.lexically_relative(sessionFs.parent_path()).u8string();
+        if (sourceRelative == "." ) sourceRelative.clear();
+        std::string hashError;
+        sha256File(session.sourcePath, sourceSha, &hashError);
+        if (!hashError.empty()) sourceSha.clear();
+    }
     out << "{\n  \"schema\": 2,\n"
         << "  \"source\": \"" << escape(session.sourcePath) << "\",\n"
+        << "  \"source_relative\": \"" << escape(sourceRelative) << "\",\n"
+        << "  \"source_sha256\": \"" << escape(sourceSha) << "\",\n"
         << "  \"reduction_db\": " << session.reductionDb << ",\n"
         << "  \"fade_ms\": " << session.fadeMs << ",\n"
         << "  \"master_gain_db\": " << session.masterGainDb << ",\n"
@@ -208,6 +223,17 @@ bool loadSession(const std::string& path, SessionData* session,
     if (!readString(json, "source", session->sourcePath)) {
         if (error) *error = "sessione senza campo source";
         return false;
+    }
+    readString(json, "source_relative", session->sourceRelative);
+    readString(json, "source_sha256", session->sourceSha256);
+    if (!session->sourceRelative.empty() && !std::filesystem::exists(
+            std::filesystem::u8path(session->sourcePath))) {
+        std::error_code resolveError;
+        const auto candidate = std::filesystem::u8path(path).parent_path() /
+            std::filesystem::u8path(session->sourceRelative);
+        if (std::filesystem::exists(candidate, resolveError)) {
+            session->sourcePath = candidate.u8string();
+        }
     }
     double number = 0.0;
     if (readNumber(json, "reduction_db", number)) session->reductionDb = static_cast<float>(number);

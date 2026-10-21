@@ -48,9 +48,8 @@ endif()
 #  Non perche' non funzionino, ma perche' non servono piu' al flusso normale.
 #
 #  L'estensione viene caricata da REAPER a OGNI avvio, anche quando non la si
-#  usa. L'integrazione con REAPER ora si fa con gli script Lua in reaper_lua/:
-#  sono file di testo, REAPER li legge solo quando lanci l'azione, e il modello
-#  AI non entra mai in REAPER perche' gira in un processo separato.
+#  usa. L'integrazione REAPER Next e' congelata in reaper/; il sistema
+#  precedente basato su reaper_lua/ e' archiviato fuori dal repository.
 #
 #  Il VST3 serve solo per un'analisi in tempo reale, che non e' il caso d'uso.
 #  Chi vuole provarli li accende con -DBC_BUILD_VST3=ON -DBC_BUILD_REAPER=ON.
@@ -130,8 +129,6 @@ if(BC_BUILD_REAPER)
         message(WARNING "REAPER SDK non trovato in ${REAPER_SDK_ROOT}: estensione non compilata")
     endif()
 endif()
-
-add_subdirectory(tools)
 
 # ============================================================================
 #  Opzioni di compilazione

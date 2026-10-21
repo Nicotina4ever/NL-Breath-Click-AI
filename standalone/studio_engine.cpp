@@ -1409,8 +1409,22 @@ bool writeEditPlanJson(const std::string& path, const EditPlan& plan,
         if (error) *error = "impossibile scrivere il piano";
         return false;
     }
+    std::string sourceRelative;
+    std::string sourceSha;
+    std::error_code relativeError;
+    const std::filesystem::path sourceFs = std::filesystem::u8path(plan.sourcePath);
+    const std::filesystem::path planFs = std::filesystem::u8path(path);
+    if (std::filesystem::exists(sourceFs, relativeError)) {
+        sourceRelative = sourceFs.lexically_relative(planFs.parent_path()).u8string();
+        if (sourceRelative == "." ) sourceRelative.clear();
+        std::string hashError;
+        sha256File(plan.sourcePath, sourceSha, &hashError);
+        if (!hashError.empty()) sourceSha.clear();
+    }
     out << "{\n  \"schema\": 2,\n"
         << "  \"source\": \"" << jsonEscape(plan.sourcePath) << "\",\n"
+        << "  \"source_relative\": \"" << jsonEscape(sourceRelative) << "\",\n"
+        << "  \"source_sha256\": \"" << jsonEscape(sourceSha) << "\",\n"
         << "  \"sample_rate\": " << plan.sampleRate << ",\n"
         << "  \"channels\": " << plan.channels << ",\n"
         << "  \"reduction_db\": " << plan.settings.reductionDb << ",\n"
@@ -1463,8 +1477,22 @@ bool writeEditReportJson(const std::string& path, const EditPlan& plan,
         return false;
     }
     const double sr = std::max(1, plan.sampleRate);
+    std::string sourceRelative;
+    std::string sourceSha;
+    std::error_code relativeError;
+    const std::filesystem::path sourceFs = std::filesystem::u8path(plan.sourcePath);
+    const std::filesystem::path planFs = std::filesystem::u8path(path);
+    if (std::filesystem::exists(sourceFs, relativeError)) {
+        sourceRelative = sourceFs.lexically_relative(planFs.parent_path()).u8string();
+        if (sourceRelative == "." ) sourceRelative.clear();
+        std::string hashError;
+        sha256File(plan.sourcePath, sourceSha, &hashError);
+        if (!hashError.empty()) sourceSha.clear();
+    }
     out << "{\n  \"schema\": 2,\n"
         << "  \"source\": \"" << jsonEscape(plan.sourcePath) << "\",\n"
+        << "  \"source_relative\": \"" << jsonEscape(sourceRelative) << "\",\n"
+        << "  \"source_sha256\": \"" << jsonEscape(sourceSha) << "\",\n"
         << "  \"output\": \"" << jsonEscape(outputPath) << "\",\n"
         << "  \"sample_rate\": " << plan.sampleRate << ",\n"
         << "  \"channels\": " << plan.channels << ",\n"
@@ -1542,6 +1570,8 @@ bool loadEditPlanJson(const std::string& path, EditPlan* plan,
         if (error) *error = "piano senza campo source";
         return false;
     }
+    readObjectString(json, "source_relative", plan->sourceRelative);
+    readObjectString(json, "source_sha256", plan->sourceSha256);
     double number = 0.0;
     if (readObjectNumber(json, "sample_rate", number)) plan->sampleRate = static_cast<int>(number);
     if (readObjectNumber(json, "channels", number)) plan->channels = static_cast<int>(number);

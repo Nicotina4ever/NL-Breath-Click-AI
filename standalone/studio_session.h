@@ -12,6 +12,8 @@ namespace studio {
 struct SessionData {
     int schema = 1;
     std::string sourcePath;
+    std::string sourceRelative;   // relativo al file sessione
+    std::string sourceSha256;
     std::vector<EditRegion> regions;
     std::vector<Correction> corrections;
     FadeSettings fade;
