@@ -24,6 +24,9 @@ struct Settings {
     // parlato che il DSP scambia per respiro).
     float fusionAiFloor = 0.02f;
     double cutMarginMs = 0.0;
+    // Crossfade di sovrapposizione tra i bordi di Taglia/Dimezza. 0 = solo
+    // rampa del vecchio comportamento; >0 = overlap-add.
+    double crossfadeMs = 0.0;
     std::string modelPath;
     // "dsp", "ai" oppure "fusion" (unione DSP + Respiro-en).
     std::string detector = "dsp";
@@ -115,9 +118,13 @@ struct EditResult {
     AudioBuffer audio;
     TimeMap map;
     std::vector<TimelineMarker> markers;
-    std::vector<TimelineMarker> mappedMarkers;
+    std::vector<TimelineMarker> mappedMarkers;       // vista selezionata
+    std::vector<TimelineMarker> voiceMappedMarkers;  // timeline compattata
+    std::vector<TimelineMarker> projectMappedMarkers; // timeline originale
     std::vector<EditOperationResult> operations;
+    std::string markerScope = "voice";
     int64_t removedSamples = 0;
+    int64_t crossfadeFrames = 0;
     int appliedEvents = 0;
     int rejectedEvents = 0;
     WavWriteReport wav;
@@ -133,6 +140,9 @@ struct EditPlan {
     Settings settings;
     std::vector<Event> events;
     std::vector<TimelineMarker> markers;
+    // "voice" compatta la timeline del parlato; "project" lascia i marker
+    // ancorati alla timeline originale. Il report contiene entrambe le viste.
+    std::string markerScope = "voice";
 };
 
 struct EventMetric {
@@ -245,6 +255,14 @@ bool writeWavWithMetadata(const std::string& sourcePath,
                           WavFormat format,
                           std::string* error = nullptr,
                           WavWriteReport* report = nullptr);
+
+// Scrive il WAV su un file temporaneo e sostituisce l'uscita solo al termine.
+bool writeWavWithMetadataAtomic(const std::string& sourcePath,
+                                const std::string& outputPath,
+                                const AudioBuffer& audio,
+                                WavFormat format,
+                                std::string* error = nullptr,
+                                WavWriteReport* report = nullptr);
 
 // Riduce di `reductionDb` con rampe a coseno di `fadeMs`. Non modifica
 // l'originale: lavora su una copia passata dal chiamante.

@@ -38,7 +38,7 @@ def run(*args, check=True):
     return result
 
 
-def make_plan(path, sr, frames, events, markers=None, fade_ms=0.0):
+def make_plan(path, sr, frames, events, markers=None, fade_ms=0.0, crossfade_ms=0.0):
     plan = {
         "schema": 2,
         "source": path,
@@ -46,6 +46,8 @@ def make_plan(path, sr, frames, events, markers=None, fade_ms=0.0):
         "channels": 1,
         "reduction_db": -12,
         "fade_ms": fade_ms,
+        "crossfade_ms": crossfade_ms,
+        "marker_scope": "voice",
         "detector": "dsp",
         "events": events,
         "markers": markers or [],
@@ -225,6 +227,21 @@ def main():
                 jumps = np.abs(np.diff(window))
                 assert np.max(jumps) < 0.2, (pos, np.max(jumps))
         print("OK crossfade/raccordo senza salti anomali")
+
+        # Crossfade con sovrapposizione: 3 giunzioni da 5 ms a 48 kHz.
+        # La durata cala di 3*240 campioni oltre al taglio; il report lo dice.
+        outdir = os.path.join(temp, "overlap_crossfade")
+        make_plan(source, sr, frames, events, crossfade_ms=5.0)
+        run(CLI, "edit", source, "--out-dir", outdir, "--plan",
+            os.path.join(temp, "plan.json"))
+        report = report_for(outdir)
+        expected_crossfade = 3 * int(round(0.005 * sr))
+        assert report["crossfade_frames"] == expected_crossfade, report
+        assert report["removed_samples"] == expected_removed + expected_crossfade, report
+        assert report["edited_frames"] == frames - expected_removed - expected_crossfade, report
+        assert len(report["voice_markers"]) == len(report["project_markers"]), report
+        assert sha(source) == original_hash
+        print("OK crossfade con overlap e contabilita' campioni")
 
         # Evento fuori dai limiti: viene rifiutato, il resto resta valido.
         bad_events = [dict(events[0]), dict(events[1])]

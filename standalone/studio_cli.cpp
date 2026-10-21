@@ -56,7 +56,8 @@ void usage() {
         "  --plan <file.json>    piano da applicare per il comando edit\n"
         "  --mode <modo>         attenuate, cut o halve\n"
         "  --keep-fraction <f>   percentuale conservata per halve (default 0.5)\n"
-        "  --margin-ms <ms>      margine non tagliato ai bordi (default 0)\n";
+        "  --margin-ms <ms>      margine non tagliato ai bordi (default 0)\n"
+        "  --crossfade-ms <ms>  overlap-add tra i bordi di Taglia/Dimezza (default 0)\n";
 }
 
 bool parseDouble(const std::string& text, double& value) {
@@ -88,6 +89,8 @@ bc::studio::Settings parseSettings(int argc, char** argv, std::string& outDir,
             double d = 0; if (parseDouble(value, d)) settings.reductionDb = static_cast<float>(d);
         } else if (arg == "--fade-ms" && next(value)) {
             double d = 0; if (parseDouble(value, d)) settings.fadeMs = d;
+        } else if (arg == "--crossfade-ms" && next(value)) {
+            double d = 0; if (parseDouble(value, d)) settings.crossfadeMs = d;
         } else if (arg == "--sensitivity" && next(value)) {
             double d = 0; if (parseDouble(value, d)) settings.sensitivity = static_cast<float>(d);
         } else if (arg == "--threshold" && next(value)) {

@@ -586,8 +586,12 @@ bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
     result->mappedMarkers.clear();
     result->operations.clear();
     result->removedSamples = 0;
+    result->crossfadeFrames = 0;
     result->appliedEvents = 0;
     result->rejectedEvents = 0;
+    result->markerScope = plan.markerScope.empty() ? "voice" : plan.markerScope;
+    result->voiceMappedMarkers.clear();
+    result->projectMappedMarkers.clear();
 
     std::vector<Event> approved;
     for (const Event& event : plan.events) {
@@ -646,23 +650,100 @@ bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
     int64_t outputFrames = 0;
     const int64_t maxFade = static_cast<int64_t>(std::llround(
         plan.settings.fadeMs * original.sampleRate / 1000.0));
-    for (size_t i = 0; i < kept.size(); ++i) {
-        const SampleRange& range = kept[i];
+    const int64_t requestedCrossfade = plan.settings.crossfadeMs > 0.0
+        ? static_cast<int64_t>(std::llround(plan.settings.crossfadeMs *
+                                            original.sampleRate / 1000.0))
+        : 0;
+
+    // Overlap-add: si accorciano i due lati di N campioni e si inserisce un
+    // crossfade di N campioni. La durata finale cala di N per ogni giunzione;
+    // il report espone crossfade_frames e removed_samples, quindi la
+    // contabilita' non e' silenziosa.
+    struct CrossfadeJoin {
+        int64_t afterRange = 0;
+        int64_t leftStart = 0;
+        int64_t leftEnd = 0;
+        int64_t rightStart = 0;
+        int64_t rightEnd = 0;
+        int64_t frames = 0;
+    };
+    std::vector<CrossfadeJoin> crossfades;
+    std::vector<SampleRange> outputRanges = kept;
+    if (requestedCrossfade > 1 && outputRanges.size() > 1) {
+        for (size_t i = 1; i < outputRanges.size(); ++i) {
+            SampleRange& left = outputRanges[i - 1];
+            SampleRange& right = outputRanges[i];
+            const int64_t leftLength = left.end - left.start;
+            const int64_t rightLength = right.end - right.start;
+            const int64_t frames = std::min({requestedCrossfade,
+                                             std::max<int64_t>(0, leftLength / 2),
+                                             std::max<int64_t>(0, rightLength / 2)});
+            if (frames <= 1) continue;
+            CrossfadeJoin join;
+            join.afterRange = static_cast<int64_t>(i - 1);
+            join.leftStart = left.end - frames;
+            join.leftEnd = left.end;
+            join.rightStart = right.start;
+            join.rightEnd = right.start + frames;
+            join.frames = frames;
+            left.end -= frames;
+            right.start += frames;
+            crossfades.push_back(join);
+            result->crossfadeFrames += frames;
+        }
+    }
+
+    size_t joinIndex = 0;
+    for (size_t i = 0; i < outputRanges.size(); ++i) {
+        const SampleRange& range = outputRanges[i];
         const int64_t length = range.end - range.start;
-        if (length <= 0) continue;
         const int64_t outStart = outputFrames;
-        result->audio.samples.insert(
-            result->audio.samples.end(),
-            original.samples.begin() + static_cast<std::ptrdiff_t>(range.start * original.channels),
-            original.samples.begin() + static_cast<std::ptrdiff_t>(range.end * original.channels));
-        outputFrames += length;
-        if (i > 0 && maxFade > 0) smoothJoin(result->audio, outStart, maxFade);
-        TimeMapSegment segment;
-        segment.originalStart = range.start;
-        segment.originalEnd = range.end;
-        segment.editedStart = outStart;
-        segment.editedEnd = outputFrames;
-        result->map.segments.push_back(segment);
+        if (length > 0) {
+            result->audio.samples.insert(
+                result->audio.samples.end(),
+                original.samples.begin() + static_cast<std::ptrdiff_t>(range.start * original.channels),
+                original.samples.begin() + static_cast<std::ptrdiff_t>(range.end * original.channels));
+            outputFrames += length;
+            TimeMapSegment segment;
+            segment.originalStart = range.start;
+            segment.originalEnd = range.end;
+            segment.editedStart = outStart;
+            segment.editedEnd = outputFrames;
+            result->map.segments.push_back(segment);
+        }
+        if (joinIndex < crossfades.size() &&
+            crossfades[joinIndex].afterRange == static_cast<int64_t>(i)) {
+            const CrossfadeJoin& join = crossfades[joinIndex];
+            const int64_t outJoinStart = outputFrames;
+            for (int64_t f = 0; f < join.frames; ++f) {
+                const double t = (static_cast<double>(f) + 0.5) /
+                                 static_cast<double>(join.frames);
+                const double gainOut = std::cos(t * kPi / 2.0);
+                const double gainIn = std::sin(t * kPi / 2.0);
+                const int64_t leftFrame = join.leftStart + f;
+                const int64_t rightFrame = join.rightStart + f;
+                for (int ch = 0; ch < original.channels; ++ch) {
+                    const size_t leftIndex = static_cast<size_t>(leftFrame) *
+                                             original.channels + ch;
+                    const size_t rightIndex = static_cast<size_t>(rightFrame) *
+                                              original.channels + ch;
+                    result->audio.samples.push_back(static_cast<float>(
+                        original.samples[leftIndex] * gainOut +
+                        original.samples[rightIndex] * gainIn));
+                }
+            }
+            outputFrames += join.frames;
+            TimeMapSegment segment;
+            segment.originalStart = join.leftStart;
+            segment.originalEnd = join.leftEnd;
+            segment.editedStart = outJoinStart;
+            segment.editedEnd = outputFrames;
+            result->map.segments.push_back(segment);
+            ++joinIndex;
+        }
+        if (requestedCrossfade == 0 && i > 0 && maxFade > 0) {
+            smoothJoin(result->audio, outStart, maxFade);
+        }
     }
     result->map.editedFrames = outputFrames;
     result->removedSamples = original.frameCount() - outputFrames;
@@ -727,6 +808,13 @@ bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
         }
         if (removed || removedEnd) mapped.name += " [dentro taglio]";
         result->mappedMarkers.push_back(mapped);
+        TimelineMarker untouched = marker;
+        if (untouched.isRegion) untouched.endSample = untouched.endSample;
+        result->projectMappedMarkers.push_back(untouched);
+    }
+    result->voiceMappedMarkers = result->mappedMarkers;
+    if (result->markerScope == "project") {
+        result->mappedMarkers = result->projectMappedMarkers;
     }
 
     (void)removedTotal;
@@ -848,8 +936,8 @@ bool processFile(const std::string& inputPath,
     applyAttenuation(processed, analysis.events, settings);
 
     const WavFormat format = chooseFormat(info);
-    if (!writeWavWithMetadata(inputPath, outputFs.u8string(), processed, format, error,
-                              &report->wav)) return false;
+    if (!writeWavWithMetadataAtomic(inputPath, outputFs.u8string(), processed, format, error,
+                                    &report->wav)) return false;
 
     report->analysis = analysis;
     report->outputPath = outputFs.u8string();
@@ -1402,6 +1490,38 @@ bool writeWavWithMetadata(const std::string& sourcePath,
     return true;
 }
 
+bool writeWavWithMetadataAtomic(const std::string& sourcePath,
+                                const std::string& outputPath,
+                                const AudioBuffer& audio,
+                                WavFormat format,
+                                std::string* error,
+                                WavWriteReport* report) {
+    const std::filesystem::path target = std::filesystem::u8path(outputPath);
+    std::filesystem::path temp = target;
+    temp += ".part";
+    std::error_code ec;
+    if (!writeWavWithMetadata(sourcePath, temp.u8string(), audio, format, error, report)) {
+        std::filesystem::remove(temp, ec);
+        return false;
+    }
+#ifdef _WIN32
+    if (!MoveFileExW(temp.wstring().c_str(), target.wstring().c_str(),
+                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+        std::filesystem::remove(temp, ec);
+        if (error) *error = "impossibile sostituire il WAV di uscita";
+        return false;
+    }
+#else
+    std::filesystem::rename(temp, target, ec);
+    if (ec) {
+        std::filesystem::remove(temp, ec);
+        if (error) *error = "impossibile sostituire il WAV di uscita";
+        return false;
+    }
+#endif
+    return true;
+}
+
 bool writeEditPlanJson(const std::string& path, const EditPlan& plan,
                        std::string* error) {
     std::ofstream out(std::filesystem::u8path(path), std::ios::binary);
@@ -1429,6 +1549,8 @@ bool writeEditPlanJson(const std::string& path, const EditPlan& plan,
         << "  \"channels\": " << plan.channels << ",\n"
         << "  \"reduction_db\": " << plan.settings.reductionDb << ",\n"
         << "  \"fade_ms\": " << plan.settings.fadeMs << ",\n"
+        << "  \"crossfade_ms\": " << plan.settings.crossfadeMs << ",\n"
+        << "  \"marker_scope\": \"" << jsonEscape(plan.markerScope) << "\",\n"
         << "  \"detector\": \"" << jsonEscape(plan.settings.detector) << "\",\n"
         << "  \"events\": [\n";
     for (size_t i = 0; i < plan.events.size(); ++i) {
@@ -1540,17 +1662,26 @@ bool writeEditReportJson(const std::string& path, const EditPlan& plan,
     }
     out << "  ],\n  \"wav_padding\": " << (result.wav.dataPadding ? "true" : "false")
         << ",\n  \"riff_size_patched\": " << (result.wav.riffSizePatched ? "true" : "false")
-        << ",\n  \"markers\": [\n";
-    for (size_t i = 0; i < result.mappedMarkers.size(); ++i) {
-        const TimelineMarker& marker = result.mappedMarkers[i];
-        out << "    {\"time\": " << marker.timeSample
-            << ", \"end\": " << marker.endSample
-            << ", \"is_region\": " << (marker.isRegion ? "true" : "false")
-            << ", \"name\": \"" << jsonEscape(marker.name) << "\"}";
-        if (i + 1 < result.mappedMarkers.size()) out << ",";
-        out << "\n";
-    }
-    out << "  ]\n}\n";
+        << ",\n  \"crossfade_frames\": " << result.crossfadeFrames
+        << ",\n  \"marker_scope\": \"" << jsonEscape(result.markerScope) << "\",\n";
+    auto writeMarkers = [&](const char* key, const std::vector<TimelineMarker>& markers,
+                            bool last) {
+        out << "  \"" << key << "\": [\n";
+        for (size_t i = 0; i < markers.size(); ++i) {
+            const TimelineMarker& marker = markers[i];
+            out << "    {\"time\": " << marker.timeSample
+                << ", \"end\": " << marker.endSample
+                << ", \"is_region\": " << (marker.isRegion ? "true" : "false")
+                << ", \"name\": \"" << jsonEscape(marker.name) << "\"}";
+            if (i + 1 < markers.size()) out << ",";
+            out << "\n";
+        }
+        out << "  ]" << (last ? "\n" : ",\n");
+    };
+    writeMarkers("markers", result.mappedMarkers, false);
+    writeMarkers("voice_markers", result.voiceMappedMarkers, false);
+    writeMarkers("project_markers", result.projectMappedMarkers, true);
+    out << "}\n";
     return true;
 }
 
@@ -1577,6 +1708,8 @@ bool loadEditPlanJson(const std::string& path, EditPlan* plan,
     if (readObjectNumber(json, "channels", number)) plan->channels = static_cast<int>(number);
     if (readObjectNumber(json, "reduction_db", number)) plan->settings.reductionDb = static_cast<float>(number);
     if (readObjectNumber(json, "fade_ms", number)) plan->settings.fadeMs = number;
+    if (readObjectNumber(json, "crossfade_ms", number)) plan->settings.crossfadeMs = number;
+    readObjectString(json, "marker_scope", plan->markerScope);
     readObjectString(json, "detector", plan->settings.detector);
 
     plan->events.clear();
