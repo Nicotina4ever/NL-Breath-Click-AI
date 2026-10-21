@@ -77,7 +77,7 @@ Lo snapshot b686266 è stato verificato e non è stato modificato. È pronto un
 nuovo snapshot pulito della release:
 
 - percorso: `_github_export/NL-Breath-Click-AI-0.1.0-beta`
-- commit: `e32d423`
+- commit: indicato dal repository di snapshot
 - file: 120
 - branch locale: `studio-breathclick-0.1.0-beta`
 - remote `origin` configurato, nessun push eseguito.
