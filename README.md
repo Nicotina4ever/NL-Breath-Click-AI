@@ -23,10 +23,10 @@ models/base|addestrato|esempio_trattato/
                       profili storici protetti, usati dai test dell'editor
 reaper/               integrazione REAPER Next congelata (non attiva)
 docs/                 guida Studio, report correnti, documenti P1 congelati
-dist/                 solo la release corrente e i pacchetti di revisione
+dist/                 solo la release applicativa corrente
 build/                output CMake (ignorato da Git, rigenerabile)
 third_party/          dipendenze locali (ignorato da Git)
-cmake-3.28.../        toolchain locale opzionale (ignorato da Git)
+tools/                 toolchain locale CMake (ignorato da Git)
 ```
 
 Il vecchio sistema (VST3/estensione, pannello Lua precedente, installer,
@@ -41,7 +41,7 @@ cancellato.
 
 Prerequisiti: Windows x64, Visual Studio 2022 con C++ e CMake. Il repository
 include le dipendenze locali in `third_party/` e, opzionalmente, il toolchain
-in `cmake-3.28.6-windows-x86_64/`.
+in `tools/cmake-3.28.6-windows-x86_64/`.
 
 ```powershell
 cd K:\AI\Auto_Editing\AI_BreathClick
@@ -51,9 +51,9 @@ cd K:\AI\Auto_Editing\AI_BreathClick
 oppure:
 
 ```powershell
-.\cmake-3.28.6-windows-x86_64\bin\cmake.exe -S . -B build -G "Visual Studio 17 2022" -A x64
-.\cmake-3.28.6-windows-x86_64\bin\cmake.exe --build build --config Release
-.\cmake-3.28.6-windows-x86_64\bin\ctest.exe --test-dir build -C Release --output-on-failure
+.\tools\cmake-3.28.6-windows-x86_64\bin\cmake.exe -S . -B build -G "Visual Studio 17 2022" -A x64
+.\tools\cmake-3.28.6-windows-x86_64\bin\cmake.exe --build build --config Release
+.\tools\cmake-3.28.6-windows-x86_64\bin\ctest.exe --test-dir build -C Release --output-on-failure
 ```
 
 I binari sono in `build\bin\Release\`. La build non richiede Python a runtime;
@@ -89,9 +89,12 @@ stato giudicato tollerabile, non definitivamente falso.
 
 ## Release e ascolto
 
-- `dist\BreathClickStudio_2026-10-21.zip` — standalone (exe, CLI, ONNX, modello).
-- `dist\Ascolto_Modalita_RIVISTA_2026-10-21.zip` — A/B con piano revisionato.
-- `dist\Piani_Revisionati_1919_2209_2026-10-21.zip` — piani, report e sessioni.
+- `dist\BreathClickStudio_2026-10-21.zip` — unica release applicativa corrente
+  (exe, CLI, ONNX, modello, README, licenze).
+- Il set corrente di collaudo — A/B, EditPlan, TimeMap, sessioni e report — è
+  separato dalla release, in
+  `AI_Fiati\_lavoro\breathclick_studio\2026-10-21\`
+  (vedi `COLLAUDO_CORRENTE.md`).
 
 ## Dipendenze e attribuzioni
 
@@ -123,4 +126,5 @@ fase. Il vecchio `reaper_lua/` è nell’archivio esterno.
 - [Fusione](docs/FUSION_REPORT_2026-10-21.md)
 - [Raccordi](docs/TRANSITION_REPORT_2026-10-21.md)
 - [Riordino del workspace](docs/RIORDINO_2026-10-21.md)
+- [Preflight GitHub](docs/GITHUB.md)
 - [Stato progetto](STATO_PROGETTO.md)

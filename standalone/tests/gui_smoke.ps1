@@ -1,12 +1,18 @@
-# Test GUI BreathClick Studio (Windows, senza REAPER).
+﻿# Test GUI BreathClick Studio (Windows, senza REAPER).
 # Automazione Win32: analizza, verifica che Taglia sia bloccata su proposti,
 # approva in gruppo, imposta Taglia, genera anteprima, riapre una sessione.
 # Non esporta file e non apre dialoghi di salvataggio.
 param(
-    [string]$Exe = "K:\AI\Auto_Editing\AI_BreathClick\build\bin\Release\bc_studio.exe",
-    [string]$Wav = "K:\AI\Auto_Editing\AI_Fiati\_lavoro\breathclick_studio\2026-10-21\input\1919.wav",
-    [string]$Session = "K:\AI\Auto_Editing\AI_Fiati\_lavoro\breathclick_studio\2026-10-21\review_1919_final\1919.review.bcnstudio.json"
+    [string]$Exe = '',
+    [string]$Wav = '',
+    [string]$Session = ''
 )
+$projectRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$workspaceRoot = Split-Path $projectRoot -Parent
+$workRoot = Join-Path $workspaceRoot 'AI_Fiati\_lavoro\breathclick_studio\2026-10-21'
+if (-not $Exe) { $Exe = Join-Path $projectRoot 'build\bin\Release\bc_studio.exe' }
+if (-not $Wav) { $Wav = Join-Path $workRoot 'input\1919.wav' }
+if (-not $Session) { $Session = Join-Path $workRoot 'review_1919_final\1919.review.bcnstudio.json' }
 $ErrorActionPreference = "Stop"
 Add-Type @"
 using System;

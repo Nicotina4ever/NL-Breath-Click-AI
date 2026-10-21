@@ -51,6 +51,7 @@ package/
 installer/out/
 VST_SDK/
 cmake-*/
+tools/cmake-*/
 third_party/
 .vs/
 out/

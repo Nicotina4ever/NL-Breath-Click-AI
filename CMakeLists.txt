@@ -27,43 +27,22 @@ enable_testing()
 # ============================================================================
 set(THIRD_PARTY_DIR "${CMAKE_SOURCE_DIR}/third_party")
 
-if(DEFINED ENV{VST3_SDK_DIR})
-    set(VST3_SDK_ROOT "$ENV{VST3_SDK_DIR}")
-else()
-    set(VST3_SDK_ROOT "${CMAKE_SOURCE_DIR}/VST_SDK/vst3sdk")
-endif()
-
-if(DEFINED ENV{REAPER_SDK_DIR})
-    set(REAPER_SDK_ROOT "$ENV{REAPER_SDK_DIR}")
-else()
-    set(REAPER_SDK_ROOT "${THIRD_PARTY_DIR}/reaper_sdk")
-endif()
-
 # ============================================================================
 #  Opzioni
 # ============================================================================
 # ---------------------------------------------------------------------------
-#  VST3 ed estensione REAPER: SPENTI per default.
-#
-#  Non perche' non funzionino, ma perche' non servono piu' al flusso normale.
-#
-#  L'estensione viene caricata da REAPER a OGNI avvio, anche quando non la si
-#  usa. L'integrazione REAPER Next e' congelata in reaper/; il sistema
-#  precedente basato su reaper_lua/ e' archiviato fuori dal repository.
-#
-#  Il VST3 serve solo per un'analisi in tempo reale, che non e' il caso d'uso.
-#  Chi vuole provarli li accende con -DBC_BUILD_VST3=ON -DBC_BUILD_REAPER=ON.
+#  Componenti attivi di BreathClick Studio.
+#  VST3 ed estensione C++ REAPER non fanno parte della build corrente:
+#  l'integrazione REAPER P1 e' congelata in reaper/ e vive sul branch locale
+#  dedicato, senza essere compilata da questa configurazione.
 # ---------------------------------------------------------------------------
-option(BC_BUILD_VST3      "Compila il plugin VST3 (non necessario)"      OFF)
-option(BC_BUILD_REAPER    "Compila l'estensione REAPER (non necessaria)" OFF)
-option(BC_BUILD_CLI       "Compila la CLI offline"                       ON)
-option(BC_BUILD_EDITOR    "Compila l'editor waveform"                    ON)
-option(BC_BUILD_STUDIO    "Compila BreathClick Studio e la CLI condivisa" ON)
-option(BC_BUILD_TESTS     "Compila i test"                               ON)
+option(BC_BUILD_CLI       "Compila la CLI offline e le utilita' di test" ON)
+option(BC_BUILD_EDITOR    "Compila la GUI/editor condivisa"             ON)
+option(BC_BUILD_STUDIO    "Compila BreathClick Studio"                 ON)
+option(BC_BUILD_TESTS     "Compila i test"                              ON)
 
-if(NOT BC_BUILD_VST3 AND NOT BC_BUILD_REAPER AND NOT BC_BUILD_CLI)
-    message(FATAL_ERROR "Nessun componente selezionato: abilitare almeno uno tra "
-                        "BC_BUILD_VST3, BC_BUILD_REAPER, BC_BUILD_CLI")
+if(NOT BC_BUILD_CLI AND NOT BC_BUILD_STUDIO)
+    message(FATAL_ERROR "Nessun componente selezionato: abilitare almeno BC_BUILD_CLI o BC_BUILD_STUDIO")
 endif()
 
 # ============================================================================
@@ -107,29 +86,6 @@ if(BC_BUILD_TESTS)
     add_subdirectory(tests)
 endif()
 
-if(BC_BUILD_VST3)
-    if(EXISTS "${VST3_SDK_ROOT}/CMakeLists.txt")
-        # VSTGUI non serve: la GUI di questo plugin e' scritta direttamente su
-        # Win32. Disabilitarlo evita di compilare centinaia di file inutili
-        # (e gli errori di compilazione della versione SDK presente).
-        set(SMTG_ENABLE_VSTGUI_SUPPORT OFF CACHE BOOL "VSTGUI disabilitato: GUI Win32 diretta" FORCE)
-
-        add_subdirectory("${VST3_SDK_ROOT}" "${CMAKE_BINARY_DIR}/vst3sdk_build")
-        smtg_enable_vst3_sdk()
-        add_subdirectory(vst3)
-    else()
-        message(WARNING "VST3 SDK non trovato in ${VST3_SDK_ROOT}: plugin VST3 non compilato")
-    endif()
-endif()
-
-if(BC_BUILD_REAPER)
-    if(EXISTS "${REAPER_SDK_ROOT}/reaper_plugin.h")
-        add_subdirectory(reaper_ext)
-    else()
-        message(WARNING "REAPER SDK non trovato in ${REAPER_SDK_ROOT}: estensione non compilata")
-    endif()
-endif()
-
 # ============================================================================
 #  Opzioni di compilazione
 # ============================================================================
@@ -146,8 +102,6 @@ endif()
 message(STATUS "")
 message(STATUS "================ Riepilogo configurazione ================")
 message(STATUS "  Versione          : ${PROJECT_VERSION}")
-message(STATUS "  Plugin VST3       : ${BC_BUILD_VST3}")
-message(STATUS "  Estensione REAPER : ${BC_BUILD_REAPER}")
 message(STATUS "  CLI offline       : ${BC_BUILD_CLI}")
 message(STATUS "  Editor waveform   : ${BC_BUILD_EDITOR}")
 message(STATUS "  Test              : ${BC_BUILD_TESTS}")

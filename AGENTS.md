@@ -23,7 +23,7 @@ training tools, documenti superati) e' archiviato in
   documenti in `docs/`; release in `dist/`.
 - Un file nuovo deve avere un percorso e uno scopo chiari. Report storici e
   prove superate vanno nell'archivio esterno, non mescolati a `docs/`.
-- `build/`, `third_party/`, `cmake-3.28.../` sono generati/locali: non si
+- `build/`, `third_party/`, `tools/cmake-3.28.../` sono generati/locali: non si
   committano e non si duplicano in `dist/`.
 - Dopo ogni riordino: manifest, verifica SHA-256, build pulita e test.
 

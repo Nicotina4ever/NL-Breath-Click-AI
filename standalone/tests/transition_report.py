@@ -11,12 +11,13 @@ import sys
 import numpy as np
 import soundfile as sf
 
-WORK = r"K:\AI\Auto_Editing\AI_Fiati\_lavoro\breathclick_studio\2026-10-21"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from test_paths import WORK
 FILES = [
-    os.path.join(WORK, "review_1919_final", "1919_reviewed_cut.wav"),
-    os.path.join(WORK, "review_1919_final", "1919_reviewed_halve.wav"),
+    WORK / "review_1919_final" / "1919_reviewed_cut.wav",
+    WORK / "review_1919_final" / "1919_reviewed_halve.wav",
 ]
-OUT = os.path.join(WORK, "transition_report")
+OUT = WORK / "transition_report"
 os.makedirs(OUT, exist_ok=True)
 report = []
 for path in FILES:

@@ -8,17 +8,16 @@ import json
 import os
 import sys
 
-ROOT = r"K:\AI\Auto_Editing\AI_BreathClick"
-sys.path.insert(0, os.path.join(ROOT, "standalone", "tests"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from test_paths import WORK
 from riff_strict import parse
 
-WORK = r"K:\AI\Auto_Editing\AI_Fiati\_lavoro\breathclick_studio\2026-10-21"
 DIRS = [
-    os.path.join(WORK, "review_1919_final"),
-    os.path.join(WORK, "review_2209_final"),
-    os.path.join(WORK, "ascolto_modalita_reviewed"),
+    WORK / "review_1919_final",
+    WORK / "review_2209_final",
+    WORK / "ascolto_modalita_reviewed",
 ]
-OUT = os.path.join(WORK, "wav_compliance")
+OUT = WORK / "wav_compliance"
 os.makedirs(OUT, exist_ok=True)
 
 

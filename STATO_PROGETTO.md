@@ -36,10 +36,11 @@ una verità umana verificata. Il 2209 era tollerabile all’ascolto.
 - REAPER P1 congelato: `reaper/` e branch locale
   `reaper-p1-congelato-2026-10-21`.
 - Build: `build/` (ignorata da Git, rigenerabile).
-- Release: `dist/`.
-- Archivio del riordino:
-  `K:\AI\Auto_Editing\da eliminare\BreathClick\2026-10-21_193323\`
-  con `MANIFEST.tsv`/`MANIFEST.json`.
+- Release: `dist/` (una sola applicazione corrente).
+- Archivio unico:
+  `K:\AI\Auto_Editing\da eliminare\BreathClick\`
+  con `README_ARCHIVIO.md`, `MANIFEST.tsv`/`MANIFEST.json`.
+- Toolchain locale: `tools/cmake-3.28.../`, esclusa da Git.
 
 ## Limiti residui
 

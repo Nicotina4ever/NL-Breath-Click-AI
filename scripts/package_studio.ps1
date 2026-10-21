@@ -36,6 +36,9 @@ foreach ($name in @('respiro-en-dinamico.onnx','respiro-en-dinamico.onnx.data',
     Copy-Item (Join-Path $root "models\generale\$name") (Join-Path $stage 'models\generale')
 }
 
+Copy-Item (Join-Path $root 'README.md') $stage -Force
+Copy-Item (Join-Path $root 'THIRD_PARTY_NOTICES.md') $stage -Force
+
 # Runtime VC++: cerca il redistributable MSVC installato.
 $runtimeCandidates = @()
 if ($RuntimeDirectory) { $runtimeCandidates += $RuntimeDirectory }

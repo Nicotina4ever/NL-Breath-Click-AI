@@ -13,13 +13,11 @@ import tempfile
 import numpy as np
 import soundfile as sf
 
-ROOT = r"K:\AI\Auto_Editing\AI_BreathClick"
-CLI = os.path.join(ROOT, "build", "bin", "Release", "bc_studio_cli.exe")
-sys.path.insert(0, os.path.join(ROOT, "standalone", "tests"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from test_paths import CLI, INPUT, WORK
 from riff_strict import parse as parse_riff
 
-WORK = r"K:\AI\Auto_Editing\AI_Fiati\_lavoro\breathclick_studio\2026-10-21"
-SOURCE = os.path.join(WORK, "input", "1919.wav")
+SOURCE = INPUT / "1919.wav"
 REJECT_SECONDS = 10.036
 
 

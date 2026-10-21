@@ -1,4 +1,4 @@
-﻿# ============================================================================
+# ============================================================================
 #  build.ps1 — BreathClick Studio (Windows x64)
 #
 #  .\build.ps1                 configura e compila Release
@@ -7,7 +7,7 @@
 #  .\build.ps1 -Package        crea/aggiorna il pacchetto in dist
 #
 #  Non richiede CMake o Visual Studio nel PATH: usa il toolchain locale in
-#  cmake-3.28.6-windows-x86_64/ oppure CMake standard.
+#  tools/cmake-3.28.6-windows-x86_64/ oppure CMake standard.
 # ============================================================================
 [CmdletBinding()]
 param(
@@ -23,7 +23,7 @@ $root = $PSScriptRoot
 $build = Join-Path $root 'build'
 $cmake = $null
 foreach ($candidate in @(
-    (Join-Path $root 'cmake-3.28.6-windows-x86_64\bin\cmake.exe'),
+    (Join-Path $root 'tools/cmake-3.28.6-windows-x86_64\bin\cmake.exe'),
     'C:\Program Files\CMake\bin\cmake.exe',
     'C:\Program Files (x86)\CMake\bin\cmake.exe'
 )) {

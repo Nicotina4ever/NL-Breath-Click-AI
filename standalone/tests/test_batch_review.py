@@ -11,11 +11,9 @@ import subprocess
 import sys
 import tempfile
 
-ROOT = r"K:\AI\Auto_Editing\AI_BreathClick"
-CLI = os.path.join(ROOT, "build", "bin", "Release", "bc_studio_cli.exe")
-WORK = r"K:\AI\Auto_Editing\AI_Fiati\_lavoro\breathclick_studio\2026-10-21"
-INPUT = os.path.join(WORK, "input")
-PLANS = os.path.join(WORK, "review_plans")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from test_paths import CLI, INPUT, WORK
+PLANS = WORK / "review_plans"
 
 
 def sha(path):
@@ -47,7 +45,6 @@ def main():
             assert sha(os.path.join(INPUT, name)) == digest, name
         wavs = [n for n in os.listdir(temp) if n.endswith(".wav")]
         assert len(wavs) == 2, wavs
-        sys.path.insert(0, os.path.join(ROOT, "standalone", "tests"))
         from riff_strict import parse
         for name in wavs:
             parse(os.path.join(temp, name))

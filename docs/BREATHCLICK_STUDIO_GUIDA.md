@@ -235,7 +235,7 @@ numerico, probabilità coerenti.
 
 ```powershell
 cd K:\AI\Auto_Editing\AI_BreathClick\build
-..\cmake-3.28.6-windows-x86_64\bin\ctest.exe -C Release -R bc_studio --output-on-failure
+..\tools\cmake-3.28.6-windows-x86_64\bin\ctest.exe -C Release -R bc_studio --output-on-failure
 ```
 
 `ctest -C Release` esegue 16 test (6 BreathClick Studio + 10 preesistenti).

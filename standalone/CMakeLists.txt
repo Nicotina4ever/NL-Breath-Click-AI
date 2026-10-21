@@ -106,6 +106,12 @@ set_tests_properties(bc_studio_session_selftest PROPERTIES
 
 find_program(BC_PYTHON_EXECUTABLE NAMES python python3
     HINTS "${CMAKE_SOURCE_DIR}/../python_win" "${CMAKE_SOURCE_DIR}/../AI_Fiati/python_win")
+# Fixture locali opzionali: nessun percorso K: obbligatorio.
+set(BC_STUDIO_TEST_WORK "$ENV{BC_STUDIO_WORK}" CACHE PATH
+    "Cartella delle fixture di revisione (default: AI_Fiati/_lavoro/...)" )
+if(NOT BC_STUDIO_TEST_WORK)
+    set(BC_STUDIO_TEST_WORK "${CMAKE_SOURCE_DIR}/../AI_Fiati/_lavoro/breathclick_studio/2026-10-21")
+endif()
 if(BC_PYTHON_EXECUTABLE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_studio_pipeline.py")
     add_test(NAME bc_studio_pipeline_formats
         COMMAND "${BC_PYTHON_EXECUTABLE}"
@@ -114,7 +120,7 @@ if(BC_PYTHON_EXECUTABLE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_studi
         WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
         TIMEOUT 600)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_review_end_to_end.py" AND
-       EXISTS "K:/AI/Auto_Editing/AI_Fiati/_lavoro/breathclick_studio/2026-10-21/input/1919.wav")
+       EXISTS "${BC_STUDIO_TEST_WORK}/input/1919.wav")
         add_test(NAME bc_studio_review_e2e
             COMMAND "${BC_PYTHON_EXECUTABLE}"
                     "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_review_end_to_end.py")
@@ -123,7 +129,7 @@ if(BC_PYTHON_EXECUTABLE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_studi
             TIMEOUT 600)
     endif()
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_batch_review.py" AND
-       EXISTS "K:/AI/Auto_Editing/AI_Fiati/_lavoro/breathclick_studio/2026-10-21/input/1919.wav")
+       EXISTS "${BC_STUDIO_TEST_WORK}/input/1919.wav")
         add_test(NAME bc_studio_batch_review
             COMMAND "${BC_PYTHON_EXECUTABLE}"
                     "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_batch_review.py")

@@ -10,11 +10,10 @@ import os
 import subprocess
 import sys
 
-ROOT = r"K:\AI\Auto_Editing\AI_BreathClick"
-CLI = os.path.join(ROOT, "build", "bin", "Release", "bc_studio_cli.exe")
-WORK = r"K:\AI\Auto_Editing\AI_Fiati\_lavoro\breathclick_studio\2026-10-21"
-ANN = r"K:\AI\Auto_Editing\AI_Fiati\_lavoro\modello\annotazioni.txt"
-OUT = os.path.join(WORK, "fusion_report")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from test_paths import CLI, WORK, WORKSPACE_ROOT
+ANN = WORKSPACE_ROOT / "AI_Fiati" / "_lavoro" / "modello" / "annotazioni.txt"
+OUT = WORK / "fusion_report"
 
 FILES = {
     "1919": "1919.wav",
