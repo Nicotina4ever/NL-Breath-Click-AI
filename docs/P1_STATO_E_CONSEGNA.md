@@ -2,6 +2,8 @@
 
 Data: 21 ottobre 2026
 Branch: `next`
+Commit P1 base: `6871471`
+Correzioni audit: `ada7147`
 Baseline: `35f7946` + snapshot `pre-breathclick-next-2026-10-21`.
 
 ## 1. Cosa comprende P1
