@@ -541,13 +541,25 @@ bool processFolder(const std::string& inputDirectory,
     if (!ensureDirectory(outputDirectory, error)) return false;
 
     std::vector<std::filesystem::path> files;
-    for (const auto& entry : std::filesystem::recursive_directory_iterator(root, ec)) {
+    const std::filesystem::path outputAbs =
+        std::filesystem::absolute(std::filesystem::u8path(outputDirectory), ec).lexically_normal();
+    for (auto it = std::filesystem::recursive_directory_iterator(root, ec);
+         it != std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
         if (ec) break;
-        if (!entry.is_regular_file(ec)) continue;
-        std::string extension = entry.path().extension().u8string();
+        const auto candidate = std::filesystem::absolute(it->path(), ec).lexically_normal();
+        if (!ec && it->is_directory(ec)) {
+            const std::string dirName = it->path().filename().u8string();
+            if (candidate == outputAbs ||
+                dirName.rfind("breathclick_out", 0) == 0) {
+                it.disable_recursion_pending();
+                continue;
+            }
+        }
+        if (!it->is_regular_file(ec)) continue;
+        std::string extension = it->path().extension().u8string();
         std::transform(extension.begin(), extension.end(), extension.begin(),
                        [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        if (extension == ".wav") files.push_back(entry.path());
+        if (extension == ".wav") files.push_back(it->path());
     }
     std::sort(files.begin(), files.end());
 
