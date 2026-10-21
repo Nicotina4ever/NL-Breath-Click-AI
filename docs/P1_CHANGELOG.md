@@ -2,6 +2,7 @@
 
 Branch `next`. Commit P1 base: `6871471`.
 Correzioni audit: commit `ada7147`.
+Correzioni verifica: commit `4c9e9af`.
 
 ## Nuovi (P1)
 
