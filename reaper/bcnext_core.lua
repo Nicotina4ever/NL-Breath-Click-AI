@@ -239,20 +239,26 @@ function B.snapshot(item)
     local chunk, errore = B.leggi_chunk_item(item)
     if not chunk then return nil, errore end
     local item_guid = B.guid_da_chunk(chunk)
+    if not item_guid then
+        return nil, "GUID dell'item non leggibile: P1 non puo' garantire l'identita'"
+    end
     local take_info = B.info_take_da_chunk(chunk)
     local indice = B.indice_take_attiva(item)
-    local take_guid = nil
-    if indice and take_info[indice + 1] then
-        take_guid = take_info[indice + 1].guid
-    end
+    if not indice then return nil, "take attiva non determinabile" end
+    local take_guid = take_info[indice + 1] and take_info[indice + 1].guid or nil
     if not take_guid then
-        -- Non tutte le versioni scrivono il GUID della take nel chunk.
-        -- In quel caso si usa il puntatore e si verifica con l'item.
-        take_guid = nil
+        return nil, "GUID della take attiva non leggibile: P1 non puo' garantire l'identita'"
+    end
+
+    local attiva = reaper.GetActiveTake(item)
+    if not attiva or attiva ~= take then
+        return nil, "la take attiva e' cambiata durante la lettura"
     end
 
     local traccia = reaper.GetMediaItemTake_Track(take)
     if not traccia then return nil, "traccia dell'item non trovata" end
+    local traccia_guid = reaper.GetTrackGUID(traccia)
+    if not traccia_guid then return nil, "GUID della traccia non leggibile" end
 
     local s = {
         item = item,
@@ -262,7 +268,7 @@ function B.snapshot(item)
         take_guid = take_guid,
         indice_take = indice,
         n_take = reaper.GetMediaItemNumTakes(item),
-        traccia_guid = reaper.GetTrackGUID(traccia),
+        traccia_guid = traccia_guid,
         pos = pos,
         len = lun,
         off = off,
@@ -290,9 +296,25 @@ end
 function B.verifica_snapshot(s)
     local take = B.risolvi_take(s)
     if not take then return false, "la take e' stata eliminata o sostituita" end
+    if not s.take_guid then
+        return false, "snapshot senza GUID della take: rifai l'anteprima"
+    end
 
     local item = reaper.GetMediaItemTake_Item(take)
     if not item then return false, "l'item della take non esiste piu'" end
+    if item ~= s.item then
+        return false, "la take punta a un item diverso: rifai l'anteprima"
+    end
+
+    local attiva = reaper.GetActiveTake(item)
+    if not attiva or attiva ~= take then
+        return false, "la take attiva e' cambiata: rifai l'anteprima"
+    end
+
+    local indice = B.indice_take_attiva(item)
+    if indice ~= s.indice_take then
+        return false, "l'indice della take attiva e' cambiato: rifai l'anteprima"
+    end
 
     local traccia = reaper.GetMediaItemTake_Track(take)
     if not traccia then return false, "la traccia dell'item non esiste piu'" end
@@ -314,11 +336,15 @@ function B.verifica_snapshot(s)
         return false, "la sorgente audio dell'item e' cambiata: rifai l'anteprima"
     end
 
-    if s.item_guid then
-        local chunk = B.leggi_chunk_item(item)
-        if not chunk or B.guid_da_chunk(chunk) ~= s.item_guid then
-            return false, "l'item e' stato sostituito: rifai l'anteprima"
-        end
+    local chunk = B.leggi_chunk_item(item)
+    if not chunk then return false, "chunk dell'item non leggibile" end
+    if B.guid_da_chunk(chunk) ~= s.item_guid then
+        return false, "l'item e' stato sostituito: rifai l'anteprima"
+    end
+    local info = B.info_take_da_chunk(chunk)
+    local guid_corrente = info[indice + 1] and info[indice + 1].guid or nil
+    if guid_corrente ~= s.take_guid then
+        return false, "la take attiva e' cambiata: rifai l'anteprima"
     end
 
     return true
@@ -499,6 +525,7 @@ function B.chiave_evento(evento)
 end
 
 -- Fade effettivo, limitato ai bordi dell'item e alla durata del respiro.
+-- Restituisce nil, errore se non c'e' spazio per un fade positivo.
 function B.fade_effettivo(evento, fade_secondi)
     local s = evento.snapshot
     local disponibile_prima = evento.inizio - s.pos
@@ -508,6 +535,24 @@ function B.fade_effettivo(evento, fade_secondi)
     if fade > disponibile_dopo then fade = disponibile_dopo end
     if fade < 0 then fade = 0 end
     return fade
+end
+
+-- Limiti del fade per un evento: nessun punto fuori dall'item.
+function B.limiti_fade(evento, fade)
+    local s = evento.snapshot
+    local fade_eff = B.fade_effettivo(evento, fade)
+    if fade_eff < C.fade_min_sec then
+        return nil, string.format(
+            "fade troppo vicino al bordo dell'item " ..
+            "(disponibile %.1f ms, minimo %.1f ms)",
+            fade_eff * 1000.0, C.fade_min_sec * 1000.0)
+    end
+    local pre = evento.inizio - fade_eff
+    local post = evento.fine + fade_eff
+    if pre < s.pos - C.eps or post > s.fine + C.eps then
+        return nil, "i punti di fade uscirebbero dall'item"
+    end
+    return fade_eff, nil
 end
 
 return B

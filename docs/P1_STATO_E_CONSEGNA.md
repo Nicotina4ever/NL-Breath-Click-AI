@@ -2,7 +2,6 @@
 
 Data: 21 ottobre 2026
 Branch: `next`
-Commit P1: `6871471`
 Baseline: `35f7946` + snapshot `pre-breathclick-next-2026-10-21`.
 
 ## 1. Cosa comprende P1
@@ -12,9 +11,8 @@ P1 costruisce il **motore di editing REAPER sicuro**, senza AI:
 - risoluzione degli item/tracce bersaglio;
 - lettura delle regioni `BCN: fiato` create a mano;
 - verifica di item/take/sorgente/posizione/offset/rate con GUID;
-- attenuazione mediante **envelope di volume**, con fade e valori relativi
-  all'automazione esistente;
-- undo unico, rollback esplicito, idempotenza;
+- attenuazione mediante **envelope di volume**, con fade e verifica dei punti;
+- undo unico, rollback esplicito, idempotenza senza journal esterno;
 - pannello ReaImGui minimo;
 - test mock e collaudo REAPER.
 
@@ -28,33 +26,37 @@ reaper/
   BreathClickNext_config.lua   configurazione, azioni native 40406/40693
   bcnext_core.lua              target, GUID, regioni, tempo, validazione
   bcnext_envelope.lua          envelope take/track, punti, fade, verifica
-  bcnext_edit.lua              piano, preflight, undo, rollback, journal
+  bcnext_edit.lua              piano read-only, preflight, undo, rollback, idempotenza
   tests/
     mock_reaper.py             mock REAPER per Lupa/Lua 5.4
-    test_p1.py                 8 scenari automatici
-    P1_REAPER_TEST.lua         collaudo REAPER (progetto sintetico)
+    test_p1.py                 11 scenari automatici
+    P1_REAPER_TEST.lua         collaudo REAPER (progetto sintetico, render RMS)
     P1_Probe_TakeEnvelope.lua  sonda diagnostica take/track envelope
     media/                     WAV sintetici (non audio utente)
     P1_PROBE_REPORT.txt        report reale delle sonde
 docs/
   P1_STATO_E_CONSEGNA.md       questo documento
   P1_REAPER_ENVIRONMENT_REPORT.md  resoconto accesso a REAPER
+  P1_CHANGELOG.md              elenco file e commit
 ```
 
 ## 3. Test automatici
 
-`reaper/tests/test_p1.py` (Lupa/Lua 5.4, mock REAPER):
+`reaper/tests/test_p1.py` (Lupa/Lua 5.4, mock REAPER): **11/11 PASS**.
 
-| test | copre | esito |
-|---|---|---|
-| A | 3 respiri, -12 dB, 15 ms, punti, idempotenza, undo | **PASS** |
-| B | 10 spot/item, applicazione selettiva | **PASS** |
-| C | due tracce sovrapposte, seconda intatta | **PASS** |
-| D | automazione preesistente preservata; punto interno rifiutato | **PASS** |
-| E | bordi spostati, regione cancellata, regione aggiunta | **PASS** |
-| F | doppio clic, undo, errore con rollback | **PASS** |
-| G | rate/MIDI rifiutati, take offset, take multiple | **PASS** |
-| TRACK | motore track, rifiuto item sovrapposti | **PASS** |
+| test | copre |
+|---|---|
+| A | 3 respiri, 12 punti, fade, post a 1.0, idempotenza, Undo, Redo, riapplica |
+| B | 10 spot, 10 envelope, applicazione selettiva |
+| C | take engine con item sovrapposto non bersaglio; seconda traccia intatta |
+| D | automazione preesistente, bypass, inattiva, automation item, punti ai bordi: **rifiuto** |
+| E | bordi spostati, regione cancellata, regione aggiunta |
+| F | doppio clic, Undo estraneo rifiutato, rollback, take attiva cambiata |
+| G | rate/MIDI, fade 0, fade al bordo, take offset, take multiple |
+| IDENT | take attiva cambiata e proprietario envelope verificati |
+| READ | il piano non scrive punti, selezione, Undo o journal |
+| RESTORE | selezione, traccia e focus ripristinati dopo azione fallita |
+| TRACK | track engine applica/annulla e rifiuta item sovrapposti |
 
 Riproduzione:
 
@@ -66,88 +68,102 @@ K:\AI\Auto_Editing\python_win\python.exe test_p1.py
 Sono test di contratto: **non provano REAPER reale**, non provano l'ascolto e
 non provano l'installer.
 
-## 4. Collaudo REAPER: cosa è stato realmente osservato
+## 4. Correzioni rispetto all'audit indipendente
+
+| Problema audit | Correzione |
+|---|---|
+| RMS assoluto −32 dB, errato | il test REAPER rende un intervallo **prima e dopo** e verifica `RMS_dopo - RMS_prima ≈ -12 dB`; il WAV sintetico ha RMS ≈ −23.02 dBFS |
+| `InsertTrackAtIndex` void | il test usa `n = CountTracks` e `GetTrack(0, n)`; il track engine non tocca l'ultima traccia esistente |
+| fade=0 senza ritorno | fade minimo 5 ms; fade 0 rifiutato nel piano e in `E.attenua`; il punto `post` torna a 1.0 ed è verificato |
+| journal dopo Undo | journal rimosso; l'idempotenza si basa sui **4 punti esatti** (tempi/valori); `M.pianifica` non scrive nulla |
+| Annulla generico | `M.annulla` chiama Undo solo se la descrizione dell'ultima operazione contiene `BreathClick Next` |
+| take attiva non verificata | snapshot con GUID take obbligatorio; verifica prima/dopo l'azione 40693; proprietario `Envelope_GetParentTake` |
+| curve non lineari/appiattite | qualunque automazione preesistente viene **rifiutata**, non modificata; automation item, bypass e inattivo rifiutati |
+| preflight non read-only | `M.pianifica` non crea envelope, non scrive journal, non cambia selezione; test READ lo verifica |
+| selezioni/focus non ripristinati | `con_contesto` salva/ripristina item, tracce, envelope selezionato e modalità focus anche su errore |
+| script REAPER non sicuro | progetto nuovo/vuoto (tracce, item, marker, Undo, dirty), conferma, report con timestamp e `SESSION_ID`, nessun salvataggio, nessun report sovrascritto |
+
+## 5. Collaudo REAPER: cosa è stato realmente osservato
 
 Probe reali su REAPER 7.82/x64, progetto dell'utente, senza salvataggio.
 
 | verifica | esito |
 |---|---|
-| Chunk item con una sola take: formato reale letto | OK: niente `<TAKE`, `GUID` a livello item |
+| Chunk item con una sola take | letto: niente `<TAKE`, `GUID` a livello item |
 | Creazione take envelope inserendo `<VOLENV2>` nel chunk | **FALLITA**: REAPER accetta il chunk ma non crea l'envelope |
 | Creazione track envelope inserendo `<VOLENV2>` nel chunk | **FALLITA** |
-| Azione 40406 (traccia: envelope volume visibile) | **FUNZIONA**: crea il track envelope |
-| Azione 40693 (presa: envelope volume on/off) | **IDENTIFICATA** nell'action list di REAPER 7.82 |
+| Azione 40406 (track volume envelope) | **FUNZIONA** |
+| Azione 40693 (take volume envelope) | **IDENTIFICATA** nell'action list di REAPER 7.82 |
 | Implementazione attuale | take: 40693; track: 40406; niente chunk |
-| Test completo P1_REAPER_TEST | **NON ANCORA ESEGUITO** con l'implementazione a action |
+| Test completo `P1_REAPER_TEST.lua` | **NON ANCORA ESEGUITO** dopo le correzioni |
 
 Quindi:
 
-- **track envelope**: la creazione è verificata; attenuazione, fade, undo e
-  multi-traccia non sono ancora verificati;
-- **take envelope**: la creazione via 40693 è implementata ma **non ancora
-  verificata**; la coordinate dei punti (tempo item vs tempo progetto) va
-  confermata dalla sonda/test;
-- **nessuna dichiarazione di funzionamento audio** finché il test completo non
-  viene eseguito e ascoltato.
+- **track envelope**: creazione verificata; attenuazione, fade, undo e
+  multi-traccia non ancora verificati in REAPER;
+- **take envelope**: creazione via 40693 implementata ma **non verificata**;
+  la coordinata dei punti (tempo item vs progetto) va confermata dal test;
+- **RMS reale**: il test usa un render, ma il risultato non è ancora noto;
+- **nessuna dichiarazione di funzionamento audio** finché il test non viene
+  eseguito e ascoltato.
 
-## 5. Collaudo manuale richiesto (una sola esecuzione)
+## 6. Collaudo manuale richiesto (una sola esecuzione)
 
 L'agente non avvia REAPER. L'utente esegue:
 
 1. apre REAPER;
 2. apre un **nuovo progetto vuoto** (File → New project tab), non un progetto
-   reale;
+   reale e non un progetto con modifiche non salvate;
 3. Azioni → Mostra elenco azioni → ReaScript: Carica...
    sceglie
    `K:\AI\Auto_Editing\AI_BreathClick\reaper\tests\P1_REAPER_TEST.lua`;
-4. preme Esegui;
-5. il test crea tracce/item sintetici, applica, misura l'audio, prova undo e
-   preflight, e scrive
-   `K:\AI\Auto_Editing\AI_BreathClick\reaper\tests\P1_REAPER_REPORT.txt`;
+4. preme Esegui e conferma il messaggio;
+5. il test crea tracce/item sintetici, esegue un render prima/dopo, prova
+   fade, automazione preesistente, track engine e preflight; scrive
+   `P1_REAPER_REPORT_<data_ora>.txt` nella cartella `tests/`;
 6. **non salva** il progetto.
 
 Il report è la prova. I punti da leggere:
 
-- `A_B_APPLICA`, `A_B_APPLICATI`, `A_DB_12`;
-- `A_MISURA_AUDIO` (atteso circa -32 dB: tono a -20 dBFS attenuato di -12);
-- `C_TRACK2_ENV`, `C_TRACK2_AUDIO`;
-- `F_SECONDO_CLIC`, `F_UNDO`;
-- `D_PUNTO_UTENTE`, `D_ATTENUAZIONE_RELATIVA`;
-- `G_RATE_RIFIUTATO`, `G_MIDI_RIFIUTATO`, `G_REGIONE_FUORI`;
-- `TRACK_APPLICA`, `TRACK_ENV`, `TRACK_DB`;
-- `PASSATI`, `FALLITI`.
+- `ESITO`, `SESSION_ID`, `PASSATI`, `FALLITI`, `SALTATI`;
+- `RMS_PRIMA_DBFS`, `RMS_DOPO_DBFS`, `RMS_DELTA_DB` (atteso circa −12);
+- `A_PUNTI_12`, `A_TUTTI_ITEM`, `A_ITEM_NON_MOSSI`;
+- `C_TRACK2_INTATTA`;
+- `F_SECONDO_CLIC`, `F_NESSUNA_SCRITTURA`, `F_UNDO`, `F_UNDO_ESTRANEO`;
+- `D_RIFIUTO_AUTOMAZIONE`, `D_NESSUNA_MODIFICA`;
+- `G_FADE_ZERO`, `G_FADE_BORDO`, `G_RATE_RIFIUTATO`, `G_MIDI_RIFIUTATO`,
+  `G_REGIONE_FUORI`;
+- `TRACK_APPLICA`, `TRACK_OWNER`, `TRACK_DB`, `TRACK_TAKE_INTATTA`.
 
 Dopo il test automatico serve comunque **l'ascolto manuale** delle transizioni
-e una prova su un progetto duplicato con 5–10 spot e una seconda traccia. Il
-test automatico non sostituisce l'ascolto.
+su un WAV di voce reale **copiato**: il test sintetico non sostituisce
+l'ascolto.
 
-## 6. Limiti dichiarati di P1
+## 7. Limiti dichiarati di P1
 
-- Rate dell'item diverso da 1 e stretch marker: **rifiutati** esplicitamente.
+- Rate dell'item diverso da 1 e stretch marker: **rifiutati**.
 - Item MIDI: rifiutati.
 - Item senza take audio: rifiutati.
-- Fino a quando la coordinata del take envelope non è verificata, il motore
-  take è da considerare sperimentale; il track envelope è il ripiego.
-- Con automazione preesistente: se c'è un punto utente **dentro** l'intervallo
-  di attenuazione, l'operazione si rifiuta; non c'è ancora merge avanzato.
-- Il journal di idempotenza vive nel progetto; dopo undo le voci vengono
-  considerate scadute e rimosse se i punti non ci sono più.
-- L'associazione marker→item vive in memoria del pannello; chiuso il pannello
-  le regioni restano ma vanno ricaricate con una nuova anteprima.
-- Nessun crossfade o taglio: P1 attenua soltanto, non sposta la timeline.
-- Nessun installer, nessuna standalone, nessuna AI: fasi successive.
-
-## 7. Changelog P1
-
-Vedere `docs/P1_CHANGELOG.md` per l'elenco dei file e il commit.
+- Automazione preesistente (punti, automation item, envelope bypassato o
+  inattivo): **rifiutata**, non modificata. P1 non fa merge di curve utente.
+- Fade minimo 5 ms; fade 0 non ammesso.
+- Fino alla verifica REAPER, la coordinata del take envelope è assunta
+  relativa all'item; se il test la smentisce, il motore take va bloccato e si
+  usa il track envelope.
+- Il journal è stato rimosso: l'idempotenza è dedotta dai punti; se l'utente
+  modifica i punti, P1 rifiuta invece di indovinare.
+- Associazioni marker→item in memoria del pannello; chiuso il pannello serve
+  una nuova anteprima.
+- Nessun crossfade o taglio: P1 attenua soltanto.
+- Nessun installer, nessuna standalone, nessuna AI.
 
 ## 8. Criterio di uscita P1
 
 P1 è consegnato quando:
 
-1. `test_p1.py` passa 8/8;
-2. `P1_REAPER_REPORT.txt` mostra tutti i PASS, in particolare misura audio,
-   undo e seconda traccia;
+1. `test_p1.py` passa 11/11;
+2. il report REAPER ha `ESITO=COMPLETATO` e `FALLITI=0`, con `RMS_DELTA_DB`
+   vicino a −12, Undo e seconda traccia verificati;
 3. l'utente ascolta le transizioni su un progetto duplicato e conferma che non
    ci sono click, tagli o spostamenti;
 4. il commit locale è identificabile e ripristinabile.

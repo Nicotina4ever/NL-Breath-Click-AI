@@ -1,13 +1,15 @@
 -- ============================================================================
 --  bcnext_envelope.lua - lettura, creazione e scrittura degli envelope
 --
---  Regole:
---   * take envelope: punti relativi all'inizio dell'item (non al file);
+--  Regole P1 (conservative):
+--   * take envelope: punti relativi all'inizio dell'item;
 --   * track envelope: punti in tempo di progetto;
---   * i valori letti/scritti passano da ScaleTo/FromEnvelopeMode;
---   * un'automazione gia' presente nell'intervallo NON viene appiattita:
---     si rifiuta, oppure si combinano i punti di bordo con il valore
---     originale letto dall'envelope.
+--   * i valori passano da ScaleTo/FromEnvelopeMode;
+--   * un envelope con automazione preesistente NON viene modificato:
+--     si rifiuta esplicitamente (P2 potra' fare merge verificati);
+--   * l'azione 40693 e' un toggle: si usa solo su un envelope assente, con
+--     verifica di take attiva, GUID e proprietario prima e dopo;
+--   * selezione e focus vengono ripristinati anche in caso di errore.
 -- ============================================================================
 
 local function cartella_di(percorso)
@@ -21,35 +23,66 @@ local C = B.config
 local E = {}
 
 -- ---------------------------------------------------------------------------
---  Selezione: le azioni native lavorano sull'item/traccia selezionati.
---  Si salva e si ripristina la selezione dell'utente.
+--  Contesto utente: selezione, focus, envelope selezionato.
 -- ---------------------------------------------------------------------------
-local function salva_selezione()
-    local sel = {items = {}, tracks = {}}
+local function salva_contesto()
+    local ctx = {
+        items = {},
+        tracks = {},
+        envelopeselezionato = nil,
+        modalita = nil,
+    }
     for i = 0, reaper.CountSelectedMediaItems(0) - 1 do
-        sel.items[#sel.items + 1] = reaper.GetSelectedMediaItem(0, i)
+        ctx.items[#ctx.items + 1] = reaper.GetSelectedMediaItem(0, i)
     end
     for i = 0, reaper.CountSelectedTracks(0) - 1 do
-        sel.tracks[#sel.tracks + 1] = reaper.GetSelectedTrack(0, i)
+        ctx.tracks[#ctx.tracks + 1] = reaper.GetSelectedTrack(0, i)
     end
-    return sel
+    if reaper.GetSelectedEnvelope then
+        ctx.envelopeselezionato = reaper.GetSelectedEnvelope(0)
+    end
+    if reaper.GetCursorContext then
+        ctx.modalita = reaper.GetCursorContext()
+    end
+    return ctx
 end
 
-local function ripristina_selezione(sel)
+local function ripristina_contesto(ctx)
     reaper.SelectAllMediaItems(0, false)
-    for _, item in ipairs(sel.items or {}) do
-        reaper.SetMediaItemSelected(item, true)
+    for _, item in ipairs(ctx.items or {}) do
+        pcall(reaper.SetMediaItemSelected, item, true)
     end
+
     local correnti = {}
     for i = 0, reaper.CountSelectedTracks(0) - 1 do
         correnti[#correnti + 1] = reaper.GetSelectedTrack(0, i)
     end
     for _, traccia in ipairs(correnti) do
-        reaper.SetTrackSelected(traccia, false)
+        pcall(reaper.SetTrackSelected, traccia, false)
     end
-    for _, traccia in ipairs(sel.tracks or {}) do
-        reaper.SetTrackSelected(traccia, true)
+    for _, traccia in ipairs(ctx.tracks or {}) do
+        pcall(reaper.SetTrackSelected, traccia, true)
     end
+
+    if ctx.envelopeselezionato then
+        pcall(reaper.SetCursorContext, 2, ctx.envelopeselezionato)
+    elseif #(ctx.items or {}) > 0 then
+        pcall(reaper.SetCursorContext, 1)
+    elseif #(ctx.tracks or {}) > 0 then
+        pcall(reaper.SetCursorContext, 0)
+    elseif ctx.modalita then
+        pcall(reaper.SetCursorContext, ctx.modalita)
+    end
+end
+
+local function con_contesto(funzione)
+    local ctx = salva_contesto()
+    local ok, errore = xpcall(funzione, function(e)
+        return tostring(e) .. "\n" .. debug.traceback()
+    end)
+    ripristina_contesto(ctx)
+    if not ok then return nil, tostring(errore) end
+    return true
 end
 
 -- ---------------------------------------------------------------------------
@@ -97,58 +130,127 @@ function E.padre_traccia(env)
 end
 
 -- ---------------------------------------------------------------------------
---  Creazione di un take volume envelope
---
---  GetTakeEnvelopeByName NON crea un envelope mancante: restituisce nil.
---  Si usa l'azione nativa di REAPER (40693, "Presa: Envelope della presa
---  volume. On/off"), che e' l'unico modo ufficiale senza SWS. Il chunk
---  <VOLENV2> inserito a mano non e' stato accettato da REAPER 7.82: non si
---  usa come scorciatoia.
+--  Creazione con azioni native: identita' e proprietario verificati.
 -- ---------------------------------------------------------------------------
+local function guid_take_da_chunk(item, indice)
+    local chunk, errore = B.leggi_chunk_item(item)
+    if not chunk then return nil, errore end
+    local info = B.info_take_da_chunk(chunk)
+    local blocco = info[indice + 1]
+    if not blocco or not blocco.guid then
+        return nil, "GUID della take non leggibile"
+    end
+    return blocco.guid
+end
+
 function E.crea_take_envelope(item, indice_take)
     if not item then return nil, nil, "item non valido" end
-    local take = reaper.GetMediaItemTake(item, indice_take) or reaper.GetActiveTake(item)
-    if not take then return nil, nil, "l'item non ha una take attiva" end
+    if type(indice_take) ~= "number" then
+        return nil, nil, "indice della take non valido"
+    end
+
+    local take = reaper.GetMediaItemTake(item, indice_take)
+    if not take then return nil, nil, "take non trovata" end
+    local attiva = reaper.GetActiveTake(item)
+    if not attiva or attiva ~= take then
+        return nil, nil, "la take richiesta non e' quella attiva: P1 non tocca un'altra take"
+    end
+    local guid_atteso, err_guid = guid_take_da_chunk(item, indice_take)
+    if not guid_atteso then
+        return nil, nil, "GUID della take non disponibile: " .. tostring(err_guid)
+    end
 
     local esistente = E.take_envelope(take)
-    if esistente then return esistente, take, nil end
+    if esistente then
+        local parent = reaper.Envelope_GetParentTake and
+                       reaper.Envelope_GetParentTake(esistente) or nil
+        if parent and parent ~= take then
+            return nil, nil, "l'envelope esistente appartiene a un'altra take"
+        end
+        if not parent then
+            return nil, nil, "impossibile verificare il proprietario dell'envelope"
+        end
+        return esistente, take, nil
+    end
 
-    local sel = salva_selezione()
-    reaper.SelectAllMediaItems(0, false)
-    reaper.SetMediaItemSelected(item, true)
-    -- Modalita' 1 = focus sull'item; l'azione lavora sulla take attiva.
-    pcall(reaper.SetCursorContext, 1)
-    reaper.Main_OnCommand(C.azione_take_volume, 0)
-    ripristina_selezione(sel)
+    local ok, errore = con_contesto(function()
+        reaper.SelectAllMediaItems(0, false)
+        reaper.SetMediaItemSelected(item, true)
+        pcall(reaper.SetCursorContext, 1)
+        reaper.Main_OnCommand(C.azione_take_volume, 0)
+    end)
+    if not ok then return nil, nil, "azione take envelope fallita: " .. tostring(errore) end
 
-    take = reaper.GetMediaItemTake(item, indice_take) or reaper.GetActiveTake(item)
-    if not take then return nil, nil, "take non ritrovata dopo la creazione del take envelope" end
+    -- Prima di tutto: la take attiva non deve essere cambiata.
+    attiva = reaper.GetActiveTake(item)
+    if not attiva or attiva ~= take then
+        return nil, nil, "dopo l'azione la take attiva e' cambiata: P1 si ferma"
+    end
+    local guid_dopo = guid_take_da_chunk(item, indice_take)
+    if guid_dopo ~= guid_atteso then
+        return nil, nil, "dopo l'azione il GUID della take e' cambiato: P1 si ferma"
+    end
+
     local env = E.take_envelope(take)
     if not env then
         return nil, take, "REAPER non ha creato il take volume envelope " ..
                           "(azione " .. tostring(C.azione_take_volume) .. ")"
     end
+    local parent = reaper.Envelope_GetParentTake and
+                   reaper.Envelope_GetParentTake(env) or nil
+    if not parent then
+        return nil, take, "impossibile verificare che l'envelope appartenga alla take"
+    end
+    if parent ~= take then
+        return nil, take, "l'envelope creato appartiene a un'altra take: P1 si ferma"
+    end
+    local attivo, stato_err = E.stato_envelope(env)
+    if not attivo then
+        return nil, take, "envelope take creato ma non utilizzabile: " ..
+                          tostring(stato_err)
+    end
     return env, take, nil
 end
 
--- ---------------------------------------------------------------------------
---  Creazione di un track volume envelope (ripiego)
--- ---------------------------------------------------------------------------
 function E.crea_track_envelope(traccia)
     if not traccia then return nil, "traccia non valida" end
     local esistente = E.track_envelope(traccia)
-    if esistente then return esistente, nil end
+    if esistente then
+        local parent = reaper.Envelope_GetParentTrack and
+                       reaper.Envelope_GetParentTrack(esistente) or nil
+        if parent and parent ~= traccia then
+            return nil, "l'envelope esistente appartiene a un'altra traccia"
+        end
+        if not parent then
+            return nil, "impossibile verificare il proprietario dell'envelope"
+        end
+        return esistente, nil
+    end
 
-    local sel = salva_selezione()
-    reaper.SetOnlyTrackSelected(traccia)
-    pcall(reaper.SetCursorContext, 0)
-    reaper.Main_OnCommand(C.azione_track_volume, 0)
-    ripristina_selezione(sel)
+    local ok, errore = con_contesto(function()
+        reaper.SetOnlyTrackSelected(traccia)
+        pcall(reaper.SetCursorContext, 0)
+        reaper.Main_OnCommand(C.azione_track_volume, 0)
+    end)
+    if not ok then return nil, "azione track envelope fallita: " .. tostring(errore) end
 
     local env = E.track_envelope(traccia)
     if not env then
         return nil, "REAPER non ha creato il track volume envelope " ..
                     "(azione " .. tostring(C.azione_track_volume) .. ")"
+    end
+    local parent = reaper.Envelope_GetParentTrack and
+                   reaper.Envelope_GetParentTrack(env) or nil
+    if not parent then
+        return nil, "impossibile verificare che l'envelope appartenga alla traccia"
+    end
+    if parent ~= traccia then
+        return nil, "l'envelope creato appartiene a un'altra traccia: P1 si ferma"
+    end
+    local attivo, stato_err = E.stato_envelope(env)
+    if not attivo then
+        return nil, "envelope traccia creato ma non utilizzabile: " ..
+                    tostring(stato_err)
     end
     return env, nil
 end
@@ -204,13 +306,10 @@ function E.punti(env)
     return punti
 end
 
+-- Solo per envelope lineari e senza automazione preesistente. P1 non usa
+-- questa funzione per decidere il valore di una curva utente: la rifiuta.
 function E.valore_attuale(env, tempo)
     if not env then return nil end
-    -- Si interpola dai punti invece di usare Envelope_Evaluate: per un take
-    -- envelope non e' documentato in modo univoco se il tempo sia quello
-    -- dell'item o quello della sorgente. I punti che leggiamo con
-    -- GetEnvelopePoint sono nella stessa coordinata che usiamo per scrivere,
-    -- quindi l'interpolazione e' coerente in entrambi i casi.
     local punti = E.punti(env)
     if #punti == 0 then return 1.0 end
     if tempo <= punti[1].tempo then return punti[1].valore_reale end
@@ -244,93 +343,154 @@ function E.ha_automation_items(env)
     return false
 end
 
+function E.chunk(env)
+    if not env then return nil end
+    local a, b = reaper.GetEnvelopeStateChunk(env, "", false)
+    return type(a) == "string" and a or b
+end
+
+-- Attivo e non bypassato. Se lo stato non e' leggibile, si rifiuta.
+function E.stato_envelope(env)
+    if not env then return false, "envelope non valido" end
+    if E.ha_automation_items(env) then
+        return false, "l'envelope contiene automation item: non supportato in P1"
+    end
+    local chunk = E.chunk(env)
+    if not chunk or chunk == "" then
+        return false, "stato dell'envelope non leggibile: P1 non lo modifica"
+    end
+    if chunk:match("%f[%w]BYPASS%s+1") then
+        return false, "envelope bypassato: P1 non lo modifica"
+    end
+    if chunk:match("%f[%w]ACT%s+0") then
+        return false, "envelope inattivo: P1 non lo modifica"
+    end
+    return true
+end
+
+-- Riconosce i 4 punti scritti da P1 per un evento: tempi e valori esatti.
+-- Non basta "ci sono 4 punti": devono essere quelli attesi.
+function E.evento_applicato(env, pre, a, b, post, fattore)
+    local punti = E.punti_nel_range(env, pre - C.tolleranza_punti,
+                                    post + C.tolleranza_punti,
+                                    C.tolleranza_punti)
+    if #punti ~= 4 then return false end
+    local attesi = {
+        {tempo = pre, valore = 1.0},
+        {tempo = a, valore = fattore},
+        {tempo = b, valore = fattore},
+        {tempo = post, valore = 1.0},
+    }
+    for i = 1, 4 do
+        local p = punti[i]
+        if not B.vicino(p.tempo, attesi[i].tempo, C.tolleranza_punti) then
+            return false
+        end
+        if math.abs(p.valore_reale - attesi[i].valore) > C.tolleranza_punti then
+            return false
+        end
+    end
+    return true
+end
+
 -- ---------------------------------------------------------------------------
---  Scrittura dei punti
+--  Scrittura: solo su envelope vuoto, attivo, senza automation item.
 -- ---------------------------------------------------------------------------
 local function inserisci(env, tempo, valore_reale)
     local valore = a_envelope(env, valore_reale)
     return reaper.InsertEnvelopePoint(env, tempo, valore, 0, 0.0, false, false)
 end
 
--- Inserisce 4 punti (2 se fade = 0):
---   pre   -> guadagno originale
---   inizio-> guadagno originale * fattore
---   fine  -> guadagno originale * fattore
---   post  -> guadagno originale
--- Il valore originale viene LETTO dall'envelope, non assunto 1.0.
---
--- Se dentro l'intervallo c'e' gia' un punto dell'utente, l'operazione si
--- ferma: appiattire una curva esistente non e' un effetto collaterale
--- accettabile. I punti esattamente ai bordi sono ammessi solo se sono quelli
--- che stiamo per scrivere (la funzione li sostituisce/duplica in modo sicuro
--- con InsertEnvelopePoint).
-function E.attenua(env, inizio_env, fine_env, db, fade)
+-- lista = { {pre=, a=, b=, post=, fade=}, ... }
+-- Restituisce una lista di piani (stessi campi di E.attenua) o nil, errore.
+function E.attenua_eventi(env, lista)
     if not env then return nil, "envelope non valido" end
-    if fine_env <= inizio_env then return nil, "intervallo non valido" end
-    if db > 0 or db < -60 then return nil, "attenuazione fuori intervallo (-60..0 dB)" end
-    if fade < 0 then fade = 0 end
-
-    local fattore = B.db_a_guadagno(db)
-    local pre = math.max(0.0, inizio_env - fade)
-    local post = fine_env + fade
-
-    local pre_val = E.valore_attuale(env, pre) or 1.0
-    local inizio_val = E.valore_attuale(env, inizio_env) or 1.0
-    local fine_val = E.valore_attuale(env, fine_env) or 1.0
-    local post_val = E.valore_attuale(env, post) or 1.0
-    local centro_val = E.valore_attuale(env, (inizio_env + fine_env) * 0.5) or 1.0
-
-    -- Controllo PRIMA di scrivere: nessun punto dell'utente dentro la zona.
-    -- I punti ai bordi sono tollerati solo se coincidono con i tempi che
-    -- stiamo per scrivere (verranno sostituiti/affiancati da REAPER).
-    local esistenti = E.punti_nel_range(env, pre + C.eps, post - C.eps)
-    local bordi = 0
-    for _, p in ipairs(esistenti) do
-        local su_bordo = B.vicino(p.tempo, pre, C.eps) or
-                         B.vicino(p.tempo, inizio_env, C.eps) or
-                         B.vicino(p.tempo, fine_env, C.eps) or
-                         B.vicino(p.tempo, post, C.eps)
-        if not su_bordo then bordi = bordi + 1 end
+    if type(lista) ~= "table" or #lista == 0 then
+        return nil, "nessun evento da attenuare"
     end
-    if bordi > 0 then
-        return nil, "automazione gia' presente nell'intervallo: non viene modificata"
+    if #E.punti(env) > 0 then
+        return nil, "l'envelope contiene gia' punti: P1 non modifica automazioni preesistenti"
     end
+    local okstato, messaggio_stato = E.stato_envelope(env)
+    if not okstato then return nil, messaggio_stato end
 
-    local inseriti = {}
-    local function aggiungi(tempo, valore)
-        if not inserisci(env, tempo, valore) then
-            error("InsertEnvelopePoint fallita a " .. tostring(tempo))
+    for i, item in ipairs(lista) do
+        if type(item.fade) ~= "number" or item.fade <= 0 then
+            return nil, string.format("evento %d: fade nullo o negativo non supportato", i)
         end
-        inseriti[#inseriti + 1] = { tempo = tempo, valore = valore }
+        if not (item.pre < item.a and item.a < item.b and item.b < item.post) then
+            return nil, string.format("evento %d: punti non ordinati o fade nullo", i)
+        end
     end
 
-    aggiungi(pre, pre_val)
-    aggiungi(inizio_env, inizio_val * fattore)
-    aggiungi(fine_env, fine_val * fattore)
-    if fade > 0 then aggiungi(post, post_val) end
+    local pians = {}
+    for i, item in ipairs(lista) do
+        local fattore = B.db_a_guadagno(item.db or -12.0)
+        local valori = {
+            {item.pre, 1.0},
+            {item.a, fattore},
+            {item.b, fattore},
+            {item.post, 1.0},
+        }
+        for _, v in ipairs(valori) do
+            if not inserisci(env, v[1], v[2]) then
+                return nil, string.format("InsertEnvelopePoint fallita (evento %d)", i)
+            end
+        end
+        pians[#pians + 1] = {
+            fattore = fattore,
+            fade = item.fade,
+            pre = item.pre,
+            inizio = item.a,
+            fine = item.b,
+            post = item.post,
+            pre_val = 1.0,
+            inizio_val = 1.0,
+            fine_val = 1.0,
+            post_val = 1.0,
+            centro_val = 1.0,
+            db = item.db or -12.0,
+        }
+    end
 
-    if not reaper.Envelope_SortPoints(env) then
+    local ordinate = reaper.Envelope_SortPoints(env)
+    if ordinate == false then
         return nil, "Envelope_SortPoints fallita"
     end
 
-    return {
-        fattore = fattore,
-        fade = fade,
-        pre = pre,
-        inizio = inizio_env,
-        fine = fine_env,
-        post = post,
-        pre_val = pre_val,
-        inizio_val = inizio_val,
-        fine_val = fine_val,
-        post_val = post_val,
-        centro_val = centro_val,
-        punti = inseriti,
-    }
+    for i, piano in ipairs(pians) do
+        if not E.evento_applicato(env, piano.pre, piano.inizio, piano.fine,
+                                  piano.post, piano.fattore) then
+            return nil, string.format("verifica punti fallita per l'evento %d", i)
+        end
+        local valido, messaggio = E.verifica_attenuazione(env, piano)
+        if not valido then
+            return nil, string.format("verifica evento %d: %s", i, tostring(messaggio))
+        end
+    end
+    return pians, nil
 end
 
--- Verifica che, dopo la scrittura, il guadagno al centro del respiro sia
--- davvero quello atteso e che i bordi non siano stati alterati.
+-- Compatibilita' per un singolo evento; P1 usa attenua_eventi.
+function E.attenua(env, inizio_env, fine_env, db, fade)
+    if type(fade) ~= "number" or fade <= 0 then
+        return nil, "fade nullo: P1 richiede un fade positivo (minimo " ..
+                    string.format("%.0f ms", C.fade_min_sec * 1000.0) .. ")"
+    end
+    local pians, errore = E.attenua_eventi(env, {{
+        pre = inizio_env - fade,
+        a = inizio_env,
+        b = fine_env,
+        post = fine_env + fade,
+        fade = fade,
+        db = db,
+    }})
+    if not pians then return nil, errore end
+    return pians[1], nil
+end
+
+-- Verifica che il guadagno al centro sia quello atteso e che il post torni a
+-- 1.0: nessuna attenuazione permanente fuori dal respiro.
 function E.verifica_attenuazione(env, piano, tol_db)
     tol_db = tol_db or C.tolleranza_db
     local centro = (piano.inizio + piano.fine) * 0.5
@@ -362,22 +522,8 @@ function E.verifica_attenuazione(env, piano, tol_db)
             return false, string.format("bordo finale alterato di %.2f dB", errore)
         end
     end
-
-    local punti = E.punti_nel_range(env, piano.inizio - piano.fade - C.eps,
-                                    piano.fine + piano.fade + C.eps)
-    local attesi = piano.fade > 0 and 4 or 2
-    if #punti < attesi then
-        return false, string.format(
-            "punti nell'intervallo: %d, attesi almeno %d", #punti, attesi)
-    end
     return true, string.format("guadagno al centro %.2f dB",
                                B.guadagno_a_db(valore))
-end
-
-function E.chunk(env)
-    if not env then return nil end
-    local a, b = reaper.GetEnvelopeStateChunk(env, "", false)
-    return type(a) == "string" and a or b
 end
 
 function E.ripristina_chunk(env, chunk)
@@ -386,4 +532,3 @@ function E.ripristina_chunk(env, chunk)
 end
 
 return E
-

@@ -39,6 +39,15 @@ C.eps = 0.001            -- secondi, confronti temporali
 C.min_durata_ms = 10.0   -- sotto questa durata la regione non e' un respiro
 C.tolleranza_db = 0.05   -- dB, verifica dei punti scritti
 C.tolleranza_tempo = 0.002
+C.tolleranza_punti = 0.0005 -- secondi, confronto punti del nostro envelope
+C.fade_min_sec = C.fade_min_ms / 1000.0
+C.fade_max_sec = C.fade_max_ms / 1000.0
+
+-- Coordinate dei punti del take envelope. In P1 si assume il tempo relativo
+-- all'inizio dell'item; il test REAPER verifica che i punti siano dove sono
+-- stati scritti. Se il probe mostrasse un'altra coordinata, il motore take
+-- viene bloccato e si usa il track envelope.
+C.take_envelope_coordinate = "item"
 
 -- Se true, il pannello mostra dettagli tecnici (punti, GUID, motore).
 C.diagnostica = false

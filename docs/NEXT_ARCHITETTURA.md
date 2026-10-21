@@ -548,7 +548,8 @@ Attività:
 - snapshot item/take/sorgente/posizione/offset/rate con GUID;
 - lettura regioni manuali `BCN: fiato` e validazione;
 - **confronto take volume envelope vs track volume envelope** con probe reale;
-- attenuazione con 4 punti per fiato e fade, relativa all'automazione esistente;
+- attenuazione con 4 punti per fiato e fade; **automazioni preesistenti
+  rifiutate** (nessun merge in P1, nessun appiattimento);
 - guardie della tabella 4.4;
 - undo unico, verifica post-scrittura, hash WAV prima/dopo;
 - mock REAPER completo + test Python;

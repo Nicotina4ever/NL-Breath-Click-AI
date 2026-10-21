@@ -15,14 +15,14 @@ def nuovo_guid():
 
 class Envelope:
     def __init__(self, parent, kind):
-        # Il riferimento al padre non serve alla logica P1 e crea un ciclo
-        # Python; Lupa lo converte comunque, ma tenerlo semplice evita
-        # conversioni fragili durante i test.
-        self.parent = None
+        # Niente riferimento diretto al padre: evita cicli Python/Lupa.
+        self.parent_guid = getattr(parent, "guid", None) if parent is not None else None
         self.kind = kind  # "take" | "track"
         self.points = []  # [time, value, shape, tension, selected]
         self.scaling = 0
         self.automation_items = 0
+        self.active = True
+        self.bypass = False
 
     def clone_points(self):
         return [list(p) for p in self.points]
@@ -81,6 +81,7 @@ class Project:
         self.regions = []  # dicts: id, start, end, name, isregion
         self.extstate = {}
         self.undo = []
+        self.redo = []
         self.selected_items = []
         self.selected_tracks = []
         self.cursor = 0.0
@@ -130,6 +131,7 @@ class MockReaper:
         self.fail_insert_point_at = 0
         self.insert_point_calls = 0
         self.fail_take_envelope_at = 0
+        self.wrong_take_envelope_at = 0
         self.take_envelope_calls = 0
         self.console = []
 
@@ -145,7 +147,9 @@ class MockReaper:
             righe.append("    >")
             if tk.envelope is not None:
                 righe.append("    <VOLENV2")
-                righe.append("      ACT 1 -1")
+                righe.append("      ACT %d -1" % (1 if tk.envelope.active else 0))
+                if tk.envelope.bypass:
+                    righe.append("      BYPASS 1")
                 righe.append("      VIS 1 1 1")
                 righe.append("      LANEHEIGHT 0 0")
                 righe.append("      ARM 0")
@@ -162,7 +166,9 @@ class MockReaper:
         righe = ["<TRACK", "  NAME " + track.name, "  TRACKID " + track.guid]
         if track.envelope is not None:
             righe.append("  <VOLENV2")
-            righe.append("    ACT 1 -1")
+            righe.append("    ACT %d -1" % (1 if track.envelope.active else 0))
+            if track.envelope.bypass:
+                righe.append("    BYPASS 1")
             righe.append("    VIS 1 1 1")
             righe.append("    LANEHEIGHT 0 0")
             righe.append("    ARM 0")
@@ -263,7 +269,21 @@ class MockReaper:
 
     def SetCursorContext(self, mode, env=None):
         self.cursor_context = mode
+        if mode == 2:
+            self.selected_env = env
         return None
+
+    def GetCursorContext(self):
+        return getattr(self, "cursor_context", 0)
+
+    def GetCursorContext2(self, want_context):
+        return self.GetCursorContext(), None
+
+    def GetSelectedEnvelope(self, proj):
+        return getattr(self, "selected_env", None)
+
+    def SetSelectedEnvelope(self, env):
+        self.selected_env = env
 
     def GetCursorPosition(self):
         return self.project.cursor
@@ -286,6 +306,11 @@ class MockReaper:
 
     def GetActiveTake(self, item):
         return item.take
+
+    def SetActiveTake(self, take):
+        if take and take.item:
+            take.item.active = take.item.takes.index(take)
+        return None
 
     def GetMediaItemNumTakes(self, item):
         return len(item.takes)
@@ -387,10 +412,20 @@ class MockReaper:
         return True, "Volume"
 
     def Envelope_GetParentTake(self, env):
-        return env.parent if env and env.kind == "take" else None
+        if not env or env.kind != "take":
+            return None
+        for tk in self.project.all_takes():
+            if tk.guid == env.parent_guid:
+                return tk
+        return None
 
     def Envelope_GetParentTrack(self, env):
-        return env.parent if env and env.kind == "track" else None
+        if not env or env.kind != "track":
+            return None
+        for tr in self.project.tracks:
+            if tr.guid == env.parent_guid:
+                return tr
+        return None
 
     def GetEnvelopeScalingMode(self, env):
         return env.scaling
@@ -439,9 +474,22 @@ class MockReaper:
         return env.automation_items
 
     def GetEnvelopeStateChunk(self, env, buf, isundo):
-        return True, ""
+        if not env:
+            return True, ""
+        righe = ["<VOLENV2",
+                 "  ACT %d -1" % (1 if env.active else 0)]
+        if env.bypass:
+            righe.append("  BYPASS 1")
+        righe += ["  VIS 1 1 1", "  LANEHEIGHT 0 0", "  ARM 0",
+                  "  DEFSHAPE 0 -1 -1"]
+        for p in env.points:
+            righe.append("  PT %.9f %.9f %d %.6f %d" %
+                         (p[0], p[1], int(p[2]), p[3], 1 if p[4] else 0))
+        righe.append(">")
+        return True, "\n".join(righe)
 
     def SetEnvelopeStateChunk(self, env, chunk, isundo):
+        # Non serve ai test: il rollback usa i chunk di item/traccia.
         return True
 
     # ------------------------------------------------------------ progetto
@@ -481,16 +529,28 @@ class MockReaper:
             if self.fail_take_envelope_at and \
                self.take_envelope_calls == self.fail_take_envelope_at:
                 return True
+            if self.wrong_take_envelope_at and \
+               self.take_envelope_calls == self.wrong_take_envelope_at:
+                # Simula l'azione che crea l'envelope su una take diversa da
+                # quella attiva dell'item selezionato.
+                attiva = None
+                if self.project.selected_items:
+                    attiva = self.project.selected_items[0].take
+                for tk in self.project.all_takes():
+                    if tk is not attiva and tk.envelope is None:
+                        tk.envelope = Envelope(tk, "take")
+                        break
+                return True
             if self.project.selected_items:
                 take = self.project.selected_items[0].take
                 if take.envelope is None:
-                    take.envelope = Envelope(None, "take")
+                    take.envelope = Envelope(take, "take")
             return True
         if cmd == 40406:  # track volume envelope visible
             if self.project.selected_tracks:
                 track = self.project.selected_tracks[0]
                 if track.envelope is None:
-                    track.envelope = Envelope(None, "track")
+                    track.envelope = Envelope(track, "track")
             return True
         return True
 
@@ -521,21 +581,35 @@ class MockReaper:
                 stato.append(("track", tr, None))
         return stato
 
-    def Undo_BeginBlock2(self, proj):
-        self.project.undo.append({
+    def _stato(self):
+        return {
             "envelopes": self._stato_envelope(),
             "regions": copy.deepcopy(self.project.regions),
             "extstate": copy.deepcopy(self.project.extstate),
-        })
+        }
+
+    def Undo_BeginBlock2(self, proj):
+        stato = self._stato()
+        stato["desc"] = ""
+        self.project.undo.append(stato)
         return None
 
     def Undo_EndBlock2(self, proj, desc, flags):
+        if self.project.undo:
+            self.project.undo[-1]["desc"] = desc
         return None
 
-    def Undo_DoUndo2(self, proj):
+    def Undo_CanUndo2(self, proj):
         if not self.project.undo:
-            return 0
-        stato = self.project.undo.pop()
+            return None
+        return self.project.undo[-1]["desc"]
+
+    def Undo_CanRedo2(self, proj):
+        if not self.project.redo:
+            return None
+        return self.project.redo[-1]["desc"]
+
+    def _applica_stato(self, stato):
         for kind, obj, punti in stato["envelopes"]:
             if punti is None:
                 obj.envelope = None
@@ -545,4 +619,23 @@ class MockReaper:
                 obj.envelope.points = [list(p) for p in punti]
         self.project.regions = copy.deepcopy(stato["regions"])
         self.project.extstate = copy.deepcopy(stato["extstate"])
+
+    def Undo_DoUndo2(self, proj):
+        if not self.project.undo:
+            return 0
+        stato = self.project.undo.pop()
+        corrente = self._stato()
+        corrente["desc"] = stato.get("desc", "")
+        self.project.redo.append(corrente)
+        self._applica_stato(stato)
+        return 1
+
+    def Undo_DoRedo2(self, proj):
+        if not self.project.redo:
+            return 0
+        stato = self.project.redo.pop()
+        corrente = self._stato()
+        corrente["desc"] = stato.get("desc", "")
+        self.project.undo.append(corrente)
+        self._applica_stato(stato)
         return 1

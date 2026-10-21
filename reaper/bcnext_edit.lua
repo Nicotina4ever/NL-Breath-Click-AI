@@ -1,9 +1,13 @@
 -- ============================================================================
 --  bcnext_edit.lua - piano di attenuazione, idempotenza, undo e verifica
 --
---  Il piano viene costruito SEMPRE dalle regioni attuali del progetto: le
---  correzioni manuali dell'utente (bordi spostati, regioni cancellate o
---  aggiunte) hanno la precedenza. Non si applica mai un elenco salvato prima.
+--  P1 e' volutamente conservativo:
+--   * il piano e' di sola lettura (non scrive journal, non cambia selezione);
+--   * se l'envelope contiene automazione preesistente, si rifiuta;
+--   * l'idempotenza si basa sui 4 punti esatti scritti da P1, non su un
+--     journal esterno che potrebbe non essere annullato insieme all'operazione;
+--   * "Annulla" agisce solo se l'ultima operazione Undo e' di BreathClick Next;
+--   * fade nullo non e' ammesso: eviterebbe un ritorno a 1.0 dopo il respiro.
 -- ============================================================================
 
 local function cartella_di(percorso)
@@ -16,38 +20,6 @@ local E = dofile(qui .. "/bcnext_envelope.lua")
 local C = B.config
 
 local M = {}
-
-local SEZIONE_JOURNAL = "BCN_APPLIED"
-
--- ---------------------------------------------------------------------------
---  Journal: serve solo a impedire una doppia attenuazione. Non e' la verita'
---  del progetto: se i punti non ci sono piu', la voce viene considerata
---  scaduta e rimossa.
--- ---------------------------------------------------------------------------
-function M.journal_leggi(chiave)
-    if not reaper.GetProjExtState then return nil end
-    local ok, valore = reaper.GetProjExtState(0, SEZIONE_JOURNAL, chiave)
-    if ok == 0 or not valore or valore == "" then return nil end
-    return valore
-end
-
-function M.journal_scrivi(chiave, valore)
-    if reaper.SetProjExtState then
-        reaper.SetProjExtState(0, SEZIONE_JOURNAL, chiave, valore)
-    end
-end
-
-function M.journal_cancella(chiave)
-    if reaper.SetProjExtState then
-        reaper.SetProjExtState(0, SEZIONE_JOURNAL, chiave, "")
-    end
-end
-
-local function journal_db_fade(valore)
-    if not valore then return nil end
-    local db, fade = valore:match("^([%-%d%.]+)|([%-%d%.]+)")
-    return tonumber(db), tonumber(fade)
-end
 
 -- ---------------------------------------------------------------------------
 --  Controlli di sovrapposizione
@@ -89,7 +61,7 @@ local function item_target_sovrapposti(snapshots)
 end
 
 -- ---------------------------------------------------------------------------
---  Piano
+--  Piano (sola lettura)
 -- ---------------------------------------------------------------------------
 function M.pianifica(snapshots, eventi, db, fade, motore)
     motore = motore or C.motore_envelope
@@ -99,8 +71,10 @@ function M.pianifica(snapshots, eventi, db, fade, motore)
     if type(db) ~= "number" or db > 0 or db < -60 then
         return nil, "attenuazione fuori intervallo (-60..0 dB)"
     end
-    if type(fade) ~= "number" or fade < 0 or fade > 0.5 then
-        return nil, "fade fuori intervallo (0..500 ms)"
+    if type(fade) ~= "number" or fade < C.fade_min_sec or fade > C.fade_max_sec then
+        return nil, string.format(
+            "fade fuori intervallo (%.0f..%.0f ms); fade 0 non e' ammesso",
+            C.fade_min_sec * 1000.0, C.fade_max_sec * 1000.0)
     end
     if #snapshots == 0 then return nil, "nessun item selezionato" end
     if #eventi == 0 then return nil, "nessun respiro da applicare" end
@@ -108,7 +82,6 @@ function M.pianifica(snapshots, eventi, db, fade, motore)
     local bersagli = item_bersaglio_set(snapshots)
     local gruppi = {}
 
-    -- Raggruppa per item, nell'ordine degli snapshot.
     for _, s in ipairs(snapshots) do
         local gruppo = { snapshot = s, eventi = {}, motore = motore }
         for _, e in ipairs(eventi) do
@@ -146,10 +119,14 @@ function M.pianifica(snapshots, eventi, db, fade, motore)
         local ok, motivo = B.verifica_snapshot(s)
         if not ok then return nil, motivo end
 
-        -- Fade calcolati e controllo che non si accavallino.
         local precedente = nil
         for _, evento in ipairs(gruppo.eventi) do
-            evento.fade_eff = B.fade_effettivo(evento, fade)
+            local fade_eff, errore_fade = B.limiti_fade(evento, fade)
+            if not fade_eff then
+                return nil, string.format("respiro a %s: %s",
+                    B.formatta_tempo(evento.inizio), tostring(errore_fade))
+            end
+            evento.fade_eff = fade_eff
             if evento.fine - evento.inizio < C.eps then
                 return nil, "respiro troppo breve nell'item a " ..
                             B.formatta_tempo(evento.inizio)
@@ -159,7 +136,7 @@ function M.pianifica(snapshots, eventi, db, fade, motore)
             end
             if precedente then
                 local limite = precedente.fine + precedente.fade_eff
-                if evento.inizio - evento.fade_eff < limite - C.eps then
+                if evento.inizio - evento.fade_eff < limite + C.eps then
                     return nil, string.format(
                         "due respiri (%.3f e %.3f) hanno fade sovrapposti: " ..
                         "avvicina o separa le regioni",
@@ -169,116 +146,94 @@ function M.pianifica(snapshots, eventi, db, fade, motore)
             precedente = evento
         end
 
-        -- Envelope del gruppo.
         local env = nil
-        local needs_create = false
         if motore == "take" then
             local take = B.risolvi_take(s)
             if not take then return nil, "take non trovata: rifai l'anteprima" end
+            if reaper.GetActiveTake(s.item) ~= take then
+                return nil, "la take attiva e' cambiata: rifai l'anteprima"
+            end
             env = E.take_envelope(take)
-            needs_create = (env == nil)
         else
             env = E.track_envelope(s.traccia)
-            needs_create = (env == nil)
         end
 
+        local eventi_piano = {}
+        local eventi_saltati = {}
         if env then
-            if E.ha_automation_items(env) then
-                return nil, "l'envelope contiene automation item: non supportato in P1"
+            local okstato, messaggio_stato = E.stato_envelope(env)
+            if not okstato then return nil, messaggio_stato end
+            local applicati = {}
+            for _, evento in ipairs(gruppo.eventi) do
+                local a_env = B.tempo_envelope(s, evento.inizio, motore)
+                local b_env = B.tempo_envelope(s, evento.fine, motore)
+                local pre_env = a_env - evento.fade_eff
+                local post_env = b_env + evento.fade_eff
+                if E.evento_applicato(env, pre_env, a_env, b_env, post_env,
+                                      B.db_a_guadagno(db)) then
+                    applicati[#applicati + 1] = evento
+                end
+            end
+            local punti_totali = #E.punti(env)
+            local attesi_totali = 4 * #gruppo.eventi
+            if #applicati == #gruppo.eventi and punti_totali == attesi_totali then
+                for _, evento in ipairs(gruppo.eventi) do
+                    piano.saltati[#piano.saltati + 1] = evento
+                    eventi_saltati[#eventi_saltati + 1] = evento
+                end
+            elseif punti_totali > 0 then
+                return nil, "l'envelope contiene automazione o punti non riconosciuti: " ..
+                            "P1 non modifica automazioni preesistenti. " ..
+                            "Annulla l'operazione o usa un item pulito."
             end
         end
 
         gruppo.env = env
-        gruppo.needs_create = needs_create
         gruppo.eventi_piano = {}
-
-        for _, evento in ipairs(gruppo.eventi) do
-            local pre = evento.inizio - evento.fade_eff
-            local post = evento.fine + evento.fade_eff
-            local a_env = B.tempo_envelope(s, evento.inizio, motore)
-            local b_env = B.tempo_envelope(s, evento.fine, motore)
-            local pre_env = a_env - evento.fade_eff
-            local post_env = b_env + evento.fade_eff
-
-            -- Nessun item non bersaglio sulla stessa traccia.
-            local intruso = item_non_bersaglio_sovrapposto(s, pre, post, bersagli)
-            if intruso then
-                local nome = reaper.GetTakeName and
-                             reaper.GetTakeName(reaper.GetActiveTake(intruso)) or "item"
-                return nil, string.format(
-                    "l'item '%s' sulla stessa traccia si sovrappone a %s-%s: " ..
-                    "attenuerebbe anche lui", tostring(nome),
-                    B.formatta_tempo(pre), B.formatta_tempo(post))
-            end
-
-            if env then
-                local punti = E.punti_nel_range(env, pre_env + C.eps, post_env - C.eps)
-                for _, p in ipairs(punti) do
-                    if not B.vicino(p.tempo, pre_env, C.eps) and
-                       not B.vicino(p.tempo, a_env, C.eps) and
-                       not B.vicino(p.tempo, b_env, C.eps) and
-                       not B.vicino(p.tempo, post_env, C.eps) then
-                        return nil, string.format(
-                            "automazione gia' presente a %s: non viene modificata",
-                            B.formatta_tempo(evento.inizio))
+        if #eventi_saltati < #gruppo.eventi then
+            for _, evento in ipairs(gruppo.eventi) do
+                local a_env = B.tempo_envelope(s, evento.inizio, motore)
+                local b_env = B.tempo_envelope(s, evento.fine, motore)
+                local pre_env = a_env - evento.fade_eff
+                local post_env = b_env + evento.fade_eff
+                if motore == "take" then
+                    if pre_env < -C.eps or post_env > s.len + C.eps then
+                        return nil, "i punti del take envelope uscirebbero dall'item"
                     end
                 end
-            end
 
-            local chiave = B.chiave_evento(evento)
-            local vecchio = M.journal_leggi(chiave)
-            local salta = false
-            if vecchio then
-                local presente = false
-                if env then
-                    local esistenti = E.punti_nel_range(env, pre_env - C.eps,
-                                                        post_env + C.eps)
-                    local attesi = evento.fade_eff > 0 and 4 or 2
-                    presente = (#esistenti >= attesi)
-                end
-                if presente then
-                    local old_db, old_fade = journal_db_fade(vecchio)
-                    if old_db and (math.abs(old_db - db) > 0.001 or
-                                   math.abs((old_fade or fade) - fade) > 0.001) then
+                if motore == "track" then
+                    local intruso = item_non_bersaglio_sovrapposto(
+                        s, evento.inizio - evento.fade_eff,
+                        evento.fine + evento.fade_eff, bersagli)
+                    if intruso then
                         return nil, string.format(
-                            "un respiro a %s e' gia' stato attenuato a %.1f dB: " ..
-                            "annulla prima di riapplicare con valori diversi",
-                            B.formatta_tempo(evento.inizio), old_db)
+                            "l'item sulla stessa traccia si sovrappone a %s-%s: " ..
+                            "il track envelope attenuerebbe anche lui",
+                            B.formatta_tempo(evento.inizio - evento.fade_eff),
+                            B.formatta_tempo(evento.fine + evento.fade_eff))
                     end
-                    salta = true
-                else
-                    -- Voce scaduta (Ctrl+Z, envelope ricreato, ...): si puo'
-                    -- riapplicare con valori diversi.
-                    M.journal_cancella(chiave)
                 end
-            end
 
-            if salta then
-                piano.saltati[#piano.saltati + 1] = evento
-            else
-                gruppo.eventi_piano[#gruppo.eventi_piano + 1] = {
+                eventi_piano[#eventi_piano + 1] = {
                     evento = evento,
-                    chiave = chiave,
-                    pre = pre,
-                    post = post,
-                    fade_eff = evento.fade_eff,
+                    pre = pre_env,
                     a_env = a_env,
                     b_env = b_env,
-                    pre_env = pre_env,
-                    post_env = post_env,
+                    post = post_env,
+                    fade_eff = evento.fade_eff,
                 }
-                piano.da_applicare = piano.da_applicare + 1
             end
         end
-
-        if #gruppo.eventi_piano == 0 then gruppo.inutile = true end
+        gruppo.eventi_piano = eventi_piano
+        piano.da_applicare = piano.da_applicare + #eventi_piano
     end
 
     return piano
 end
 
 -- ---------------------------------------------------------------------------
---  Applicazione
+--  Applicazione transazionale
 -- ---------------------------------------------------------------------------
 local function ripristina(gruppi)
     local errori = {}
@@ -311,8 +266,7 @@ function M.applica(piano)
         return 0, "nessun respiro da applicare"
     end
 
-    -- Fotografia per il rollback esplicito: non ci si fida del solo blocco
-    -- Undo, che puo' non coprire tutto in caso di errore a meta'.
+    -- Fotografia per il rollback esplicito. Sono solo letture.
     for _, g in ipairs(piano.gruppi) do
         if #g.eventi_piano > 0 then
             local s = g.snapshot
@@ -346,15 +300,25 @@ function M.applica(piano)
                 if g.motore == "take" then
                     local take = B.risolvi_take(s)
                     if not take then error("take non trovata") end
+                    if reaper.GetActiveTake(s.item) ~= take then
+                        error("la take attiva e' cambiata")
+                    end
                     env = E.take_envelope(take)
                     if not env then
-                        local nuovo_env, nuova_take, err = E.crea_take_envelope(
-                            s.item, s.indice_take)
+                        local nuovo_env, nuova_take, err =
+                            E.crea_take_envelope(s.item, s.indice_take)
                         if not nuovo_env then
                             error("creazione take envelope fallita: " .. tostring(err))
                         end
+                        if nuova_take and nuova_take ~= take then
+                            error("la creazione ha cambiato la take: P1 si ferma")
+                        end
                         env = nuovo_env
-                        if nuova_take then s.take = nuova_take end
+                    end
+                    local parent = reaper.Envelope_GetParentTake and
+                                   reaper.Envelope_GetParentTake(env) or nil
+                    if not parent or parent ~= take then
+                        error("l'envelope non appartiene alla take attesa")
                     end
                 else
                     env = E.track_envelope(s.traccia)
@@ -365,19 +329,35 @@ function M.applica(piano)
                         end
                         env = nuovo_env
                     end
+                    local parent = reaper.Envelope_GetParentTrack and
+                                   reaper.Envelope_GetParentTrack(env) or nil
+                    if not parent or parent ~= s.traccia then
+                        error("l'envelope non appartiene alla traccia attesa")
+                    end
                 end
 
+                local lista = {}
                 for _, ep in ipairs(g.eventi_piano) do
-                    local punti, err = E.attenua(env, ep.a_env, ep.b_env,
-                                                 piano.db, ep.fade_eff)
-                    if not punti then error(err) end
-                    local valido, messaggio = E.verifica_attenuazione(env, punti)
-                    if not valido then error("verifica fallita: " .. tostring(messaggio)) end
-                    ep.piano_env = punti
+                    lista[#lista + 1] = {
+                        pre = ep.pre,
+                        a = ep.a_env,
+                        b = ep.b_env,
+                        post = ep.post,
+                        fade = ep.fade_eff,
+                        db = piano.db,
+                    }
+                end
+                local pians, err = E.attenua_eventi(env, lista)
+                if not pians then error("scrittura envelope fallita: " .. tostring(err)) end
+                if #pians ~= #g.eventi_piano then
+                    error("numero di piani envelope incoerente")
+                end
+                for i, ep in ipairs(g.eventi_piano) do
+                    ep.piano_env = pians[i]
                     applicati = applicati + 1
                     dettagli[#dettagli + 1] = {
                         evento = ep.evento,
-                        guadagno = B.guadagno_a_db(punti.fattore),
+                        guadagno = B.guadagno_a_db(pians[i].fattore),
                     }
                 end
             end
@@ -395,6 +375,8 @@ function M.applica(piano)
                   "BreathClick Next: operazione interrotta", -1)
         end
         if not ripristinato then
+            -- Ultima risorsa: l'entry Undo e' quella appena chiusa. Non si usa
+            -- un Undo generico se il blocco non e' stato aperto.
             if reaper.Undo_DoUndo2 then pcall(reaper.Undo_DoUndo2, 0) end
         end
         pcall(reaper.UpdateArrange)
@@ -412,36 +394,33 @@ function M.applica(piano)
     reaper.Undo_EndBlock2(0, string.format(
         "BreathClick Next: attenua %d respiri (%.1f dB)", applicati, piano.db), -1)
     pcall(reaper.UpdateArrange)
-
-    -- Il journal si scrive SOLO dopo il successo.
-    for _, g in ipairs(piano.gruppi) do
-        for _, ep in ipairs(g.eventi_piano or {}) do
-            if ep.piano_env then
-                M.journal_scrivi(ep.chiave, string.format("%.4f|%.4f|%s|%.6f",
-                    piano.db, ep.fade_eff, g.motore, os.time()))
-            end
-        end
-    end
-
     return applicati, nil, dettagli
 end
 
+-- Annulla SOLO se l'ultima operazione e' di BreathClick Next.
 function M.annulla()
-    if not reaper.Undo_DoUndo2 then return false, "Undo non disponibile" end
+    if not reaper.Undo_CanUndo2 or not reaper.Undo_DoUndo2 then
+        return false, "Undo non disponibile"
+    end
+    local descrizione = reaper.Undo_CanUndo2(0)
+    if type(descrizione) ~= "string" or descrizione == "" then
+        return false, "niente da annullare"
+    end
+    if not descrizione:find("BreathClick Next", 1, true) then
+        return false, "l'ultima operazione non e' di BreathClick Next: " ..
+                      "non viene annullata"
+    end
     local ok, risultato = pcall(reaper.Undo_DoUndo2, 0)
     if not ok then return false, tostring(risultato) end
     if risultato == 0 then return false, "niente da annullare" end
     return true, nil
 end
 
--- Analisi di sola lettura: utile al pannello prima di mostrare "Applica".
 function M.riepilogo(piano)
     if not piano then return "nessun piano" end
-    local righe = {
-        string.format("%d respiri, %d da applicare, %d gia' applicati, %.1f dB, fade %.0f ms",
-            piano.totale, piano.da_applicare, #piano.saltati, piano.db, piano.fade * 1000.0)
-    }
-    return table.concat(righe, "\n")
+    return string.format(
+        "%d respiri, %d da applicare, %d gia' applicati, %.1f dB, fade %.0f ms",
+        piano.totale, piano.da_applicare, #piano.saltati, piano.db, piano.fade * 1000.0)
 end
 
 return M

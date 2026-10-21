@@ -52,7 +52,9 @@ LIMITI P1
   * niente AI, niente installer, niente standalone;
   * rate diverso da 1 e stretch marker: rifiutati;
   * item MIDI: rifiutati;
-  * automazione utente dentro l'intervallo: rifiutata (non viene appiattita);
+  * automazione utente (punti, automation item, envelope bypassato/inattivo):
+    rifiutata, non viene appiattita;
+  * fade minimo 5 ms; fade 0 non e' ammesso;
   * associazione marker->item valida finche' il pannello resta aperto;
   * chiudere il pannello non cancella le regioni, ma richiede una nuova
     anteprima per applicare.
@@ -65,7 +67,7 @@ Test automatici mock:
 
 Test REAPER (l'utente apre un progetto NUOVO e VUOTO):
   carica ed esegui tests\P1_REAPER_TEST.lua
-  report: tests\P1_REAPER_REPORT.txt
-  non salva il progetto.
+  report: tests\P1_REAPER_REPORT_<data_ora>.txt
+  il test richiede un progetto NUOVO e VUOTO; non salva.
 
 Dettagli e limiti: docs\P1_STATO_E_CONSEGNA.md.

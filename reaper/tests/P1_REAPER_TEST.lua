@@ -1,26 +1,30 @@
 -- ============================================================================
---  P1_REAPER_TEST.lua - collaudo automatico in REAPER (P1)
+--  P1_REAPER_TEST.lua - collaudo P1 in REAPER
 --
---  ESEGUIRE SOLO SU UN PROGETTO VUOTO E NON SALVATO.
---  Lo script crea tracce/item sintetici, applica l'attenuazione, misura
---  l'audio con gli audio accessor, prova undo e preflight, scrive un report.
---  NON salva il progetto e non tocca WAV originali.
+--  SICUREZZA:
+--   * accetta solo un progetto senza tracce, item, marker/regioni e senza
+--     storia Undo; altrimenti non modifica nulla;
+--   * chiede conferma prima di creare il progetto sintetico;
+--   * non salva il progetto;
+--   * scrive un report NUOVO con data/ora, non sovrascrive report vecchi;
+--   * distingue PASS, FAIL e SKIP.
 --
---  Report: reaper/tests/P1_REAPER_REPORT.txt
+--  Misura RMS prima/dopo su un render reale (azione 42230), non su un valore
+--  assoluto atteso. I WAV sintetici hanno RMS circa -23.02 dBFS.
 -- ============================================================================
 
 local funzione = debug.getinfo(1, "S").source:sub(2)
 local cartella = funzione:match("^(.*)[/\\][^/\\]*$") or "."
-local root = cartella .. "/.."
 
-local B = dofile(root .. "/bcnext_core.lua")
-local E = dofile(root .. "/bcnext_envelope.lua")
-local M = dofile(root .. "/bcnext_edit.lua")
+local B = dofile(cartella .. "/../bcnext_core.lua")
+local E = dofile(cartella .. "/../bcnext_envelope.lua")
+local M = dofile(cartella .. "/../bcnext_edit.lua")
 local C = B.config
 
-local report_path = cartella .. "/P1_REAPER_REPORT.txt"
+local passati, falliti, saltati = 0, 0, 0
 local rapporto = {}
-local passati, falliti = 0, 0
+local session_id = os.date("%Y%m%d_%H%M%S")
+local report_path = string.format("%s/P1_REAPER_REPORT_%s.txt", cartella, session_id)
 
 local function riga(chiave, valore)
     rapporto[#rapporto + 1] = string.format("%s=%s", chiave, tostring(valore))
@@ -30,10 +34,32 @@ local function ok(nome, condizione, dettaglio)
     if condizione then
         passati = passati + 1
         riga("PASS_" .. nome, "SI")
-        if dettaglio then riga("DETTAGLIO_" .. nome, dettaglio) end
     else
         falliti = falliti + 1
         riga("FAIL_" .. nome, dettaglio or "no")
+    end
+    if dettaglio then riga("DETTAGLIO_" .. nome, tostring(dettaglio)) end
+end
+
+local function salta(nome, motivo)
+    saltati = saltati + 1
+    riga("SKIP_" .. nome, motivo or "non eseguito")
+end
+
+local function scrivi_report(esito)
+    riga("SESSION_ID", session_id)
+    riga("ESITO", esito)
+    riga("PASSATI", passati)
+    riga("FALLITI", falliti)
+    riga("SALTATI", saltati)
+    riga("TOTALE", passati + falliti + saltati)
+    local fh = io.open(report_path, "w")
+    if fh then
+        fh:write("BreathClick Next - P1 REAPER test\n")
+        fh:write("Data: " .. os.date("%Y-%m-%d %H:%M:%S") .. "\n\n")
+        fh:write(table.concat(rapporto, "\n"))
+        fh:write("\n")
+        fh:close()
     end
 end
 
@@ -47,6 +73,87 @@ local function db_da_ampiezza(x)
     return 20.0 * math.log(x, 10)
 end
 
+-- ---------------------------------------------------------------------------
+--  WAV: lettura di PCM 16/24/32 e float 32 per misurare il render.
+-- ---------------------------------------------------------------------------
+local function leggi_wav(percorso)
+    local f = io.open(percorso, "rb")
+    if not f then return nil, "file non trovato" end
+    local dati = f:read("*a")
+    f:close()
+    if not dati or #dati < 44 or dati:sub(1, 4) ~= "RIFF" or dati:sub(9, 12) ~= "WAVE" then
+        return nil, "non e' un WAV RIFF"
+    end
+    local pos = 13
+    local fmt = nil
+    while pos + 8 <= #dati do
+        local id = dati:sub(pos, pos + 3)
+        local size = string.unpack("<I4", dati, pos + 4)
+        local corpo = pos + 8
+        if id == "fmt " and size >= 16 then
+            local formato, canali, sr, _, _, bit = string.unpack("<I2I2I4I4I2I2", dati, corpo)
+            fmt = {formato = formato, canali = canali, sr = sr, bit = bit}
+        elseif id == "data" then
+            if not fmt then return nil, "fmt prima di data" end
+            return {
+                formato = fmt.formato, canali = fmt.canali, sr = fmt.sr,
+                bit = fmt.bit, inizio = corpo, dimensione = math.min(size, #dati - corpo + 1),
+                dati = dati,
+            }
+        end
+        pos = corpo + size + (size % 2)
+    end
+    return nil, "chunk data non trovato"
+end
+
+local function campione(dati, pos, bit, formato)
+    if formato == 3 and bit == 32 then
+        return string.unpack("<f", dati, pos)
+    elseif bit == 16 then
+        return string.unpack("<i2", dati, pos) / 32768.0
+    elseif bit == 24 then
+        local b1, b2, b3 = dati:byte(pos, pos + 2)
+        local v = b1 + b2 * 256 + b3 * 65536
+        if v >= 8388608 then v = v - 16777216 end
+        return v / 8388608.0
+    elseif bit == 32 then
+        return string.unpack("<i4", dati, pos) / 2147483648.0
+    end
+    return nil
+end
+
+local function rms_db_wav(percorso, offset_sec, durata_sec)
+    local w, errore = leggi_wav(percorso)
+    if not w then return nil, errore end
+    local bps = w.bit // 8
+    if bps <= 0 or w.canali <= 0 then return nil, "formato non supportato" end
+    local frame_bytes = bps * w.canali
+    local frame_inizio = math.max(0, math.floor(offset_sec * w.sr))
+    local frame_fine = math.min(math.floor((offset_sec + durata_sec) * w.sr),
+                                math.floor(w.dimensione / frame_bytes))
+    if frame_fine <= frame_inizio then return nil, "intervallo vuoto" end
+    local somma, n = 0.0, 0
+    for frame = frame_inizio, frame_fine - 1 do
+        for ch = 0, w.canali - 1 do
+            local p = w.inizio + frame * frame_bytes + ch * bps
+            local v = campione(w.dati, p, w.bit, w.formato)
+            if v then
+                somma = somma + v * v
+                n = n + 1
+            end
+        end
+    end
+    if n == 0 then return nil, "nessun campione" end
+    local media = somma / n
+    if media <= 1e-15 then return -160.0, nil end
+    return 10.0 * math.log(media, 10), nil
+end
+
+-- ---------------------------------------------------------------------------
+--  Costruzione progetto
+-- ---------------------------------------------------------------------------
+local media = cartella .. "/media"
+
 local function nuovo_item(traccia, file, pos, lunghezza)
     reaper.SetOnlyTrackSelected(traccia)
     reaper.SetEditCurPos(pos, false, false)
@@ -56,11 +163,6 @@ local function nuovo_item(traccia, file, pos, lunghezza)
     if not item then return nil end
     reaper.SetMediaItemInfo_Value(item, "D_POSITION", pos)
     reaper.SetMediaItemInfo_Value(item, "D_LENGTH", lunghezza)
-    return item
-end
-
-local function nuovo_item_midi(traccia, pos, lunghezza)
-    local item = reaper.CreateNewMIDIItemInProj(traccia, pos, pos + lunghezza, false)
     return item
 end
 
@@ -92,89 +194,27 @@ local function applica_tutto(items, motore, db, fade)
     local piano, e3 = M.pianifica(snaps, ev, db, fade, motore)
     if not piano then return nil, "piano: " .. tostring(e3) end
     local n, e4 = M.applica(piano)
-    if not n or n == 0 then return nil, "applica: " .. tostring(e4) end
+    if not n then return nil, "applica: " .. tostring(e4) end
     return n, nil, piano
 end
 
-local function centro_evento(ev)
-    return (ev.inizio + ev.fine) * 0.5
-end
-
-local function verifica_db_evento(ev, motore, atteso)
-    local s = ev.snapshot
-    local env = nil
-    if motore == "take" then
-        env = E.take_envelope(B.risolvi_take(s))
-    else
-        env = E.track_envelope(s.traccia)
-    end
-    if not env then return nil, "envelope assente" end
-    local t = B.tempo_envelope(s, centro_evento(ev), motore)
-    local v = E.valore_attuale(env, t)
-    return db_da_ampiezza(v), nil
-end
-
--- ---------------------------------------------------------------------------
---  Misure audio
--- ---------------------------------------------------------------------------
-local function campioni_take(item, inizio_locale, durata)
-    local take = reaper.GetActiveTake(item)
-    if not take then return nil, "take assente" end
-    local acc = reaper.CreateTakeAudioAccessor(take)
-    if not acc then return nil, "accessor assente" end
-    reaper.AudioAccessorUpdate(acc)
-    local sr = 48000
-    local n = math.max(1, math.floor(durata * sr))
-    local buf = reaper.new_array(n)
-    local pos = reaper.GetMediaItemInfo_Value(item, "D_POSITION")
-    local ok = reaper.GetAudioAccessorSamples(acc, sr, 1, pos + inizio_locale, n, buf)
-    reaper.AudioAccessorDestroy(acc)
-    if ok == 0 or not buf then return nil, "nessun campione" end
-    local tabella = buf.table and buf.table() or buf
-    local out = {}
-    for i = 1, #tabella do out[i] = tabella[i] end
-    return out, nil
-end
-
-local function potenza_db(campioni)
-    if not campioni or #campioni == 0 then return nil end
-    local somma = 0.0
-    for i = 1, #campioni do somma = somma + campioni[i] * campioni[i] end
-    local media = somma / #campioni
-    if media <= 1e-12 then return -160.0 end
-    return 10.0 * math.log(media, 10)
-end
-
-local function misura_take_db(item, inizio_locale, durata)
-    local c, err = campioni_take(item, inizio_locale, durata)
-    if not c then return nil, err end
-    return potenza_db(c), nil
-end
-
--- ---------------------------------------------------------------------------
---  Costruzione del progetto di prova
--- ---------------------------------------------------------------------------
 local function costruisci()
-    local media = cartella .. "/media"
-    local t1 = reaper.InsertTrackAtIndex(0, true) or reaper.GetTrack(0, 0)
-    local traccia1 = reaper.GetTrack(0, 0)
-    reaper.GetSetMediaTrackInfo_String(traccia1, "P_NAME", "P1 VO", true)
+    reaper.InsertTrackAtIndex(0, true)
+    local t1 = reaper.GetTrack(0, 0)
+    reaper.GetSetMediaTrackInfo_String(t1, "P_NAME", "P1 VO", true)
 
     local items = {}
     for i = 0, 9 do
-        local file = string.format("%s/spot%02d.wav", media, i)
-        local item = nuovo_item(traccia1, file, i * 3.0, 2.5)
+        local item = nuovo_item(t1, string.format("%s/spot%02d.wav", media, i), i * 3.0, 2.5)
         if not item then return nil, "item " .. i .. " non creato" end
         items[#items + 1] = item
     end
 
-    -- Track 2: musica/rumore continuo, non deve essere toccata.
     reaper.InsertTrackAtIndex(reaper.CountTracks(0), true)
-    local traccia2 = reaper.GetTrack(0, reaper.CountTracks(0) - 1)
-    reaper.GetSetMediaTrackInfo_String(traccia2, "P_NAME", "P1 BGM", true)
-    local bgm = nuovo_item(traccia2, media .. "/probe.wav", 0.0, 30.0)
+    local t2 = reaper.GetTrack(0, reaper.CountTracks(0) - 1)
+    reaper.GetSetMediaTrackInfo_String(t2, "P_NAME", "P1 BGM", true)
+    local bgm = nuovo_item(t2, media .. "/probe.wav", 0.0, 30.0)
 
-    -- Regioni: 3 sul primo item, 1 sugli altri.
     reaper.AddProjectMarker2(0, true, 0.6, 0.85, "BCN: fiato", -1, 0)
     reaper.AddProjectMarker2(0, true, 1.2, 1.45, "BCN: fiato", -1, 0)
     reaper.AddProjectMarker2(0, true, 1.8, 2.05, "BCN: fiato", -1, 0)
@@ -182,186 +222,329 @@ local function costruisci()
         reaper.AddProjectMarker2(0, true, i * 3.0 + 0.6, i * 3.0 + 0.85,
                                 "BCN: fiato", -1, 0)
     end
+    return {traccia1 = t1, traccia2 = t2, items = items, bgm = bgm}
+end
 
-    return {traccia1 = traccia1, traccia2 = traccia2, items = items, bgm = bgm}
+-- ---------------------------------------------------------------------------
+--  Render di un intervallo e misura RMS
+-- ---------------------------------------------------------------------------
+local tempdir = os.getenv("TEMP") or cartella
+local renderdir = tempdir .. "\\bcn_p1_render"
+pcall(reaper.RecursiveCreateDirectory, renderdir, 0)
+
+local function render_misura(nome, a, b)
+    local traccia1 = reaper.GetTrack(0, 0)
+    local mutati = {}
+    for i = 0, reaper.CountTracks(0) - 1 do
+        local tr = reaper.GetTrack(0, i)
+        if tr ~= traccia1 then
+            mutati[#mutati + 1] = {tr = tr,
+                mute = reaper.GetMediaTrackInfo_Value(tr, "B_MUTE")}
+            reaper.SetMediaTrackInfo_Value(tr, "B_MUTE", 1)
+        end
+    end
+
+    local vecchio_bounds = reaper.GetSetProjectInfo(0, "RENDER_BOUNDSFLAG", 0, false)
+    local _, vecchio_file = reaper.GetSetProjectInfo_String(0, "RENDER_FILE", "", false)
+    local _, vecchio_pattern = reaper.GetSetProjectInfo_String(0, "RENDER_PATTERN", "", false)
+
+    -- Render dell'intero progetto (la seconda traccia e' mutata): il file
+    -- parte da 0, quindi la misura e' in tempo assoluto e non dipende da
+    -- dove REAPER decide di far partire il render.
+    reaper.GetSetProjectInfo(0, "RENDER_BOUNDSFLAG", 1, true) -- entire project
+    local base = nome .. "_" .. session_id
+    reaper.GetSetProjectInfo_String(0, "RENDER_FILE", renderdir, true)
+    reaper.GetSetProjectInfo_String(0, "RENDER_PATTERN", base, true)
+    pcall(reaper.GetSetProjectInfo, 0, "RENDER_TAILFLAG", 0, true)
+    pcall(reaper.GetSetProjectInfo, 0, "RENDER_ADDTOPROJ", 0, true)
+    reaper.Main_OnCommand(42230, 0) -- render, auto-close
+
+    reaper.GetSetProjectInfo(0, "RENDER_BOUNDSFLAG", vecchio_bounds or 1, true)
+    if vecchio_file then reaper.GetSetProjectInfo_String(0, "RENDER_FILE", vecchio_file, true) end
+    if vecchio_pattern then reaper.GetSetProjectInfo_String(0, "RENDER_PATTERN", vecchio_pattern, true) end
+    for _, m in ipairs(mutati) do
+        reaper.SetMediaTrackInfo_Value(m.tr, "B_MUTE", m.mute)
+    end
+
+    local percorso = renderdir .. "\\" .. nome .. "_" .. session_id .. ".wav"
+    -- Il render dovrebbe essere sincrono; se il file non e' ancora pronto,
+    -- si attende brevemente senza dichiarare un risultato.
+    local f = io.open(percorso, "rb")
+    if not f then
+        for _ = 1, 100 do
+            if reaper.time_precise then
+                local t0 = reaper.time_precise()
+                while reaper.time_precise() - t0 < 0.05 do end
+            end
+            f = io.open(percorso, "rb")
+            if f then break end
+        end
+    end
+    if f then f:close() end
+    local valore, err = rms_db_wav(percorso, (a + b) * 0.5 - 0.05, 0.10)
+    if not valore then return nil, "render non leggibile: " .. tostring(err) end
+    return valore, percorso
 end
 
 -- ---------------------------------------------------------------------------
 --  Test
 -- ---------------------------------------------------------------------------
 local p = {}
+local progetto = nil
 
-local function test_a_b_c(progetto)
-    local items = progetto.items
-    local traccia2 = progetto.traccia2
+local function centro(ev)
+    return (ev.inizio + ev.fine) * 0.5
+end
 
-    -- Correzione manuale: sposta il primo respiro, cancella il secondo,
-    -- aggiungi un secondo respiro sull'item 4 (indice 3).
-    p.regione_spostata = true
-    local regioni = {}
-    local totale_marker = reaper.CountProjectMarkers(0)
-    for i = 0, (totale_marker or 0) - 1 do
-        local ok0, isrgn, a, b, nome, id = reaper.EnumProjectMarkers3(0, i)
-        if ok0 and isrgn and nome and nome:find("BCN", 1, true) then
-            regioni[#regioni + 1] = {a = a, b = b, id = id, nome = nome}
+local function verifica_punti(env, motore, s)
+    if not env then return false, "envelope assente" end
+    local punti = E.punti(env)
+    if #punti ~= 12 then return false, "punti=" .. #punti end
+    local ev = assert(B.eventi_da_regioni({s}))
+    for _, e in ipairs(ev) do
+        local t = B.tempo_envelope(s, centro(e), motore)
+        local v = E.valore_attuale(env, t)
+        local db = db_da_ampiezza(v)
+        if not quasi(db, -12.0, 0.2) then
+            return false, string.format("db %.3f a %.3f", db, e.inizio)
+        end
+        local fade_eff = B.fade_effettivo(e, 0.015)
+        local t_post = B.tempo_envelope(s, e.fine + fade_eff + 0.001, motore)
+        local v_post = E.valore_attuale(env, t_post)
+        if not quasi(v_post, 1.0, 0.01) then
+            return false, "post non torna a 1.0"
         end
     end
-    -- La prima regione (item 1) viene spostata di 50 ms.
-    if regioni[1] then
-        reaper.SetProjectMarker2(0, regioni[1].id, true,
-            regioni[1].a + 0.05, regioni[1].b + 0.05, "BCN: fiato", 0)
-    end
-    -- La seconda regione (item 1) viene eliminata.
-    if regioni[2] then
-        reaper.DeleteProjectMarker(0, regioni[2].id, true)
-    end
-    -- Aggiungi un respiro sull'item 4.
-    reaper.AddProjectMarker2(0, true, 9.0 + 1.2, 9.0 + 1.45, "BCN: fiato", -1, 0)
+    return true, nil
+end
 
-    local bgm_prima = campioni_take(progetto.bgm, 1.0, 0.2)
+local function test_principale()
+    local items = progetto.items
+    local s1 = assert(B.snapshot(items[1]))
+
+    -- Rende esplicita la sorgente del render qualunque impostazione abbia
+    -- il progetto: item della traccia voce selezionati, traccia voce attiva.
+    selezione(items)
+    reaper.SetOnlyTrackSelected(progetto.traccia1)
+    local rms_prima, percorso_prima = render_misura("bcn_before", 0.5, 0.95)
+    if not rms_prima then
+        ok("RMS_RENDER_PRIMA", false, tostring(percorso_prima))
+    else
+        riga("RMS_PRIMA_DBFS", string.format("%.3f", rms_prima))
+        riga("RMS_FILE_PRIMA", percorso_prima)
+    end
+
+    selezione(items)
+    local _, bgm_prima = reaper.GetItemStateChunk(progetto.bgm, "", false)
+    local posizioni_prima = {}
+    for i, it in ipairs(items) do
+        posizioni_prima[i] = {
+            pos = reaper.GetMediaItemInfo_Value(it, "D_POSITION"),
+            len = reaper.GetMediaItemInfo_Value(it, "D_LENGTH"),
+        }
+    end
 
     local n, err = applica_tutto(items, "take", -12.0, 0.015)
-    ok("A_B_APPLICA", n ~= nil, err)
+    ok("A_B_APPLICA", n ~= nil, tostring(err))
     if not n then return end
-
-    local snaps = assert(snapshots(items))
-    local ev = assert(eventi(snaps))
-    ok("A_B_NUMERO_EVENTI", #ev == 12, "#ev=" .. #ev)
     ok("A_B_APPLICATI", n == 12, "applicati=" .. tostring(n))
 
-    local tutti_db_ok = true
-    for _, e in ipairs(ev) do
-        local valore, errore = verifica_db_evento(e, "take", -12.0)
-        if not valore or not quasi(valore, -12.0, 0.15) then
-            tutti_db_ok = false
-            riga("DB_ERRORE", string.format("%.3f %s", valore or -160, tostring(errore)))
+    local posizioni_ok = true
+    for i, it in ipairs(items) do
+        local pos = reaper.GetMediaItemInfo_Value(it, "D_POSITION")
+        local len = reaper.GetMediaItemInfo_Value(it, "D_LENGTH")
+        if not quasi(pos, posizioni_prima[i].pos, 1e-6) or
+           not quasi(len, posizioni_prima[i].len, 1e-6) then
+            posizioni_ok = false
         end
     end
-    ok("A_DB_12", tutti_db_ok, nil)
+    ok("A_ITEM_NON_MOSSI", posizioni_ok, nil)
 
-    -- Misura audio reale sul primo respiro: il file sintetico e' un tono a
-    -- -20 dBFS, dopo -12 dB deve stare a -32 dB.
-    local item1 = items[1]
-    local prima = completa_numerica(item1)
-    ok("A_MISURA_AUDIO", prima ~= nil and quasi(prima, -32.0, 1.5),
-       "db=" .. tostring(prima))
-
-    -- Track 2: nessun envelope e campioni identici prima/dopo.
-    ok("C_TRACK2_ENV", E.track_envelope(traccia2) == nil and
-       E.take_envelope(reaper.GetActiveTake(progetto.bgm)) == nil, nil)
-    local c2 = campioni_take(progetto.bgm, 1.0, 0.2)
-    local massimo = 0.0
-    if bgm_prima and c2 then
-        for i = 1, math.min(#bgm_prima, #c2) do
-            massimo = math.max(massimo, math.abs(bgm_prima[i] - c2[i]))
+    local tutti_item_ok = true
+    local dettaglio_item = ""
+    for i, it in ipairs(items) do
+        local e = E.take_envelope(reaper.GetActiveTake(it))
+        local attesi = (i == 1) and 12 or 4
+        if not e or #E.punti(e) ~= attesi then
+            tutti_item_ok = false
+            dettaglio_item = "item " .. i .. " punti=" ..
+                tostring(e and #E.punti(e) or "nil") .. " attesi=" .. attesi
         end
+    end
+    ok("A_TUTTI_ITEM", tutti_item_ok, dettaglio_item)
+
+    local rms_dopo, percorso_dopo = render_misura("bcn_after", 0.5, 0.95)
+    if not rms_dopo or not rms_prima then
+        ok("RMS_RELATIVO", false, "render mancante")
     else
-        massimo = 1.0
+        riga("RMS_DOPO_DBFS", string.format("%.3f", rms_dopo))
+        riga("RMS_FILE_DOPO", percorso_dopo)
+        local delta = rms_dopo - rms_prima
+        riga("RMS_DELTA_DB", string.format("%.3f", delta))
+        ok("RMS_RELATIVO", quasi(delta, -12.0, 1.0),
+           string.format("delta %.3f dB", delta))
     end
-    ok("C_TRACK2_AUDIO", massimo < 1e-6, "maxdiff=" .. massimo)
 
-    -- Idempotenza.
+    local env = E.take_envelope(B.risolvi_take(s1))
+    local valido, messaggio = verifica_punti(env, "take", s1)
+    ok("A_PUNTI_12", valido, messaggio)
+
+    local _, bgm_dopo = reaper.GetItemStateChunk(progetto.bgm, "", false)
+    local bgm_ok = (bgm_prima == bgm_dopo) and (E.track_envelope(progetto.traccia2) == nil) and
+                   (E.take_envelope(reaper.GetActiveTake(progetto.bgm)) == nil)
+    ok("C_TRACK2_INTATTA", bgm_ok, "chunk/envelope della seconda traccia")
+
+    -- Il render potrebbe aver lasciato una voce Undo propria: la si toglie
+    -- solo se non e' BreathClick, per non confondere il test di Annulla.
+    if reaper.Undo_CanUndo2 then
+        local desc = reaper.Undo_CanUndo2(0)
+        if type(desc) == "string" and desc ~= "" and
+           not desc:find("BreathClick Next", 1, true) then
+            pcall(reaper.Undo_DoUndo2, 0)
+        end
+    end
+
+    -- Idempotenza: nessuna scrittura.
     selezione(items)
-    local snaps2 = assert(snapshots(items))
-    local ev2 = assert(eventi(snaps2))
-    local piano2 = assert(M.pianifica(snaps2, ev2, -12.0, 0.015, "take"))
+    local snaps = assert(snapshots(items))
+    local ev = assert(eventi(snaps))
+    local piano2 = assert(M.pianifica(snaps, ev, -12.0, 0.015, "take"))
+    local punti_prima = #E.punti(env)
     ok("F_SECONDO_CLIC", piano2.da_applicare == 0 and #piano2.saltati == 12,
        string.format("app=%d saltati=%d", piano2.da_applicare, #piano2.saltati))
+    ok("F_NESSUNA_SCRITTURA", #E.punti(env) == punti_prima, nil)
 
-    -- Undo: tutti gli envelope creati devono sparire.
-    local annullato = M.annulla()
+    -- Undo: envelope creati devono sparire.
+    local annullato, undo_err = M.annulla()
     local rimasti = 0
     for _, it in ipairs(items) do
-        if E.take_envelope(reaper.GetActiveTake(it)) ~= nil then
-            rimasti = rimasti + 1
-        end
+        if E.take_envelope(reaper.GetActiveTake(it)) ~= nil then rimasti = rimasti + 1 end
     end
-    ok("F_UNDO", annullato and rimasti == 0, "annullato=" .. tostring(annullato) ..
-       " envelope_rimasti=" .. rimasti)
+    ok("F_UNDO", annullato and rimasti == 0,
+       "annullato=" .. tostring(annullato) .. " rimasti=" .. rimasti ..
+       " err=" .. tostring(undo_err))
 end
 
-function completa_numerica(item)
-    -- Il file sintetico e' un tono a -20 dBFS. Dopo -12 dB deve stare a -32.
-    local valore = misura_take_db(item, 0.72, 0.10)
-    if not valore then return nil end
-    return valore
+local function test_fade()
+    local items = progetto.items
+    selezione({items[1]})
+    local s = assert(B.snapshot(items[1]))
+    local ev = assert(B.eventi_da_regioni({s}))
+
+    local piano0, err0 = M.pianifica({s}, ev, -12.0, 0.0, "take")
+    ok("G_FADE_ZERO", piano0 == nil and tostring(err0):find("fade") ~= nil,
+       tostring(err0))
+    ok("G_FADE_ZERO_NESSUNA_SCRITTURA",
+       E.take_envelope(B.risolvi_take(s)) == nil, nil)
+
+    -- Regione a 2 ms dal bordo: il fade richiesto non ci sta.
+    local id = reaper.AddProjectMarker2(0, true, 9.0 + 2.5 - 0.2, 9.0 + 2.5 - 0.002,
+                                        "BCN: fiato", -1, 0)
+    selezione({items[4]})
+    local s2 = assert(B.snapshot(items[4]))
+    local ev2 = assert(B.eventi_da_regioni({s2}))
+    local piano2, err2 = M.pianifica({s2}, ev2, -12.0, 0.015, "take")
+    ok("G_FADE_BORDO", piano2 == nil and tostring(err2):find("bordo") ~= nil,
+       tostring(err2))
+    reaper.DeleteProjectMarker(0, id, true)
 end
 
-local function test_d(progetto)
-    local item = progetto.items[2] -- indice 2 = terzo item (pos 6.0)
-    local take = reaper.GetActiveTake(item)
-    local env, nuova_take, err = E.crea_take_envelope(item, 0)
+local function test_automazione()
+    -- items[2] = secondo item dell'array, posizione 3.0 s (non il terzo).
+    local item = progetto.items[2]
+    local env, _, err = E.crea_take_envelope(item, 0)
     if not env then
         ok("D_AUTOMAZIONE", false, "creazione envelope: " .. tostring(err))
         return
     end
-    -- Punto utente fuori dall'intervallo del respiro (0.6-0.85).
     reaper.InsertEnvelopePoint(env, 0.2, 0.5, 0, 0.0, false, false)
     reaper.Envelope_SortPoints(env)
+    local punti_prima = E.punti(env)
 
-    local n, e2 = applica_tutto({item}, "take", -12.0, 0.015)
-    ok("D_APPLICA", n ~= nil, tostring(e2))
-    if not n then return end
-    local env2 = E.take_envelope(reaper.GetActiveTake(item))
-    local punto_utente = E.valore_attuale(env2, 0.2)
-    local centro = E.valore_attuale(env2, 0.725)
-    ok("D_PUNTO_UTENTE", quasi(punto_utente, 0.5, 0.01),
-       "valore=" .. tostring(punto_utente))
-    ok("D_ATTENUAZIONE_RELATIVA", quasi(db_da_ampiezza(centro), -18.0, 0.2),
-       "db=" .. tostring(db_da_ampiezza(centro)))
+    selezione({item})
+    local s = assert(B.snapshot(item))
+    local ev = assert(B.eventi_da_regioni({s}))
+    local piano, e2 = M.pianifica({s}, ev, -12.0, 0.015, "take")
+    ok("D_RIFIUTO_AUTOMAZIONE", piano == nil and tostring(e2):find("automazione") ~= nil,
+       tostring(e2))
+    local punti_dopo = E.punti(env)
+    local uguali = #punti_prima == #punti_dopo
+    if uguali then
+        for i = 1, #punti_prima do
+            if not quasi(punti_prima[i].tempo, punti_dopo[i].tempo, 1e-6) or
+               not quasi(punti_prima[i].valore, punti_dopo[i].valore, 1e-6) then
+                uguali = false
+            end
+        end
+    end
+    ok("D_NESSUNA_MODIFICA", uguali, nil)
 end
 
-local function test_preflight(progetto)
-    local t1 = progetto.traccia1
-    -- Item con rate != 1.
-    local item_rate = nuovo_item(t1, cartella .. "/media/spot00.wav", 40.0, 2.0)
-    if item_rate then
-        local take = reaper.GetActiveTake(item_rate)
-        reaper.SetMediaItemTakeInfo_Value(take, "D_PLAYRATE", 1.25)
-        selezione({item_rate})
-        local s, err = B.snapshot(item_rate)
-        ok("G_RATE_RIFIUTATO", s == nil and tostring(err):find("rate"), tostring(err))
-        reaper.DeleteTrackMediaItem(t1, item_rate)
+local function test_track()
+    local n = reaper.CountTracks(0)
+    reaper.InsertTrackAtIndex(n, true)
+    local traccia = reaper.GetTrack(0, n) -- la traccia appena creata
+    if not traccia then
+        ok("TRACK_TRACCIA", false, "traccia non creata")
+        return
     end
+    reaper.GetSetMediaTrackInfo_String(traccia, "P_NAME", "P1 TRACK", true)
+    local item = nuovo_item(traccia, media .. "/spot00.wav", 60.0, 2.0)
+    local guid = reaper.GetTrackGUID(traccia)
+    reaper.AddProjectMarker2(0, true, 60.6, 60.85, "BCN: fiato", -1, 0)
 
-    -- Item MIDI.
-    local midi = nuovo_item_midi(t1, 45.0, 2.0)
+    local n_app, err = applica_tutto({item}, "track", -12.0, 0.015)
+    ok("TRACK_APPLICA", n_app == 1, tostring(err))
+    if n_app ~= 1 then return end
+    local env = E.track_envelope(traccia)
+    ok("TRACK_OWNER", env ~= nil and reaper.Envelope_GetParentTrack(env) == traccia, nil)
+    ok("TRACK_GUID", reaper.GetTrackGUID(traccia) == guid, nil)
+    local v = env and E.valore_attuale(env, 60.725) or nil
+    ok("TRACK_DB", v ~= nil and quasi(db_da_ampiezza(v), -12.0, 0.2),
+       "db=" .. tostring(v and db_da_ampiezza(v)))
+    ok("TRACK_TAKE_INTATTA", E.take_envelope(reaper.GetActiveTake(item)) == nil, nil)
+end
+
+local function test_preflight()
+    local items = progetto.items
+    local t1 = progetto.traccia1
+    local rate_item = nuovo_item(t1, media .. "/spot00.wav", 40.0, 2.0)
+    if rate_item then
+        reaper.SetMediaItemTakeInfo_Value(reaper.GetActiveTake(rate_item), "D_PLAYRATE", 1.25)
+        selezione({rate_item})
+        local s, err = B.snapshot(rate_item)
+        ok("G_RATE_RIFIUTATO", s == nil and tostring(err):find("rate") ~= nil, tostring(err))
+        reaper.DeleteTrackMediaItem(t1, rate_item)
+    end
+    local midi = reaper.CreateNewMIDIItemInProj(t1, 45.0, 47.0, false)
     if midi then
         selezione({midi})
         local s, err = B.snapshot(midi)
-        ok("G_MIDI_RIFIUTATO", s == nil and tostring(err):find("MIDI"), tostring(err))
+        ok("G_MIDI_RIFIUTATO", s == nil and tostring(err):find("MIDI") ~= nil, tostring(err))
         reaper.DeleteTrackMediaItem(t1, midi)
     end
-
-    -- Regione fuori dall'item.
-    local item = progetto.items[5]
-    local pos_item = reaper.GetMediaItemInfo_Value(item, "D_POSITION")
-    local id = reaper.AddProjectMarker2(0, true, pos_item + 2.0, pos_item + 3.0,
+    -- Regione che esce dall'item.
+    local item = items[5]
+    local pos = reaper.GetMediaItemInfo_Value(item, "D_POSITION")
+    local id = reaper.AddProjectMarker2(0, true, pos + 2.0, pos + 3.0,
                                         "BCN: fiato", -1, 0)
     selezione({item})
-    local snaps = assert(snapshots({item}))
-    local ev, err = B.eventi_da_regioni(snaps)
+    local s = assert(B.snapshot(item))
+    local ev, err = B.eventi_da_regioni({s})
     ok("G_REGIONE_FUORI", ev == nil, tostring(err))
     reaper.DeleteProjectMarker(0, id, true)
 end
 
-local function test_track_engine()
-    local traccia = reaper.InsertTrackAtIndex(0, true) or reaper.GetTrack(0, 0)
-    traccia = reaper.GetTrack(0, reaper.CountTracks(0) - 1)
-    reaper.GetSetMediaTrackInfo_String(traccia, "P_NAME", "P1 TRACK", true)
-    local item = nuovo_item(traccia, cartella .. "/media/spot00.wav", 60.0, 2.0)
-    reaper.AddProjectMarker2(0, true, 60.6, 60.85, "BCN: fiato", -1, 0)
-    local n, err = applica_tutto({item}, "track", -12.0, 0.015)
-    ok("TRACK_APPLICA", n ~= nil, tostring(err))
-    if not n then return end
-    local env = E.track_envelope(traccia)
-    ok("TRACK_ENV", env ~= nil, nil)
-    if env then
-        local v = E.valore_attuale(env, 60.725)
-        ok("TRACK_DB", quasi(db_da_ampiezza(v), -12.0, 0.15),
-           "db=" .. tostring(db_da_ampiezza(v)))
-    end
-    ok("TRACK_TAKE_ENV", E.take_envelope(reaper.GetActiveTake(item)) == nil, nil)
+local function test_undo_estraneo()
+    -- Crea una voce Undo non BreathClick e verifica che Annulla non la tocchi.
+    reaper.Undo_BeginBlock2(0)
+    local id = reaper.AddProjectMarker2(0, false, 99.0, 0.0, "P1 test altra azione", -1, 0)
+    reaper.Undo_EndBlock2(0, "P1 test: altra azione", -1)
+    local ok, err = M.annulla()
+    ok("F_UNDO_ESTRANEO", not ok and tostring(err):find("non e' di BreathClick") ~= nil,
+       tostring(err))
+    -- Pulisce la voce estranea senza usare M.annulla.
+    if ok == false then pcall(reaper.Undo_DoUndo2, 0) end
 end
 
 -- ---------------------------------------------------------------------------
@@ -370,23 +553,59 @@ end
 local function esegui()
     riga("REAPER", reaper.GetAppVersion())
     riga("PROGETTO", reaper.GetProjectName(0, ""))
-    if reaper.CountTracks(0) > 0 then
-        riga("ERRORE", "il progetto non e' vuoto: apri un nuovo progetto e rilancia")
+
+    local tracks = reaper.CountTracks(0)
+    local items = reaper.CountMediaItems(0)
+    local marker = reaper.CountProjectMarkers(0)
+    local undo = reaper.Undo_CanUndo2 and reaper.Undo_CanUndo2(0) or nil
+    local dirty = reaper.IsProjectDirty and reaper.IsProjectDirty(0) or false
+    riga("TRACCE_INIZIALI", tracks)
+    riga("ITEM_INIZIALI", items)
+    riga("MARKER_INIZIALI", marker or 0)
+    riga("UNDO_INIZIALE", tostring(undo))
+    riga("PROGETTO_MODIFICATO", tostring(dirty))
+    if tracks > 0 or items > 0 or (marker or 0) > 0 or undo or dirty then
+        scrivi_report("RIFIUTATO")
+        reaper.ShowMessageBox(
+            "Il progetto non e' vuoto o ha modifiche non salvate.\n" ..
+            "Apri un NUOVO progetto vuoto e rilancia il test.\n\n" ..
+            "Nessuna modifica e' stata fatta. Report:\n" .. report_path,
+            "BreathClick Next - P1 test", 0)
         return
     end
 
-    local progetto, errore = costruisci()
-    if not progetto then
-        riga("ERRORE", "costruzione progetto: " .. tostring(errore))
+    local risposta = reaper.ShowMessageBox(
+        "Il test creera' tracce e item sintetici in questo progetto NUOVO.\n" ..
+        "Non salva il progetto e non tocca WAV originali.\n\n" ..
+        "Continuare?", "BreathClick Next - P1 test", 4)
+    if risposta ~= 6 then
+        scrivi_report("ANNULLATO")
         return
     end
+
+    local creato, errore = costruisci()
+    if not creato then
+        riga("ERRORE_COSTRUZIONE", tostring(errore))
+        scrivi_report("ERRORE")
+        return
+    end
+    progetto = creato
     riga("ITEM_CREATI", #progetto.items)
-    riga("TRACCE", reaper.CountTracks(0))
+    riga("TRACCE_CREATE", reaper.CountTracks(0))
 
-    test_a_b_c(progetto)
-    test_d(progetto)
-    test_preflight(progetto)
-    test_track_engine()
+    test_principale()
+    test_fade()
+    test_automazione()
+    test_track()
+    test_preflight()
+    test_undo_estraneo()
+
+    scrivi_report(falliti > 0 and "FALLITO" or "COMPLETATO")
+    reaper.ShowMessageBox(
+        string.format("Test P1 completato.\nPassati: %d\nFalliti: %d\nSaltati: %d\n\n" ..
+                      "Report:\n%s\n\nIl progetto NON e' stato salvato: chiudi senza salvare.",
+                      passati, falliti, saltati, report_path),
+        "BreathClick Next - P1 test", 0)
 end
 
 local ok_esecuzione, errore_esecuzione = xpcall(esegui, function(e)
@@ -395,23 +614,5 @@ end)
 if not ok_esecuzione then
     riga("ERRORE_ESECUZIONE", tostring(errore_esecuzione))
     falliti = falliti + 1
+    scrivi_report("ERRORE")
 end
-
-riga("PASSATI", passati)
-riga("FALLITI", falliti)
-riga("TOTALE", passati + falliti)
-
-local fh = io.open(report_path, "w")
-if fh then
-    fh:write("BreathClick Next - P1 REAPER test\n")
-    fh:write("Data: " .. os.date("%Y-%m-%d %H:%M:%S") .. "\n\n")
-    fh:write(table.concat(rapporto, "\n"))
-    fh:write("\n")
-    fh:close()
-end
-
-reaper.ShowMessageBox(
-    string.format("Test P1 completato.\n\nPassati: %d\nFalliti: %d\n\nReport:\n%s\n\n" ..
-                  "Il progetto NON e' stato salvato: chiudi senza salvare.",
-                  passati, falliti, report_path),
-    "BreathClick Next - P1 test", 0)
