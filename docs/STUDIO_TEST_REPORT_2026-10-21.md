@@ -7,8 +7,8 @@ Nessun REAPER, nessun driver ASIO, nessun plugin VST.
 ## Test automatici
 
 ```text
-ctest -C Release -R bc_studio
-4/4 PASS
+ctest -C Release
+14/14 PASS (4 test BreathClick Studio + 10 test preesistenti)
 ```
 
 - `bc_studio_cli selftest` — 3 respiri sintetici, −12,00 dB, fuori 0,000 dB.
