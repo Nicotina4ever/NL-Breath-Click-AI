@@ -25,6 +25,11 @@ enum Id : int {
     kFileOpenInTrack = 1005,
     // Esporta le correzioni come dati di addestramento.
     kFileExportDataset = 1006,
+    // Sessione BreathClick Studio.
+    kFileSaveSession = 1007,
+    kFileOpenSession = 1008,
+    // Batch su una cartella.
+    kFileBatchFolder = 1009,
 
     // -------------------------------------------------------------------
     //  Gli identificatori dei comandi edit hanno TUTTI il valore esplicito.
@@ -52,6 +57,10 @@ enum Id : int {
     kClearRegions,
     // Importa le regioni prodotte dall'analisi AI (file JSON).
     kAnalyzeImportAi = 1203,
+    kStudioAttenuationSettings = 1204,
+    kStudioDetectorDsp = 1205,
+    kStudioDetectorAi = 1206,
+    kStudioDetectorFusion = 1207,
 
     kRegionDelete = 1300,
     kRegionToggleEnabled,
@@ -62,6 +71,8 @@ enum Id : int {
     kRegionGainReset,
     kRegionRepairToggle,
     kRegionAddAtSelection,
+    kRegionConfirm = 1313,
+    kRegionReject = 1314,
 
     // Accorciamento dei fiati: taglia una parte della regione e richiude il
     // buco, spostando indietro tutto cio' che segue. E' l'operazione che
@@ -81,6 +92,8 @@ enum Id : int {
     kTransportStop,
     kGoToStart,
     kGoToEnd,
+    kTransportPlayOriginal = 1510,
+    kTransportPlayProcessed = 1511,
 
     kFadeSet = 1600,
     kFadeClear,

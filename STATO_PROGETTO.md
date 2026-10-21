@@ -1,11 +1,20 @@
 # STATO DEL PROGETTO — 18 ottobre 2026
 
-> **Aggiornamento 21/10/2026 — P1 in corso.** BreathClick Next:
-> architettura aggiornata in `docs/NEXT_ARCHITETTURA.md` (REAPER + standalone
-> Studio, motore condiviso). P1 = motore di editing REAPER sicuro.
-> Stato, test e limiti: `docs/P1_STATO_E_CONSEGNA.md`.
-> Il vecchio sistema DSP+rete resta nel repository ma non è il motore di
-> BreathClick Next.
+
+> **Aggiornamento 21/10/2026 — priorità BreathClick Studio.** La standalone
+> Windows è ora il banco di prova principale. Implementati: pipeline
+> WAV→DSP/Respiro-en→eventi→attenuazione→nuovo WAV+report, batch CLI/GUI,
+> sessioni JSON versionate, forma d'onda, ascolto A/B, correzioni e test.
+> Guida: `docs/BREATHCLICK_STUDIO_GUIDA.md`. Il lavoro REAPER P1 è congelato
+> sul branch locale `reaper-p1-congelato-2026-10-21`; non è stato ripreso.
+> P2/standalone training/installer non sono iniziati.
+
+> **Aggiornamento 21/10/2026 — P1 REAPER congelato.** Il motore REAPER è
+> conservato sul branch locale `reaper-p1-congelato-2026-10-21` con test e
+> correzioni; non è stato ripreso. Stato e limiti:
+> `docs/P1_STATO_E_CONSEGNA.md`. Il vecchio sistema DSP+rete resta nel
+> repository, ma il motore condiviso di BreathClick Studio è ora
+> `standalone/studio_engine.cpp`.
 
 Questo file serve a riprendere il lavoro **da una sessione nuova** senza
 rileggere tutta la conversazione precedente.

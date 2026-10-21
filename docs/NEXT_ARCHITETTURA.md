@@ -1,3 +1,9 @@
+> **Stato 21/10/2026:** il lavoro REAPER P1 è congelato sul branch locale
+> `reaper-p1-congelato-2026-10-21`. La priorità è BreathClick Studio: motore
+> condiviso implementato in `standalone/`, pipeline e GUI funzionanti; guida in
+> `docs/BREATHCLICK_STUDIO_GUIDA.md`. Questo documento resta il riferimento
+> architetturale, non lo stato operativo.
+
 # BreathClick Next — Architettura
 
 Data: 21 ottobre 2026

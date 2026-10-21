@@ -59,6 +59,7 @@ option(BC_BUILD_VST3      "Compila il plugin VST3 (non necessario)"      OFF)
 option(BC_BUILD_REAPER    "Compila l'estensione REAPER (non necessaria)" OFF)
 option(BC_BUILD_CLI       "Compila la CLI offline"                       ON)
 option(BC_BUILD_EDITOR    "Compila l'editor waveform"                    ON)
+option(BC_BUILD_STUDIO    "Compila BreathClick Studio e la CLI condivisa" ON)
 option(BC_BUILD_TESTS     "Compila i test"                               ON)
 
 if(NOT BC_BUILD_VST3 AND NOT BC_BUILD_REAPER AND NOT BC_BUILD_CLI)
@@ -97,6 +98,10 @@ endif()
 
 if(BC_BUILD_EDITOR)
     add_subdirectory(editor)
+endif()
+
+if(BC_BUILD_STUDIO)
+    add_subdirectory(standalone)
 endif()
 
 if(BC_BUILD_TESTS)

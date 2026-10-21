@@ -14,6 +14,10 @@
 #include "core/detect/offline_analyzer.h"
 #include "core/edit/wav_io.h"
 #include "editor_commands.h"
+#include "studio_batch.h"
+#include "studio_dialogs.h"
+#include "studio_engine.h"
+#include "studio_session.h"
 
 #pragma comment(lib, "comctl32.lib")
 #pragma comment(lib, "comdlg32.lib")
@@ -467,7 +471,7 @@ bool EditorWindow::create(HINSTANCE instance) {
         return false;
     }
 
-    window_ = CreateWindowExW(0, kWindowClass, L"BreathClick Editor",
+    window_ = CreateWindowExW(0, kWindowClass, L"BreathClick Studio",
                               WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                               CW_USEDEFAULT, CW_USEDEFAULT, 1180, 700,
                               nullptr, nullptr, instance, this);
@@ -591,6 +595,10 @@ void EditorWindow::createMenus() {
         {MF_STRING, EditorCommand::kFileExport, L"Esporta audio corretto...\tCtrl+E"},
         {MF_STRING, EditorCommand::kFileExportDataset, L"Esporta correzioni per l'addestramento (accanto al file)\tCtrl+Shift+E"},
         {MF_SEPARATOR, 0, nullptr},
+        {MF_STRING, EditorCommand::kFileSaveSession, L"Salva sessione..."},
+        {MF_STRING, EditorCommand::kFileOpenSession, L"Apri sessione..."},
+        {MF_STRING, EditorCommand::kFileBatchFolder, L"Elabora cartella in batch..."},
+        {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kFileExit, L"Esci"}};
 
 
@@ -612,10 +620,18 @@ void EditorWindow::createMenus() {
         {MF_STRING, EditorCommand::kAnalyzeSettings, L"Impostazioni di rilevamento..."},
         {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kClearRegions, L"Cancella tutte le regioni"},
-        {MF_STRING, EditorCommand::kAnalyzeImportAi, L"Importa regioni AI..."}};
+        {MF_STRING, EditorCommand::kAnalyzeImportAi, L"Importa regioni AI..."},
+        {MF_SEPARATOR, 0, nullptr},
+        {MF_STRING, EditorCommand::kStudioDetectorDsp, L"Metodo: DSP"},
+        {MF_STRING, EditorCommand::kStudioDetectorAi, L"Metodo: Respiro-en (AI)"},
+        {MF_STRING, EditorCommand::kStudioDetectorFusion, L"Metodo: fusione DSP + AI"},
+        {MF_SEPARATOR, 0, nullptr},
+        {MF_STRING, EditorCommand::kStudioAttenuationSettings, L"Attenuazione e fade..."}};
 
     const MenuEntry regionEntries[] = {
         {MF_STRING, EditorCommand::kRegionAddAtSelection, L"Aggiungi regione sulla selezione"},
+        {MF_STRING, EditorCommand::kRegionConfirm, L"Conferma respiro"},
+        {MF_STRING, EditorCommand::kRegionReject, L"Rifiuta respiro"},
         {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kRegionDelete, L"Elimina regione"},
         {MF_STRING, EditorCommand::kRegionToggleEnabled, L"Attiva / disattiva regione"},
@@ -640,6 +656,8 @@ void EditorWindow::createMenus() {
         {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kTransportPlay, L"Riproduci / Pausa\tSpazio"},
         {MF_STRING, EditorCommand::kTransportPlaySelection, L"Riproduci la selezione"},
+        {MF_STRING, EditorCommand::kTransportPlayOriginal, L"Ascolta ORIGINALE\tCtrl+1"},
+        {MF_STRING, EditorCommand::kTransportPlayProcessed, L"Ascolta ELABORATO\tCtrl+2"},
         {MF_STRING, EditorCommand::kTransportStop, L"Ferma"},
         {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kGoToStart, L"Vai all'inizio\tHome"},
@@ -891,7 +909,7 @@ LRESULT EditorWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
 //  Titolo e barra di stato
 // ---------------------------------------------------------------------------
 void EditorWindow::updateTitle() {
-    std::wstring titolo = L"BreathClick Editor";
+    std::wstring titolo = L"BreathClick Studio";
 
     if (document_.isLoaded()) {
         titolo += L" - ";
@@ -1139,6 +1157,9 @@ void EditorWindow::onCommand(int commandId) {
         case EditorCommand::kFileSaveAs: commandSaveAs(); break;
         case EditorCommand::kFileExport: commandExport(); break;
         case EditorCommand::kFileExportDataset: commandExportDataset(); break;
+        case EditorCommand::kFileSaveSession: commandSaveSession(); break;
+        case EditorCommand::kFileOpenSession: commandOpenSession(); break;
+        case EditorCommand::kFileBatchFolder: commandBatchFolder(); break;
         case EditorCommand::kFileExit: PostMessageW(window_, WM_CLOSE, 0, 0); break;
 
         // --- tracce -------------------------------------------------------
@@ -1169,6 +1190,10 @@ void EditorWindow::onCommand(int commandId) {
         case EditorCommand::kAnalyze: commandAnalyze(); break;
         case EditorCommand::kAnalyzeSettings: commandDetectionSettings(); break;
         case EditorCommand::kAnalyzeImportAi: commandImportAiRegions(); break;
+        case EditorCommand::kStudioAttenuationSettings: commandAttenuationSettings(); break;
+        case EditorCommand::kStudioDetectorDsp: commandDetectorMode("dsp"); break;
+        case EditorCommand::kStudioDetectorAi: commandDetectorMode("ai"); break;
+        case EditorCommand::kStudioDetectorFusion: commandDetectorMode("fusion"); break;
         case EditorCommand::kClearRegions:
             document_.clearRegions();
             view_.setSelectedRegion(-1);
@@ -1192,6 +1217,8 @@ void EditorWindow::onCommand(int commandId) {
         case EditorCommand::kRegionGainReset: commandRegionGainReset(); break;
         case EditorCommand::kRegionRepairToggle: commandRegionToggleRepair(); break;
         case EditorCommand::kRegionAddAtSelection: commandRegionAddAtSelection(); break;
+        case EditorCommand::kRegionConfirm: commandRegionDecision(true); break;
+        case EditorCommand::kRegionReject: commandRegionDecision(false); break;
         case EditorCommand::kRegionShortenHalf: commandShortenRegions(0.5f); break;
         case EditorCommand::kRegionShortenThird: commandShortenRegions(0.34f); break;
         case EditorCommand::kRegionShortenQuarter: commandShortenRegions(0.25f); break;
@@ -1205,6 +1232,8 @@ void EditorWindow::onCommand(int commandId) {
         // --- trasporto ----------------------------------------------------
         case EditorCommand::kTransportPlay: commandPlay(); break;
         case EditorCommand::kTransportPlaySelection: commandPlaySelection(); break;
+        case EditorCommand::kTransportPlayOriginal: commandPlayMode(true); break;
+        case EditorCommand::kTransportPlayProcessed: commandPlayMode(false); break;
         case EditorCommand::kTransportStop: commandStop(); break;
         case EditorCommand::kGoToStart: commandGoToStart(); break;
         case EditorCommand::kGoToEnd: commandGoToEnd(); break;
@@ -1328,6 +1357,7 @@ bool EditorWindow::loadFile(const std::string& path) {
     updateTitle();
     updateStatusBar();
     updateCommandState();
+    originalAudio_.reset();
     renderIfNeeded(true);
     return true;
 }
@@ -1351,6 +1381,7 @@ void EditorWindow::adoptBuffer(AudioBuffer buffer, const std::string& name) {
     updateTitle();
     updateStatusBar();
     updateCommandState();
+    originalAudio_.reset();
     renderIfNeeded(true);
 }
 
@@ -1624,6 +1655,118 @@ void EditorWindow::commandExport() {
 }
 
 // ===========================================================================
+//  Sessione e batch di BreathClick Studio
+// ===========================================================================
+void EditorWindow::commandSaveSession() {
+    if (!document_.isLoaded()) {
+        setStatusMessage("aprire prima un file audio");
+        return;
+    }
+    std::string path;
+    if (!chooseFilePath(window_, true,
+                        L"Sessione BreathClick (*.bcnstudio.json)\0*.bcnstudio.json\0JSON (*.json)\0*.json\0",
+                        L"bcnstudio.json", path)) {
+        return;
+    }
+    studio::SessionData session;
+    session.sourcePath = document_.sourcePath();
+    session.regions = document_.regions();
+    session.corrections = document_.corrections();
+    session.fade = document_.fade();
+    session.masterGainDb = document_.masterGainDb();
+    session.reductionDb = editSettings_.breathReductionDb;
+    session.fadeMs = editFadeMs_;
+    std::string error;
+    if (!studio::saveSession(path, session, &error)) {
+        MessageBoxW(window_, toWide("Salvataggio sessione non riuscito:\n\n" + error).c_str(),
+                    L"BreathClick Studio", MB_OK | MB_ICONERROR);
+        return;
+    }
+    setStatusMessage("sessione salvata in " + path);
+}
+
+void EditorWindow::commandOpenSession() {
+    std::string path;
+    if (!chooseFilePath(window_, false,
+                        L"Sessione BreathClick (*.bcnstudio.json)\0*.bcnstudio.json\0JSON (*.json)\0*.json\0",
+                        L"bcnstudio.json", path)) {
+        return;
+    }
+    studio::SessionData session;
+    std::string error;
+    if (!studio::loadSession(path, &session, &error)) {
+        MessageBoxW(window_, toWide("Sessione non leggibile:\n\n" + error).c_str(),
+                    L"BreathClick Studio", MB_OK | MB_ICONERROR);
+        return;
+    }
+    if (!document_.isLoaded() || document_.sourcePath() != session.sourcePath) {
+        if (!loadFile(session.sourcePath)) return;
+    }
+    document_.clearRegions();
+    document_.clearCorrections();
+    for (const EditRegion& region : session.regions) document_.addRegion(region);
+    for (const Correction& correction : session.corrections) {
+        document_.recordCorrection(correction.kind, correction.startSample,
+                                   correction.endSample, correction.positive,
+                                   correction.source);
+    }
+    document_.setFade(session.fade);
+    document_.setMasterGainDb(session.masterGainDb);
+    editSettings_.breathReductionDb = session.reductionDb;
+    editFadeMs_ = session.fadeMs;
+    editSettings_.attackMs = static_cast<float>(session.fadeMs);
+    editSettings_.releaseMs = static_cast<float>(session.fadeMs);
+    editSettings_.prePadMs = 0.0f;
+    editSettings_.postPadMs = 0.0f;
+
+    view_.setSelectedRegion(-1);
+    view_.refreshDocument(false);
+    markDocumentChanged(false);
+    setStatusMessage("sessione aperta: " + path);
+}
+
+void EditorWindow::commandBatchFolder() {
+    std::string directory;
+    if (!chooseDirectory(window_, L"Cartella con registrazioni WAV da elaborare", directory)) {
+        return;
+    }
+    studio::Settings settings;
+    settings.reductionDb = editSettings_.breathReductionDb;
+    settings.fadeMs = editFadeMs_;
+    settings.prePadMs = editSettings_.prePadMs;
+    settings.postPadMs = editSettings_.postPadMs;
+    settings.sensitivity = detectorSettings_.breathSensitivity;
+    settings.threshold = detectorSettings_.breathThreshold;
+    settings.detector = studioDetector_;
+    settings.aiThreshold = aiThreshold_;
+    runBatchWindow(window_, directory, settings);
+    setStatusMessage("batch completato; cartella breathclick_out nella cartella scelta");
+}
+
+void EditorWindow::commandAttenuationSettings() {
+    float reduction = editSettings_.breathReductionDb;
+    double fade = editFadeMs_;
+    if (!showAttenuationDialog(window_, reduction, fade)) return;
+
+    editSettings_.breathReductionDb = reduction;
+    editSettings_.attackMs = static_cast<float>(fade);
+    editSettings_.releaseMs = static_cast<float>(fade);
+    editSettings_.prePadMs = 0.0f;
+    editSettings_.postPadMs = 0.0f;
+    editFadeMs_ = fade;
+
+    for (size_t i = 0; i < document_.regions().size(); ++i) {
+        EditRegion region = document_.regions()[i];
+        region.reductionDb = reduction;
+        document_.updateRegion(static_cast<int>(i), region);
+    }
+    markDocumentChanged(false);
+    char message[128] = {};
+    snprintf(message, sizeof(message), "attenuazione %.1f dB, fade %.0f ms", reduction, fade);
+    setStatusMessage(message);
+}
+
+// ===========================================================================
 //  Comandi: rilevamento
 // ===========================================================================
 void EditorWindow::commandDetectionSettings() {
@@ -1636,50 +1779,69 @@ void EditorWindow::commandDetectionSettings() {
 
 void EditorWindow::commandAnalyze() {
     if (!document_.isLoaded()) return;
-
-    player_.stop();
-
-    const std::vector<float> mono = document_.audio().toMono();
-    OfflineAnalyzer analyzer;
-
-    const ULONGLONG inizio = GetTickCount64();
-    const AnalysisResult risultato =
-        analyzer.analyze(mono.data(), mono.size(),
-                         static_cast<double>(document_.sampleRate()), detectorSettings_);
-    const double trascorso = static_cast<double>(GetTickCount64() - inizio) / 1000.0;
-
-    if (!risultato.error.empty()) {
-        MessageBoxW(window_, toWide("Analisi non riuscita:\n\n" + risultato.error).c_str(),
-                    L"BreathClick", MB_OK | MB_ICONERROR);
-        setStatusMessage("analisi non riuscita: " + risultato.error);
+    if (document_.sourcePath().empty()) {
+        setStatusMessage("analisi disponibile solo su un file WAV aperto da disco");
         return;
     }
 
-    // Le regioni rilevate sostituiscono quelle precedenti: l'analisi e' una
-    // fotografia del file, non un'aggiunta.
-    document_.setRegionsFromDetections(risultato.detections, editSettings_);
+    player_.stop();
+    studio::Settings settings;
+    settings.reductionDb = editSettings_.breathReductionDb;
+    settings.fadeMs = editFadeMs_;
+    settings.prePadMs = editSettings_.prePadMs;
+    settings.postPadMs = editSettings_.postPadMs;
+    settings.sensitivity = detectorSettings_.breathSensitivity;
+    settings.threshold = detectorSettings_.breathThreshold;
+    settings.detector = studioDetector_;
+    settings.aiThreshold = aiThreshold_;
+
+    const ULONGLONG inizio = GetTickCount64();
+    studio::Analysis analysis;
+    std::string error;
+    if (!studio::analyzeFile(document_.sourcePath(), settings, &analysis, &error)) {
+        MessageBoxW(window_, toWide("Analisi non riuscita:\n\n" + error).c_str(),
+                    L"BreathClick Studio", MB_OK | MB_ICONERROR);
+        setStatusMessage("analisi non riuscita: " + error);
+        return;
+    }
+    const double trascorso = static_cast<double>(GetTickCount64() - inizio) / 1000.0;
+
+    document_.clearRegions();
+    for (const studio::Event& event : analysis.events) {
+        EditRegion region;
+        region.kind = DetectionKind::Breath;
+        region.startSample = event.startSample;
+        region.endSample = event.endSample;
+        region.reductionDb = editSettings_.breathReductionDb;
+        region.enabled = event.enabled;
+        region.score = event.score;
+        region.fromDetection = true;
+        document_.addRegion(region);
+    }
     view_.setSelectedRegion(-1);
     view_.refreshDocument(false);
 
-    int respiri = 0;
-    int click = 0;
-    for (const Detection& d : risultato.detections) {
-        if (d.kind == DetectionKind::Breath) {
-            ++respiri;
-        } else {
-            ++click;
-        }
-    }
-
-    char riepilogo[192];
+    char riepilogo[256];
     snprintf(riepilogo, sizeof(riepilogo),
-             "analisi completata in %.2f s - %d respiri, %d click", trascorso, respiri, click);
+             "analisi %s in %.2f s - %d respiri",
+             studioDetector_.c_str(), trascorso,
+             static_cast<int>(analysis.events.size()));
     analysisSummary_ = riepilogo;
     statusMessage_ = analysisSummary_;
 
     markDocumentChanged(false);
     updateStatusBar();
+    updateCommandState();
 }
+
+void EditorWindow::commandDetectorMode(const std::string& mode) {
+    studioDetector_ = mode;
+    std::string label = "DSP";
+    if (mode == "ai") label = "Respiro-en";
+    else if (mode == "fusion") label = "DSP + Respiro-en";
+    setStatusMessage("metodo di analisi: " + label);
+}
+
 
 // ---------------------------------------------------------------------------
 //  Importa le regioni dall'analisi AI
@@ -2103,6 +2265,24 @@ void EditorWindow::commandRegionGain(float deltaDb) {
     setStatusMessage(messaggio);
 }
 
+void EditorWindow::commandRegionDecision(bool confirm) {
+    int index = view_.selectedRegion();
+    if (index < 0) index = document_.regionIndexAt(view_.playhead());
+    if (index < 0) {
+        setStatusMessage("selezionare un respiro sulla forma d'onda");
+        return;
+    }
+    const EditRegion& current = document_.regions()[static_cast<size_t>(index)];
+    EditRegion region = current;
+    region.enabled = confirm;
+    document_.updateRegion(index, region);
+    document_.recordCorrection(region.kind, region.startSample, region.endSample,
+                               confirm, confirm ? "conferma" : "rifiuto");
+    view_.refreshDocument(false);
+    setStatusMessage(confirm ? "respiro confermato" : "respiro rifiutato");
+    markDocumentChanged(false);
+}
+
 void EditorWindow::commandRegionGainReset() {
     const int indice = view_.selectedRegion();
     if (indice < 0 || indice >= static_cast<int>(document_.regions().size())) return;
@@ -2170,6 +2350,8 @@ void EditorWindow::commandRegionAddAtSelection() {
 
     const int indice = document_.addRegion(regione);
     if (indice < 0) return;
+    document_.recordCorrection(regione.kind, regione.startSample, regione.endSample,
+                               true, "aggiunta");
 
     view_.setSelectedRegion(indice);
     view_.refreshDocument(false);
@@ -2245,6 +2427,29 @@ void EditorWindow::commandPlaySelection() {
     updateCommandState();
 }
 
+void EditorWindow::commandPlayMode(bool original) {
+    if (!document_.isLoaded()) return;
+    if (player_.isPlaying()) commandStop();
+
+    if (original) {
+        if (!originalAudio_ || originalAudio_->size() != document_.audio().samples.size()) {
+            auto copy = std::make_shared<std::vector<float>>(document_.audio().samples);
+            originalAudio_ = copy;
+        }
+        if (!ensurePlayerOpen()) return;
+        player_.setAudio(originalAudio_, document_.frameCount());
+        abOriginal_ = true;
+        setStatusMessage("ascolto ORIGINALE");
+    } else {
+        renderIfNeeded(true);
+        if (!ensurePlayerOpen()) return;
+        abOriginal_ = false;
+        setStatusMessage("ascolto ELABORATO");
+    }
+    player_.play(view_.hasSelection() ? view_.selectionStart() : view_.playhead());
+    updateCommandState();
+}
+
 void EditorWindow::commandStop() {
     player_.stop();
     updateCommandState();
@@ -2296,3 +2501,4 @@ void EditorWindow::commandClearFade() {
 } // namespace bc
 
 #endif // _WIN32
+

@@ -1,0 +1,116 @@
+# ============================================================================
+#  BreathClick Studio — standalone Windows e CLI del motore condiviso
+# ============================================================================
+project(bc_studio LANGUAGES CXX)
+
+set(STUDIO_ENGINE_SOURCES
+    studio_engine.cpp
+    studio_engine.h
+    respiro_onnx.cpp
+    respiro_onnx.h)
+
+# --- CLI: pipeline testabile senza GUI -------------------------------------
+add_executable(bc_studio_cli
+    studio_cli.cpp
+    studio_session.cpp
+    ${STUDIO_ENGINE_SOURCES})
+
+target_include_directories(bc_studio_cli PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${CMAKE_SOURCE_DIR}"
+    "${CMAKE_SOURCE_DIR}/core/include"
+    "${CMAKE_SOURCE_DIR}/third_party/onnxruntime/include")
+
+target_compile_definitions(bc_studio_cli PRIVATE UNICODE _UNICODE)
+target_link_libraries(bc_studio_cli PRIVATE ai_breathclick_core)
+if(WIN32)
+    target_link_libraries(bc_studio_cli PRIVATE bcrypt)
+endif()
+if(MSVC)
+    target_link_options(bc_studio_cli PRIVATE "/WHOLEARCHIVE:ai_breathclick_core")
+endif()
+set_target_properties(bc_studio_cli PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+    FOLDER "studio")
+bc_deploy_runtime_dependencies(bc_studio_cli)
+
+# --- GUI: riusa WaveformView, AudioPlayer e AudioDocument ------------------
+add_executable(bc_studio WIN32
+    studio_main.cpp
+    studio_dialogs.cpp
+    studio_batch.cpp
+    studio_session.cpp
+    ${STUDIO_ENGINE_SOURCES}
+    "${CMAKE_SOURCE_DIR}/editor/editor_window.cpp"
+    "${CMAKE_SOURCE_DIR}/editor/waveform_view.cpp"
+    "${CMAKE_SOURCE_DIR}/editor/audio_player.cpp"
+    "${CMAKE_SOURCE_DIR}/assets/breathclick.rc")
+
+target_include_directories(bc_studio PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${CMAKE_SOURCE_DIR}"
+    "${CMAKE_SOURCE_DIR}/core/include"
+    "${CMAKE_SOURCE_DIR}/third_party/onnxruntime/include"
+    "${CMAKE_SOURCE_DIR}/editor")
+
+target_compile_definitions(bc_studio PRIVATE UNICODE _UNICODE)
+target_link_libraries(bc_studio PRIVATE ai_breathclick_core)
+if(WIN32)
+    target_link_libraries(bc_studio PRIVATE comctl32 comdlg32 winmm bcrypt shell32 ole32)
+endif()
+if(MSVC)
+    target_link_options(bc_studio PRIVATE "/WHOLEARCHIVE:ai_breathclick_core")
+endif()
+set_target_properties(bc_studio PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+    FOLDER "studio")
+bc_deploy_runtime_dependencies(bc_studio)
+
+
+# Porta accanto agli eseguibili il runtime ONNX e il modello Respiro-en.
+set(BC_ONNX_DLL "${CMAKE_SOURCE_DIR}/third_party/onnxruntime/onnxruntime.dll")
+set(BC_RESPIRO_MODEL "${CMAKE_SOURCE_DIR}/models/generale/respiro-en-dinamico.onnx")
+set(BC_RESPIRO_DATA "${CMAKE_SOURCE_DIR}/models/generale/respiro-en-dinamico.onnx.data")
+foreach(BC_TARGET bc_studio_cli bc_studio)
+    if(EXISTS "${BC_ONNX_DLL}")
+        add_custom_command(TARGET ${BC_TARGET} POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                    "${BC_ONNX_DLL}" "$<TARGET_FILE_DIR:${BC_TARGET}>/onnxruntime.dll")
+    endif()
+    if(EXISTS "${BC_RESPIRO_MODEL}")
+        add_custom_command(TARGET ${BC_TARGET} POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E make_directory
+                    "$<TARGET_FILE_DIR:${BC_TARGET}>/models/generale"
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                    "${BC_RESPIRO_MODEL}"
+                    "$<TARGET_FILE_DIR:${BC_TARGET}>/models/generale/respiro-en-dinamico.onnx"
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                    "${BC_RESPIRO_DATA}"
+                    "$<TARGET_FILE_DIR:${BC_TARGET}>/models/generale/respiro-en-dinamico.onnx.data")
+    endif()
+endforeach()
+
+add_test(NAME bc_studio_cli_selftest COMMAND bc_studio_cli selftest)
+set_tests_properties(bc_studio_cli_selftest PROPERTIES
+    WORKING_DIRECTORY "$<TARGET_FILE_DIR:bc_studio_cli>"
+    TIMEOUT 600)
+
+add_test(NAME bc_studio_session_selftest COMMAND bc_studio_cli session-selftest)
+set_tests_properties(bc_studio_session_selftest PROPERTIES
+    WORKING_DIRECTORY "$<TARGET_FILE_DIR:bc_studio_cli>"
+    TIMEOUT 120)
+
+find_program(BC_PYTHON_EXECUTABLE NAMES python python3
+    HINTS "${CMAKE_SOURCE_DIR}/../python_win" "${CMAKE_SOURCE_DIR}/../AI_Fiati/python_win")
+if(BC_PYTHON_EXECUTABLE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_studio_pipeline.py")
+    add_test(NAME bc_studio_pipeline_formats
+        COMMAND "${BC_PYTHON_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_studio_pipeline.py")
+    set_tests_properties(bc_studio_pipeline_formats PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+        TIMEOUT 600)
+endif()

@@ -1,0 +1,217 @@
+#include "studio_session.h"
+
+#include <cctype>
+#include <cstdlib>
+#include <fstream>
+#include <sstream>
+
+namespace bc {
+namespace studio {
+namespace {
+
+std::string escape(const std::string& text) {
+    std::string out;
+    for (char c : text) {
+        switch (c) {
+            case '\\': out += "\\\\"; break;
+            case '"': out += "\\\""; break;
+            case '\n': out += "\\n"; break;
+            case '\r': out += "\\r"; break;
+            case '\t': out += "\\t"; break;
+            default: out += c; break;
+        }
+    }
+    return out;
+}
+
+const char* skipSpace(const char* p) {
+    while (p && *p && std::isspace(static_cast<unsigned char>(*p))) ++p;
+    return p;
+}
+
+const char* findKey(const std::string& json, const std::string& key) {
+    const std::string needle = "\"" + key + "\"";
+    size_t pos = json.find(needle);
+    if (pos == std::string::npos) return nullptr;
+    return std::strchr(json.c_str() + pos + needle.size(), ':');
+}
+
+bool readString(const std::string& json, const std::string& key, std::string& out) {
+    const char* p = findKey(json, key);
+    if (!p) return false;
+    p = skipSpace(p + 1);
+    if (*p != '"') return false;
+    ++p;
+    out.clear();
+    while (*p && *p != '"') {
+        if (*p == '\\' && p[1]) {
+            ++p;
+            switch (*p) {
+                case 'n': out += '\n'; break;
+                case 'r': out += '\r'; break;
+                case 't': out += '\t'; break;
+                default: out += *p; break;
+            }
+        } else {
+            out += *p;
+        }
+        ++p;
+    }
+    return *p == '"';
+}
+
+bool readNumber(const std::string& json, const std::string& key, double& out) {
+    const char* p = findKey(json, key);
+    if (!p) return false;
+    p = skipSpace(p + 1);
+    char* end = nullptr;
+    out = std::strtod(p, &end);
+    return end != p;
+}
+
+bool readBool(const std::string& json, const std::string& key, bool& out) {
+    const char* p = findKey(json, key);
+    if (!p) return false;
+    p = skipSpace(p + 1);
+    if (std::strncmp(p, "true", 4) == 0) { out = true; return true; }
+    if (std::strncmp(p, "false", 5) == 0) { out = false; return true; }
+    return false;
+}
+
+std::vector<std::string> objectsInArray(const std::string& json, const std::string& key) {
+    std::vector<std::string> result;
+    const char* p = findKey(json, key);
+    if (!p) return result;
+    p = skipSpace(p + 1);
+    if (*p != '[') return result;
+    ++p;
+    int depth = 0;
+    std::string current;
+    bool inString = false;
+    for (; *p; ++p) {
+        const char c = *p;
+        if (inString) {
+            current += c;
+            if (c == '\\' && p[1]) current += *++p;
+            else if (c == '"') inString = false;
+            continue;
+        }
+        if (c == '"') {
+            inString = true;
+            current += c;
+        } else if (c == '{') {
+            if (depth == 0) current.clear();
+            ++depth;
+            current += c;
+        } else if (c == '}') {
+            --depth;
+            current += c;
+            if (depth == 0) result.push_back(current);
+        } else if (depth > 0) {
+            current += c;
+        } else if (c == ']') {
+            break;
+        }
+    }
+    return result;
+}
+
+} // namespace
+
+bool saveSession(const std::string& path, const SessionData& session,
+                 std::string* error) {
+    std::ofstream out(path, std::ios::binary);
+    if (!out) {
+        if (error) *error = "impossibile scrivere la sessione";
+        return false;
+    }
+    out << "{\n  \"schema\": 1,\n"
+        << "  \"source\": \"" << escape(session.sourcePath) << "\",\n"
+        << "  \"reduction_db\": " << session.reductionDb << ",\n"
+        << "  \"fade_ms\": " << session.fadeMs << ",\n"
+        << "  \"master_gain_db\": " << session.masterGainDb << ",\n"
+        << "  \"regions\": [\n";
+    for (size_t i = 0; i < session.regions.size(); ++i) {
+        const EditRegion& r = session.regions[i];
+        out << "    {\"kind\": " << static_cast<int>(r.kind)
+            << ", \"start\": " << r.startSample
+            << ", \"end\": " << r.endSample
+            << ", \"reduction_db\": " << r.reductionDb
+            << ", \"enabled\": " << (r.enabled ? "true" : "false")
+            << ", \"repair\": " << (r.repair ? "true" : "false")
+            << ", \"score\": " << r.score
+            << ", \"from_detection\": " << (r.fromDetection ? "true" : "false") << "}";
+        if (i + 1 < session.regions.size()) out << ",";
+        out << "\n";
+    }
+    out << "  ],\n  \"corrections\": [\n";
+    for (size_t i = 0; i < session.corrections.size(); ++i) {
+        const Correction& c = session.corrections[i];
+        out << "    {\"kind\": " << static_cast<int>(c.kind)
+            << ", \"start\": " << c.startSample
+            << ", \"end\": " << c.endSample
+            << ", \"positive\": " << (c.positive ? "true" : "false")
+            << ", \"source\": \"" << escape(c.source) << "\"}";
+        if (i + 1 < session.corrections.size()) out << ",";
+        out << "\n";
+    }
+    out << "  ]\n}\n";
+    return true;
+}
+
+bool loadSession(const std::string& path, SessionData* session,
+                 std::string* error) {
+    if (!session) return false;
+    std::ifstream in(path, std::ios::binary);
+    if (!in) {
+        if (error) *error = "sessione non apribile";
+        return false;
+    }
+    std::ostringstream buffer;
+    buffer << in.rdbuf();
+    const std::string json = buffer.str();
+
+    session->schema = 1;
+    if (!readString(json, "source", session->sourcePath)) {
+        if (error) *error = "sessione senza campo source";
+        return false;
+    }
+    double number = 0.0;
+    if (readNumber(json, "reduction_db", number)) session->reductionDb = static_cast<float>(number);
+    if (readNumber(json, "fade_ms", number)) session->fadeMs = number;
+    if (readNumber(json, "master_gain_db", number)) session->masterGainDb = static_cast<float>(number);
+
+    session->regions.clear();
+    for (const std::string& object : objectsInArray(json, "regions")) {
+        EditRegion region;
+        int kind = 0;
+        double value = 0.0;
+        if (readNumber(object, "kind", value)) kind = static_cast<int>(value);
+        region.kind = kind == 1 ? DetectionKind::Click : DetectionKind::Breath;
+        if (readNumber(object, "start", value)) region.startSample = static_cast<int64_t>(value);
+        if (readNumber(object, "end", value)) region.endSample = static_cast<int64_t>(value);
+        if (readNumber(object, "reduction_db", value)) region.reductionDb = static_cast<float>(value);
+        readBool(object, "enabled", region.enabled);
+        readBool(object, "repair", region.repair);
+        if (readNumber(object, "score", value)) region.score = static_cast<float>(value);
+        readBool(object, "from_detection", region.fromDetection);
+        session->regions.push_back(region);
+    }
+    session->corrections.clear();
+    for (const std::string& object : objectsInArray(json, "corrections")) {
+        Correction correction;
+        int kind = 0;
+        double value = 0.0;
+        if (readNumber(object, "kind", value)) kind = static_cast<int>(value);
+        correction.kind = kind == 1 ? DetectionKind::Click : DetectionKind::Breath;
+        if (readNumber(object, "start", value)) correction.startSample = static_cast<int64_t>(value);
+        if (readNumber(object, "end", value)) correction.endSample = static_cast<int64_t>(value);
+        readBool(object, "positive", correction.positive);
+        readString(object, "source", correction.source);
+        session->corrections.push_back(correction);
+    }
+    return true;
+}
+
+} // namespace studio
+} // namespace bc

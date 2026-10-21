@@ -63,6 +63,11 @@ private:
     void commandOpen();
     void commandSaveAs();
     void commandExport();
+    void commandSaveSession();
+    void commandOpenSession();
+    void commandBatchFolder();
+    void commandAttenuationSettings();
+    void commandDetectorMode(const std::string& mode);
     void commandAnalyze();
     // Importa le regioni da un file JSON prodotto dall'analisi AI.
     void commandImportAiRegions();
@@ -90,6 +95,7 @@ private:
     void commandRegionSetKind(DetectionKind kind);
     void commandRegionGain(float deltaDb);
     void commandRegionGainReset();
+    void commandRegionDecision(bool confirm);
     void commandRegionToggleRepair();
     void commandShortenRegions(float keepFraction);
     void commandRegionAddAtSelection();
@@ -101,6 +107,7 @@ private:
 
     void commandPlay();
     void commandPlaySelection();
+    void commandPlayMode(bool original);
     void commandStop();
     void commandGoToStart();
     void commandGoToEnd();
@@ -192,6 +199,9 @@ private:
     std::string activeProfile_ = "base";
 
     std::shared_ptr<const std::vector<float>> renderedAudio_;
+    std::shared_ptr<const std::vector<float>> originalAudio_;
+    bool abOriginal_ = false;
+    double editFadeMs_ = 15.0;
     bool renderPending_ = false;
     bool documentDirty_ = false;
 
@@ -201,6 +211,8 @@ private:
     std::string statusMessage_;
     std::string deviceStatus_;
     std::string analysisSummary_;
+    std::string studioDetector_ = "dsp";
+    float aiThreshold_ = 0.064f;
 
     // Riempimento del silenzio: durata predefinita in secondi.
     double insertSilenceSeconds_ = 0.5;
