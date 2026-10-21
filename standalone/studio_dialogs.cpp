@@ -183,6 +183,112 @@ bool showAttenuationDialog(HWND parent, float& reductionDb, double& fadeMs) {
     return state.accepted;
 }
 
+bool showKeepFractionDialog(HWND parent, double& keepFraction) {
+    // Riusa lo stesso stile del dialogo attenuazione; una sola casella.
+    struct State {
+        HWND window = nullptr;
+        HWND edit = nullptr;
+        HWND error = nullptr;
+        HFONT font = nullptr;
+        bool accepted = false;
+        double* keep = nullptr;
+    };
+    static constexpr wchar_t kClass[] = L"BreathClickKeepDialog";
+    static constexpr int kOk = 1;
+    static constexpr int kCancel = 2;
+    static State* current = nullptr;
+    auto proc = [](HWND window, UINT message, WPARAM wParam, LPARAM lParam) -> LRESULT {
+        auto* state = reinterpret_cast<State*>(GetWindowLongPtrW(window, GWLP_USERDATA));
+        switch (message) {
+            case WM_CREATE: {
+                auto* create = reinterpret_cast<CREATESTRUCTW*>(lParam);
+                state = reinterpret_cast<State*>(create->lpCreateParams);
+                state->window = window;
+                SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(state));
+                state->font = static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
+                HWND label = CreateWindowExW(0, L"STATIC",
+                    L"Percentuale del respiro da conservare (0-100):",
+                    WS_CHILD | WS_VISIBLE, 16, 16, 330, 20, window, nullptr, nullptr, nullptr);
+                SendMessageW(label, WM_SETFONT, reinterpret_cast<WPARAM>(state->font), TRUE);
+                state->edit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"50",
+                    WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 16, 40, 100, 24, window,
+                    reinterpret_cast<HMENU>(static_cast<INT_PTR>(101)), nullptr, nullptr);
+                SendMessageW(state->edit, WM_SETFONT, reinterpret_cast<WPARAM>(state->font), TRUE);
+                state->error = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE,
+                    16, 74, 330, 40, window, nullptr, nullptr, nullptr);
+                SendMessageW(state->error, WM_SETFONT, reinterpret_cast<WPARAM>(state->font), TRUE);
+                HWND ok = CreateWindowExW(0, L"BUTTON", L"OK",
+                    WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON, 170, 130, 80, 28, window,
+                    reinterpret_cast<HMENU>(static_cast<INT_PTR>(kOk)), nullptr, nullptr);
+                HWND cancel = CreateWindowExW(0, L"BUTTON", L"Annulla",
+                    WS_CHILD | WS_VISIBLE, 258, 130, 80, 28, window,
+                    reinterpret_cast<HMENU>(static_cast<INT_PTR>(kCancel)), nullptr, nullptr);
+                SendMessageW(ok, WM_SETFONT, reinterpret_cast<WPARAM>(state->font), TRUE);
+                SendMessageW(cancel, WM_SETFONT, reinterpret_cast<WPARAM>(state->font), TRUE);
+                SetFocus(state->edit);
+                return 0;
+            }
+            case WM_COMMAND:
+                if (LOWORD(wParam) == kOk) {
+                    wchar_t text[32] = {};
+                    GetWindowTextW(state->edit, text, 32);
+                    wchar_t* end = nullptr;
+                    const double value = std::wcstod(text, &end);
+                    if (end == text || *end != L'\0' || value < 0.0 || value > 100.0) {
+                        SetWindowTextW(state->error, L"Valore non valido: usare 0..100.");
+                        return 0;
+                    }
+                    *state->keep = value / 100.0;
+                    state->accepted = true;
+                    DestroyWindow(window);
+                    return 0;
+                }
+                if (LOWORD(wParam) == kCancel) {
+                    DestroyWindow(window);
+                    return 0;
+                }
+                return 0;
+            case WM_CLOSE: DestroyWindow(window); return 0;
+            case WM_DESTROY: PostQuitMessage(0); return 0;
+            default: return DefWindowProcW(window, message, wParam, lParam);
+        }
+    };
+    WNDCLASSEXW wc = {};
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = proc;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
+    wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
+    wc.lpszClassName = kClass;
+    RegisterClassExW(&wc);
+    State state;
+    state.keep = &keepFraction;
+    current = &state;
+    RECT owner = {};
+    if (parent) GetWindowRect(parent, &owner);
+    HWND window = CreateWindowExW(WS_EX_DLGMODALFRAME, kClass, L"Dimezza respiro",
+        WS_POPUP | WS_CAPTION | WS_SYSMENU, parent ? owner.left + 80 : CW_USEDEFAULT,
+        parent ? owner.top + 80 : CW_USEDEFAULT, 370, 210, parent, nullptr,
+        GetModuleHandleW(nullptr), &state);
+    if (!window) { current = nullptr; return false; }
+    wchar_t text[32] = {};
+    std::swprintf(text, 32, L"%.0f", keepFraction * 100.0);
+    SetWindowTextW(state.edit, text);
+    if (parent) EnableWindow(parent, FALSE);
+    ShowWindow(window, SW_SHOW);
+    UpdateWindow(window);
+    MSG message = {};
+    while (IsWindow(window) && GetMessageW(&message, nullptr, 0, 0) > 0) {
+        if (!IsDialogMessageW(window, &message)) {
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
+        }
+    }
+    if (parent) EnableWindow(parent, TRUE);
+    current = nullptr;
+    return state.accepted;
+}
+
 bool chooseDirectory(HWND parent, const std::wstring& title, std::string& out) {
     BROWSEINFOW info = {};
     info.hwndOwner = parent;

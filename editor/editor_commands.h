@@ -61,6 +61,8 @@ enum Id : int {
     kStudioDetectorDsp = 1205,
     kStudioDetectorAi = 1206,
     kStudioDetectorFusion = 1207,
+    kStudioPreview = 1208,
+    kStudioApply = 1209,
 
     kRegionDelete = 1300,
     kRegionToggleEnabled,
@@ -73,6 +75,13 @@ enum Id : int {
     kRegionAddAtSelection,
     kRegionConfirm = 1313,
     kRegionReject = 1314,
+    kRegionModeAttenuate = 1315,
+    kRegionModeCut = 1316,
+    kRegionModeHalve = 1317,
+    kRegionKeepFraction = 1318,
+    kRegionAudition = 1319,
+    kRegionNext = 1320,
+    kRegionPrevious = 1321,
 
     // Accorciamento dei fiati: taglia una parte della regione e richiude il
     // buco, spostando indietro tutto cio' che segue. E' l'operazione che

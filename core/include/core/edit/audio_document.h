@@ -47,6 +47,13 @@ struct EditRegion {
     // Distingue i rilevamenti automatici dalle modifiche dell'utente.
     bool fromDetection = false;
 
+    // Decisioni editoriali BreathClick Studio. `approved` e' separato dalla
+    // classificazione: un respiro vero puo' non essere approvato.
+    bool approved = false;
+    int editMode = 0;              // 0 attenuate, 1 cut, 2 halve
+    double keepFraction = 0.5;     // solo halve
+    double fadeMs = 15.0;          // fade/raccordo dell'evento
+
     int64_t lengthSamples() const { return endSample - startSample; }
     double lengthMs(double sampleRate) const {
         return sampleRate > 0.0 ? 1000.0 * static_cast<double>(lengthSamples()) / sampleRate : 0.0;

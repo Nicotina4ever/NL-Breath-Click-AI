@@ -18,6 +18,37 @@ professionale: mancano installer, test su macchina pulita e giudizio d'ascolto.
   sessioni; `standalone/tests/test_studio_pipeline.py` verifica PCM16 mono,
   PCM24 stereo e float32 stereo, con attenuazione misurata e hash originale.
 
+## 1.1 Revisione obbligatoria e modalità
+
+Dopo **Analizza** gli eventi sono proposti ma **non approvati**: non modificano
+l'audio e non entrano nel piano. La barra di stato mostra `approvati: 0/N`.
+Con **evento successivo/precedente**, **Conferma/Rifiuta**, **Aggiungi** e
+**Ascolta l'evento** si revisiona tutto. Solo gli eventi approvati entrano nel
+piano.
+
+Tre modalità per evento:
+
+- **Attenua**: −12 dB (configurabile), fade 15 ms (configurabile), durata
+  invariata.
+- **Taglia**: rimuove l'intervallo approvato e raccorda i bordi con una rampa
+  di fade; la timeline si accorcia.
+- **Dimezza**: conserva una percentuale configurabile (default 50%) del
+  respiro, rimuovendo preferibilmente la parte centrale.
+
+Il piano è versionato (`schema: 2`) e contiene eventi approvati, intervalli
+originali, modalità, percentuale, fade, durata eliminata e marker/regioni
+simulati. La **TimeMap** descrive la corrispondenza originale → editato.
+Tagli e dimezzamenti sono validati prima della scrittura e applicati da destra
+a sinistra. Eventi sovrapposti vengono rifiutati; eventi fuori dai limiti
+vengono scartati e riportati.
+
+**Anteprima del risultato** calcola il piano senza toccare il documento;
+**Ascolta ELABORATO** riproduce l'anteprima. **Applica ed esporta** scrive una
+copia nuova e il report `.edit.json`. L'originale non può essere sovrascritto.
+
+I chunk BWF (`bext`) e gli altri chunk non-fmt/data del WAV sorgente vengono
+ricopiati nel file di uscita.
+
 ## 2. Avvio rapido
 
 Aprire `bc_studio.exe` con un WAV:
@@ -59,6 +90,15 @@ bc_studio_cli process take.wav --out-dir out --detector fusion
 # batch ricorsivo
 bc_studio_cli batch C:\registrazioni --out-dir C:\registrazioni\pulite \
   --detector fusion --batch-report C:\registrazioni\batch.json
+
+# piano versionato e applicazione
+bc_studio_cli plan take.wav --out take.plan.json
+bc_studio_cli edit take.wav --out-dir out --plan take.plan.json
+
+# modalità singola su tutti gli eventi rilevati
+bc_studio_cli edit take.wav --out-dir out --mode attenuate --reduction-db -12
+bc_studio_cli edit take.wav --out-dir out --mode cut --fade-ms 15
+bc_studio_cli edit take.wav --out-dir out --mode halve --keep-fraction 0.5
 ```
 
 Report per file: `<nome>_breathclick.wav.report.json` e `.report.txt`.
@@ -80,18 +120,19 @@ Su copie isolate di `materiale_flat` (cartella di lavoro
 
 | file | verità di riferimento | DSP | Respiro-en | fusione |
 |---|---:|---:|---:|---:|
-| 2209 | 13 | 17 | 17 | 23 |
-| 1919 | 3 | 3 | 4 | 5 |
-| 1921 | 6 | 4 | 5 | 6 |
-| 1922 | 9 | 12 | 11 | 18 |
+| 2209 | 13 | 17 | 17 | 17 |
+| 1919 | 3 | 3 | 4 | 4 |
+| 1921 | 6 | 4 | 5 | 5 |
+| 1922 | 9 | 12 | 11 | 11 |
 
 La “verità di riferimento” viene dall'audit, non è una verità completa; i
-numeri non sono precision/recall. La fusione è volutamente un'unione e
-produce più candidati.
+numeri non sono precision/recall. La fusione è conservativa: un candidato solo-DSP entra solo se Respiro-en ha
+una probabilità minima nello stesso intervallo; sul 1919 il parlato a
+00:10.036 non è più incluso.
 
 Su 1919, con attenuazione −12 dB e fade 15 ms, i tre eventi DSP misurano
 −12,00 dB al centro e 0,000 dB di scostamento fuori dagli intervalli.
-Le stesse misure valgono per le copie AI/fusione (4 e 5 eventi).
+Le stesse misure valgono per le copie AI/fusione (4 e 4 eventi).
 
 ## 6. Modello Respiro-en
 
@@ -107,13 +148,20 @@ numerico, probabilità coerenti.
 
 - La qualità percepita non è verificata: servono ascolto umano e giudizio.
 - Non c'è installer né verifica su macchina pulita.
-- La fusione non è calibrata: unione DSP+AI, può sovra-rilevare.
+- La fusione è conservativa ma non calibrata: non è una misura di precisione.
 - Respiro-en è addestrato su LibriTTS-R inglese; sull'italiano non è
   dichiarato generale. Le soglie 0.064/20 frame sono quelle documentate.
 - Il rilevatore DSP non è stato riprogettato; sui file a 16 kHz può produrre
   molti falsi positivi rispetto ai 48 kHz.
 - La GUI non mostra ancora una lista file integrata nella schermata
   principale: il batch ha la sua finestra con elenco/stato/progresso.
+- Il batch usa l'attenuazione; taglia/dimezza sono disponibili nel flusso
+  singolo e nella CLI `edit`/piano. Estendere il batch alle tre modalità è il
+  prossimo passo.
+- Il raccordo di Taglia/Dimezza è una rampa fade-out/fade-in, non un
+  overlap-add con campioni sovrapposti; va giudicato in ascolto.
+- Marker e regioni sono supportati dal motore/TimeMap e dai test, ma la GUI
+  non li gestisce ancora: l'integrazione REAPER userà il piano.
 - Non è implementata la fusione con un modello personale né il training.
 - Il lavoro REAPER P1 è congelato sul branch locale
   `reaper-p1-congelato-2026-10-21`; non è stato modificato in questa fase.

@@ -7,7 +7,12 @@ set(EDITOR_SOURCES
     main.cpp
     editor_window.cpp
     waveform_view.cpp
-    audio_player.cpp)
+    audio_player.cpp
+    "${CMAKE_SOURCE_DIR}/standalone/studio_engine.cpp"
+    "${CMAKE_SOURCE_DIR}/standalone/respiro_onnx.cpp"
+    "${CMAKE_SOURCE_DIR}/standalone/studio_session.cpp"
+    "${CMAKE_SOURCE_DIR}/standalone/studio_dialogs.cpp"
+    "${CMAKE_SOURCE_DIR}/standalone/studio_batch.cpp")
 
 # L'icona e' una risorsa Windows: senza il file .rc l'eseguibile resta con
 # quella predefinita di sistema.
@@ -17,9 +22,12 @@ endif()
 
 add_executable(bc_editor WIN32 ${EDITOR_SOURCES})
 
+target_compile_definitions(bc_editor PRIVATE UNICODE _UNICODE)
 target_include_directories(bc_editor PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
-    "${CMAKE_SOURCE_DIR}/core/include")
+    "${CMAKE_SOURCE_DIR}/core/include"
+    "${CMAKE_SOURCE_DIR}/standalone"
+    "${CMAKE_SOURCE_DIR}/third_party/onnxruntime/include")
 
 target_link_libraries(bc_editor PRIVATE ai_breathclick_core)
 
@@ -29,7 +37,7 @@ endif()
 
 # comctl32 e comdlg32 sono richiesti da commctrl.h e commdlg.h; winmm da waveOut.
 if(WIN32)
-    target_link_libraries(bc_editor PRIVATE comctl32 comdlg32 winmm)
+    target_link_libraries(bc_editor PRIVATE comctl32 comdlg32 winmm bcrypt)
 endif()
 
 set_target_properties(bc_editor PROPERTIES

@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "core/edit/audio_document.h"
+#include "studio_engine.h"
 
 namespace bc {
 namespace studio {
@@ -17,6 +18,7 @@ struct SessionData {
     float masterGainDb = 0.0f;
     float reductionDb = -12.0f;
     double fadeMs = 15.0;
+    std::vector<Event> events;   // stato editoriale + modalita' per il piano
 };
 
 bool saveSession(const std::string& path, const SessionData& session,

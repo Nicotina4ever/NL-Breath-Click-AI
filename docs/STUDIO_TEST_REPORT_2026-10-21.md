@@ -4,34 +4,37 @@ Cartella isolata: `AI_Fiati/_lavoro/breathclick_studio/2026-10-21/`.
 Gli input sono copie di `materiale_flat`; gli originali non sono stati toccati.
 Nessun REAPER, nessun driver ASIO, nessun plugin VST.
 
-## Build e test automatici
+## Test automatici
 
-- `bc_studio_cli selftest` — PASS (3 respiri sintetici, −12,00 dB, fuori 0,000 dB)
-- `bc_studio_cli session-selftest` — PASS
-- `ctest -C Release -R bc_studio` — 3/3 PASS
-- `standalone/tests/test_studio_pipeline.py` — PCM16 mono, PCM24 stereo,
-  float32 stereo: tutti PASS, −12 dB, fuori 0,000 dB, hash originale invariato.
+```text
+ctest -C Release -R bc_studio
+4/4 PASS
+```
 
-## File di input (copie isolate)
-
-| file | byte | SHA-256 |
-|---|---:|---|
-| 1919.wav | 2.961.688 | `2C63463B40748623AC30E9D703D759DBA95857ACE7D7105D14620ECF47B65E77` |
-| 01-261013_2209.wav | 11.726.104 | `16E723AAFDD9742298CFA553A006E439E905C4E9D01DFF1CD3D6BD052DE1C620` |
-| 01-261015_1921.wav | 4.731.160 | `623A4801816E44DCE20D8C4F12BEB3631A63BB677B5CD1C1CE47718F639B4D87` |
-| 01-261015_1922.wav | 9.941.272 | `C9DE782B056B9834C7D888F51A3FA8A2F771F35228963827F033C8F084D18968` |
+- `bc_studio_cli selftest` — 3 respiri sintetici, −12,00 dB, fuori 0,000 dB.
+- `bc_studio_cli session-selftest` — sessione schema 2, regioni, correzioni,
+  eventi con modalità/approvazione.
+- `test_studio_pipeline.py` — PCM16 mono, PCM24 stereo, float32 stereo,
+  hash originale invariato, runtime ONNX caricato.
+- `test_edit_engine.py` — tagli multipli, dimezza 50%, TimeMap, marker e
+  regioni, crossfade/raccordo, evento fuori limiti, sovrapposizione rifiutata,
+  chunk BWF, hash originale invariato.
 
 ## Conteggi eventi (riferimento audit, non verità completa)
 
 | file | riferimento | DSP | Respiro-en | fusione |
 |---|---:|---:|---:|---:|
-| 2209 | 13 | 17 | 17 | 23 |
-| 1919 | 3 | 3 | 4 | 5 |
-| 1921 | 6 | 4 | 5 | 6 |
-| 1922 | 9 | 12 | 11 | 18 |
+| 2209 | 13 | 17 | 17 | 17 |
+| 1919 | 3 | 3 | 4 | 4 |
+| 1921 | 6 | 4 | 5 | 5 |
+| 1922 | 9 | 12 | 11 | 11 |
+
+La fusione ora è conservativa: un candidato solo-DSP entra solo se Respiro-en
+ha una probabilità minima nello stesso intervallo. Sul 1919 il falso evento
+di parlato a 00:10.036 non compare più nella fusione.
 
 Nessuna precisione/recall dichiarata: la verità è parziale e i confini dei
-marker non sono quelli reali. La fusione è un'unione e sovra-rileva.
+marker non sono quelli reali.
 
 ## Attenuazione misurata su 1919
 
@@ -45,41 +48,70 @@ Parametri: −12 dB, fade 15 ms.
 | 18,815–19,220 s | −62,55 | −74,55 | −12,00 |
 
 Scostamento fuori dagli intervalli: medio 0,000 dB, massimo 0,000 dB.
-Il file originale 1919 ha hash identico prima/dopo (`2C6346...`).
+L'originale 1919 conserva hash `2C63463B...65E77`.
 
-## Batch reale
+## Taglia e Dimezza su 1919
 
-`bc_studio_cli batch input --out-dir output_fusion_batch2 --detector fusion`
-ha elaborato 4 file WAV originali a 48 kHz (più una copia 16 kHz usata come
-stress test), scrivendo copie e report. Ogni file ha prodotto un WAV nuovo;
-gli originali non sono stati modificati. Report batch:
-`batch_fusion_report2.json`.
+| modalità | frame originali | frame editati | rimossi | durata |
+|---|---:|---:|---:|---:|
+| Attenua | 986.999 | 986.999 | 0 | 20,5625 s |
+| Taglia | 986.999 | 969.575 | 17.424 | 20,1995 s |
+| Dimezza 50% | 986.999 | 978.287 | 8.712 | 20,3810 s |
 
-## Modello
+Il dimezzamento conserva la metà centrale di ciascun respiro. I report
+`.edit.json` contengono la TimeMap completa. L'hash del WAV sorgente non è
+cambiato in nessuna delle tre prove.
 
-`models/generale/respiro-en-dinamico.onnx` (1.433.857 byte, SHA-256
-`01209E6D6D105EF8ED379ED42CFA76AEAA31E19BCC30087470FC5515BEB0A1B1`), dati esterni 11.666.432 byte (`8E01A8F836B4A3B4F7E0856D9B43E287511821B4CAFE7F76BF83521BE36ECD27`), licenza MIT, sorgente HuggingFace
-`ydqmkkx/respiro-en`. Runtime CPU `onnxruntime.dll`; nessuna GPU richiesta.
-Hash completi nel manifest del modello.
+## Revisione GUI
+
+Sequenza verificata con automazione Win32 sul file 1919:
+
+1. Analizza DSP → 3 regioni proposte, `approvati: 0/3`, audio non modificato.
+2. Evento successivo → Conferma sui tre eventi → `approvati: 3/3`.
+3. Modalità Taglia, Dimezza 50%, Attenua assegnate ai tre eventi.
+4. Anteprima → durata 20,562 → 20,371 s, 0,192 s rimossi, 3 interventi.
+
+L'anteprima non cambia il documento; l'ascolto ELABORATO usa il buffer di
+anteprima. L'esportazione scrive una copia nuova e il report `.edit.json`.
+
+## Metadati BWF
+
+WAV sintetico con chunk `bext` da 602 byte: dopo un taglio il file di uscita
+contiene ancora `bext` con gli stessi byte iniziali. Hash del sorgente
+invariato.
+
+## Piano e TimeMap
+
+- Formato piano: `schema: 2`, eventi con `approved`, `mode`,
+  `keep_fraction`, `fade_ms`, e marker/regioni.
+- Intervalli di timeline validati prima della scrittura; sovrapposizioni
+  rifiutate; eventi fuori dai limiti scartati e riportati.
+- Le operazioni di timeline sono applicate da destra a sinistra.
+- TimeMap: segmenti originali/editati; marker dentro un taglio vengono
+  agganciati al bordo e annotati `[dentro taglio]`.
+
+## Batch
+
+`bc_studio_cli batch input --out-dir output --detector fusion` su 4 file reali
+a 48 kHz + 1 stress test a 16 kHz: 5/5 elaborati, report per file e batch,
+nessun originale modificato. Il batch usa l'attenuazione; Taglia/Dimezza sono
+nel flusso singolo e nella CLI `edit`/piano.
 
 ## Ascolto A/B
 
-`ascolto_ab/` contiene, per 1919 e 2209:
-
-- `_A_originale.wav`
-- `_B_dsp.wav`
-- `_B_ai.wav`
-- `_B_fusion.wav`
-
-Istruzioni in `ascolto_ab/ASCOLTA.txt`, hash in `manifest_ascolto.json`.
-La qualità percepita **non è dichiarata verificata**: serve ascolto umano.
+- `ascolto_ab/` — DSP, Respiro-en e fusione conservativa.
+- `ascolto_modalita/` — A/Taglia/Dimezza per 1919 e 2209.
+- Istruzioni in `ASCOLTA.txt` e `ASCOLTA_MODALITA.txt`.
+- La qualità percepita non è dichiarata verificata: serve ascolto umano.
 
 ## Limiti
 
 - Nessun installer e nessun test su macchina pulita.
+- Il raccordo di Taglia/Dimezza è una rampa fade-out/fade-in, non un
+  overlap-add con campioni sovrapposti: da giudicare in ascolto.
 - Respiro-en è un modello inglese; sull'italiano non è dichiarato generale.
-- La fusione non è calibrata.
-- La GUI non ha una lista file integrata nella schermata principale; il
-  batch ha una finestra con elenco, stato e progresso.
+- La fusione non è calibrata e non è una misura di precisione.
+- La GUI non ha una lista file nella schermata principale; il batch ha la
+  sua finestra con elenco/stato/progresso.
+- Marker e regioni sono nel motore/TimeMap, non ancora nella GUI.
 - REAPER P1 è congelato sul branch `reaper-p1-congelato-2026-10-21`.
-

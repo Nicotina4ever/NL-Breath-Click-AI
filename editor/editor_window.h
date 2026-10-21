@@ -28,6 +28,7 @@
 #include "core/detect/detection.h"
 #include "core/edit/audio_document.h"
 #include "core/model/model_profile.h"
+#include "studio_engine.h"
 #include "core/model/regions_json.h"
 #include "waveform_view.h"
 
@@ -43,6 +44,7 @@ public:
 
     // Apre un file all'avvio (dalla riga di comando).
     void openInitialFile(const std::string& path);
+    void setStudioMode(bool enabled) { studioMode_ = enabled; }
 
 private:
     static LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
@@ -68,6 +70,12 @@ private:
     void commandBatchFolder();
     void commandAttenuationSettings();
     void commandDetectorMode(const std::string& mode);
+    void commandRegionMode(int mode);
+    void commandRegionKeepFraction();
+    void commandAuditionRegion();
+    void commandRegionStep(int delta);
+    void commandPreview();
+    void commandApplyPreview();
     void commandAnalyze();
     // Importa le regioni da un file JSON prodotto dall'analisi AI.
     void commandImportAiRegions();
@@ -213,6 +221,12 @@ private:
     std::string analysisSummary_;
     std::string studioDetector_ = "dsp";
     float aiThreshold_ = 0.064f;
+    bool studioMode_ = false;
+    studio::EditResult preview_;
+    std::shared_ptr<const std::vector<float>> previewAudio_;
+    bool hasPreview_ = false;
+    std::string previewSignature_;
+    bool buildEditPlan(studio::EditPlan* plan, std::string* error);
 
     // Riempimento del silenzio: durata predefinita in secondi.
     double insertSilenceSeconds_ = 0.5;

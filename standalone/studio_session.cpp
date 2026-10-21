@@ -125,7 +125,7 @@ bool saveSession(const std::string& path, const SessionData& session,
         if (error) *error = "impossibile scrivere la sessione";
         return false;
     }
-    out << "{\n  \"schema\": 1,\n"
+    out << "{\n  \"schema\": 2,\n"
         << "  \"source\": \"" << escape(session.sourcePath) << "\",\n"
         << "  \"reduction_db\": " << session.reductionDb << ",\n"
         << "  \"fade_ms\": " << session.fadeMs << ",\n"
@@ -140,7 +140,11 @@ bool saveSession(const std::string& path, const SessionData& session,
             << ", \"enabled\": " << (r.enabled ? "true" : "false")
             << ", \"repair\": " << (r.repair ? "true" : "false")
             << ", \"score\": " << r.score
-            << ", \"from_detection\": " << (r.fromDetection ? "true" : "false") << "}";
+            << ", \"from_detection\": " << (r.fromDetection ? "true" : "false")
+            << ", \"approved\": " << (r.approved ? "true" : "false")
+            << ", \"edit_mode\": " << r.editMode
+            << ", \"keep_fraction\": " << r.keepFraction
+            << ", \"fade_ms\": " << r.fadeMs << "}";
         if (i + 1 < session.regions.size()) out << ",";
         out << "\n";
     }
@@ -153,6 +157,21 @@ bool saveSession(const std::string& path, const SessionData& session,
             << ", \"positive\": " << (c.positive ? "true" : "false")
             << ", \"source\": \"" << escape(c.source) << "\"}";
         if (i + 1 < session.corrections.size()) out << ",";
+        out << "\n";
+    }
+    out << "  ],\n  \"events\": [\n";
+    for (size_t i = 0; i < session.events.size(); ++i) {
+        const Event& event = session.events[i];
+        out << "    {\"start\": " << event.startSample
+            << ", \"end\": " << event.endSample
+            << ", \"score\": " << event.score
+            << ", \"enabled\": " << (event.enabled ? "true" : "false")
+            << ", \"approved\": " << (event.approved ? "true" : "false")
+            << ", \"state\": \"" << escape(event.state) << "\""
+            << ", \"mode\": \"" << editModeName(event.mode) << "\""
+            << ", \"keep_fraction\": " << event.keepFraction
+            << ", \"fade_ms\": " << event.fadeMs << "}";
+        if (i + 1 < session.events.size()) out << ",";
         out << "\n";
     }
     out << "  ]\n}\n";
@@ -171,7 +190,7 @@ bool loadSession(const std::string& path, SessionData* session,
     buffer << in.rdbuf();
     const std::string json = buffer.str();
 
-    session->schema = 1;
+    session->schema = 2;
     if (!readString(json, "source", session->sourcePath)) {
         if (error) *error = "sessione senza campo source";
         return false;
@@ -195,7 +214,27 @@ bool loadSession(const std::string& path, SessionData* session,
         readBool(object, "repair", region.repair);
         if (readNumber(object, "score", value)) region.score = static_cast<float>(value);
         readBool(object, "from_detection", region.fromDetection);
+        readBool(object, "approved", region.approved);
+        if (readNumber(object, "edit_mode", value)) region.editMode = static_cast<int>(value);
+        if (readNumber(object, "keep_fraction", value)) region.keepFraction = value;
+        if (readNumber(object, "fade_ms", value)) region.fadeMs = value;
         session->regions.push_back(region);
+    }
+    session->events.clear();
+    for (const std::string& object : objectsInArray(json, "events")) {
+        Event event;
+        double value = 0.0;
+        if (readNumber(object, "start", value)) event.startSample = static_cast<int64_t>(value);
+        if (readNumber(object, "end", value)) event.endSample = static_cast<int64_t>(value);
+        if (readNumber(object, "score", value)) event.score = static_cast<float>(value);
+        readBool(object, "enabled", event.enabled);
+        readBool(object, "approved", event.approved);
+        readString(object, "state", event.state);
+        std::string mode;
+        if (readString(object, "mode", mode)) editModeFromName(mode, &event.mode);
+        if (readNumber(object, "keep_fraction", value)) event.keepFraction = value;
+        if (readNumber(object, "fade_ms", value)) event.fadeMs = value;
+        session->events.push_back(event);
     }
     session->corrections.clear();
     for (const std::string& object : objectsInArray(json, "corrections")) {

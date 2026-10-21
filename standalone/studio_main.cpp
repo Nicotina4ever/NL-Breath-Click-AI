@@ -54,6 +54,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
                     L"BreathClick Studio", MB_ICONERROR | MB_OK);
         return 1;
     }
+    window.setStudioMode(true);
     for (const std::string& path : initialFiles) window.openInitialFile(path);
     return window.runMessageLoop();
 }

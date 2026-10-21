@@ -113,4 +113,12 @@ if(BC_PYTHON_EXECUTABLE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_studi
     set_tests_properties(bc_studio_pipeline_formats PROPERTIES
         WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
         TIMEOUT 600)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_edit_engine.py")
+        add_test(NAME bc_studio_edit_engine
+            COMMAND "${BC_PYTHON_EXECUTABLE}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_edit_engine.py")
+        set_tests_properties(bc_studio_edit_engine PROPERTIES
+            WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+            TIMEOUT 600)
+    endif()
 endif()
