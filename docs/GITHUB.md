@@ -42,8 +42,8 @@ riscrivere né cancellare la cronologia locale.
    pubblicarlo).
 3. Scegliere tra:
    - **snapshot pulito** (consigliato): un solo commit con l'albero corrente,
-     circa 123 file / 1,40 MiB, branch remoto `studio-breathclick`;
-   - **cronologia locale**: 135 file / 6,45 MiB nell'albero, ma include vecchi
+     circa 125 file / 1,40 MiB, branch remoto `studio-breathclick`;
+   - **cronologia locale**: 137 file / 6,45 MiB nell'albero, ma include vecchi
      artefatti nei commit; sconsigliato finché il remoto è pubblico.
 4. Controllare `dist`/`build`/WAV esclusi e i segreti.
 5. Primo push **senza force**, solo del branch scelto; `reaper-p1-congelato`
