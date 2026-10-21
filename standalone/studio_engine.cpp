@@ -568,8 +568,7 @@ bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
             original.samples.begin() + static_cast<std::ptrdiff_t>(range.start * original.channels),
             original.samples.begin() + static_cast<std::ptrdiff_t>(range.end * original.channels));
         outputFrames += length;
-        if (i > 0 && maxFade > 0) smoothJoin(result->audio, outStart,
-                                             std::min<int64_t>(maxFade, maxFade));
+        if (i > 0 && maxFade > 0) smoothJoin(result->audio, outStart, maxFade);
         TimeMapSegment segment;
         segment.originalStart = range.start;
         segment.originalEnd = range.end;
@@ -764,7 +763,7 @@ bool processFile(const std::string& inputPath,
     applyAttenuation(processed, analysis.events, settings);
 
     const WavFormat format = chooseFormat(info);
-    if (!writeWav(outputFs.u8string(), processed, format, error)) return false;
+    if (!writeWavWithMetadata(inputPath, outputFs.u8string(), processed, format, error)) return false;
 
     report->analysis = analysis;
     report->outputPath = outputFs.u8string();
@@ -1140,10 +1139,6 @@ bool writeWavWithMetadata(const std::string& sourcePath,
     out.write("RIFF", 4);
     writeLe32(out, 0);
     out.write("WAVE", 4);
-    if (!metadata.empty()) {
-        out.write(reinterpret_cast<const char*>(metadata.data()),
-                  static_cast<std::streamsize>(metadata.size()));
-    }
 
     const uint32_t fmtSize = 16;
     out.write("fmt ", 4);
@@ -1155,6 +1150,10 @@ bool writeWavWithMetadata(const std::string& sourcePath,
     writeLe32(out, byteRate);
     writeLe16(out, static_cast<uint16_t>(channels * bytesPerSample));
     writeLe16(out, static_cast<uint16_t>(bits));
+    if (!metadata.empty()) {
+        out.write(reinterpret_cast<const char*>(metadata.data()),
+                  static_cast<std::streamsize>(metadata.size()));
+    }
 
     out.write("data", 4);
     writeLe32(out, static_cast<uint32_t>(dataBytes));

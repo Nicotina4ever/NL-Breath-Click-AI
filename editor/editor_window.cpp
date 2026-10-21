@@ -2675,7 +2675,12 @@ void EditorWindow::commandPlay() {
         return;
     }
 
-    if (studioMode_ && hasPreview_) {
+    if (studioMode_) {
+        if (!hasPreview_) {
+            commandPlayMode(true);
+            setStatusMessage("originale; premere Anteprima per ascoltare l'elaborato");
+            return;
+        }
         commandPlayMode(abOriginal_);
         return;
     }
@@ -2714,7 +2719,11 @@ void EditorWindow::commandPlayMode(bool original) {
         player_.setAudio(originalAudio_, document_.frameCount());
         abOriginal_ = true;
         setStatusMessage("ascolto ORIGINALE");
-    } else if (studioMode_ && hasPreview_) {
+    } else if (studioMode_) {
+        if (!hasPreview_) {
+            setStatusMessage("generare prima l'anteprima per ascoltare l'elaborato");
+            return;
+        }
         if (!ensurePlayerOpen()) return;
         player_.setAudio(previewAudio_, preview_.audio.frameCount());
         abOriginal_ = false;
@@ -2725,7 +2734,11 @@ void EditorWindow::commandPlayMode(bool original) {
         abOriginal_ = false;
         setStatusMessage("ascolto ELABORATO");
     }
-    player_.play(view_.hasSelection() ? view_.selectionStart() : view_.playhead());
+    int64_t startFrame = view_.hasSelection() ? view_.selectionStart() : view_.playhead();
+    if (!original && studioMode_ && hasPreview_) {
+        startFrame = std::min<int64_t>(startFrame, preview_.audio.frameCount());
+    }
+    player_.play(startFrame);
     updateCommandState();
 }
 
