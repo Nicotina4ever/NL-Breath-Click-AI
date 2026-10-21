@@ -42,7 +42,8 @@ Write-Host "Radice: $root"
 
 if ($Clean -and (Test-Path -LiteralPath $build)) {
     $stamp = Get-Date -Format 'yyyy-MM-dd_HHmmss'
-    $archive = Join-Path 'K:\AI\Auto_Editing\da eliminare\BreathClick' "$stamp\vecchie_build"
+    $archiveRoot = Join-Path (Split-Path $root -Parent) '_backup\build_archivio'
+    $archive = Join-Path $archiveRoot "$stamp\vecchie_build"
     New-Item -ItemType Directory -Force -Path $archive | Out-Null
     $dst = Join-Path $archive 'build'
     $i = 1

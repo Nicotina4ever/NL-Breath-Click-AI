@@ -472,7 +472,7 @@ bool EditorWindow::create(HINSTANCE instance) {
         return false;
     }
 
-    window_ = CreateWindowExW(0, kWindowClass, L"BreathClick Studio",
+    window_ = CreateWindowExW(0, kWindowClass, L"BreathClick Studio 0.1.0-beta",
                               WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                               CW_USEDEFAULT, CW_USEDEFAULT, 1180, 700,
                               nullptr, nullptr, instance, this);
@@ -933,7 +933,7 @@ LRESULT EditorWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
 //  Titolo e barra di stato
 // ---------------------------------------------------------------------------
 void EditorWindow::updateTitle() {
-    std::wstring titolo = L"BreathClick Studio";
+    std::wstring titolo = L"BreathClick Studio 0.1.0-beta";
 
     if (document_.isLoaded()) {
         titolo += L" - ";
@@ -2594,7 +2594,7 @@ void EditorWindow::commandShowShortcuts() {
 
 void EditorWindow::commandAbout() {
     MessageBoxW(window_,
-                L"BreathClick AI Reducer 3.0.0\n\n"
+                L"BreathClick Studio 0.1.0-beta\n\n"
                 L"Editor per la rimozione di respiri e click dal voice over.\n\n"
                 L"L'audio originale non viene mai modificato: le correzioni\n"
                 L"si applicano su una copia e ogni operazione e' annullabile.\n\n"

@@ -1,24 +1,22 @@
-# Licenze e attribuzioni — BreathClick Studio
+# Licenze e attribuzioni — BreathClick Studio 0.1.0-beta
 
-Il codice del progetto è privato. I componenti di terze parti mantengono le
-rispettive licenze; questo file non modifica né sostituisce i testi originali.
+Il codice dell'applicazione BreathClick Studio è privato. I componenti di
+terze parti mantengono le rispettive licenze; questo file non modifica né
+sostituisce i testi originali, inclusi in `LICENSES/`.
 
 ## kissfft
 
 - Autore: Mark Borgerding.
 - Licenza: BSD-3-Clause.
-- Testo: `third_party/kissfft/COPYING` e `third_party/kissfft/LICENSES/BSD-3-Clause`.
 - Uso: FFT compilata dai sorgenti; nessuna libreria precompilata.
+- Testo: `LICENSES/kissfft-BSD-3-Clause.txt`.
 
 ## ONNX Runtime
 
 - Titolare: Microsoft Corporation e contributori.
 - Licenza: MIT.
-- Uso: inferenza CPU offline del modello Respiro-en; DLL in
-  `third_party/onnxruntime/onnxruntime.dll`, header C in
-  `third_party/onnxruntime/include/`.
-- Il runtime è distribuito nel pacchetto standalone con la licenza MIT;
-  nessun modello è stato riaddestrato.
+- Uso: inferenza CPU offline del modello Respiro-en; `onnxruntime.dll`.
+- Testo: `LICENSES/ONNX-Runtime-MIT.txt`.
 
 ## Respiro-en
 
@@ -26,28 +24,28 @@ rispettive licenze; questo file non modifica né sostituisce i testi originali.
 - Paper: “Frame-Wise Breath Detection with Self-Training”, INTERSPEECH 2024.
 - Sorgente: https://huggingface.co/ydqmkkx/respiro-en
 - Licenza dichiarata dal modello: MIT.
-- Uso: modello `models/generale/respiro-en-dinamico.onnx` +
-  `.onnx.data`, solo inferenza CPU offline. Attribuzione completa in
-  `models/generale/ATTRIBUZIONE.txt`.
-- Il modello non è stato riaddestrato da BreathClick.
+- Uso: `models/generale/respiro-en-dinamico.onnx` + `.onnx.data`, solo
+  inferenza CPU offline. Il modello non è stato riaddestrato.
+- Testo: `LICENSES/Respiro-en-MIT.txt`.
+- Attribuzione: `models/generale/ATTRIBUZIONE.txt`.
 
-## Visual C++ Runtime
+## Microsoft Visual C++ Runtime
 
 - Titolare: Microsoft Corporation.
-- Licenza: Microsoft Visual C++ Redistributable.
-- File inclusi nel pacchetto: `msvcp140*.dll`, `vcruntime140*.dll`.
-- Uso: runtime delle applicazioni Windows compilate con MSVC.
+- File inclusi: `msvcp140*.dll`, `vcruntime140*.dll`, `vccorlib140.dll`,
+  `concrt140.dll`.
+- Condizioni: `LICENSES/Microsoft-VC-Runtime.txt`.
+- I termini Microsoft prevalgono su qualsiasi riepilogo.
 
-## Dipendenze di sviluppo non distribuite
+## Componenti di sviluppo non distribuiti
 
-- CMake 3.28.6 — toolchain locale, licenza BSD-3-Clause.
-- Python, NumPy, SoundFile — solo test e strumenti di lavoro, non inclusi
-  nel pacchetto standalone.
-- Visual Studio 2022 / MSVC — compilatore, non ridistribuito.
+CMake, Visual Studio/MSVC, Python, NumPy, SoundFile e gli strumenti di test
+non sono inclusi nel pacchetto standalone. Le dipendenze locali di build
+e il modello ONNX sono esclusi dal repository pubblico; le istruzioni
+per ricostruire sono nella documentazione del progetto.
 
 ## Modelli e dati protetti
 
-`models/base`, `models/addestrato` e `models/esempio_trattato` sono profili
-storici protetti usati dai test; non vengono spostati né sovrascritti.
-Audio originale, annotazioni, dataset e pesi addestrati restano fuori dal
-repository e non sono distribuiti.
+Non vengono distribuiti audio originale, annotazioni, dataset, pesi di
+training o configurazioni locali. Il modello Respiro-en è distribuito solo
+nella forma ONNX dichiarata sopra.

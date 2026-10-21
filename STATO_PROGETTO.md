@@ -1,10 +1,11 @@
-# STATO DEL PROGETTO — 21 ottobre 2026
+# STATO DEL PROGETTO — release candidata 0.1.0-beta
 
 ## Versione attiva
 
 BreathClick Studio standalone per Windows x64, con motore audio condiviso e
-GUI Win32. La release corrente è `dist\BreathClickStudio_2026-10-21.zip`;
-il branch di sviluppo è `studio-breathclick`.
+GUI Win32. Release candidata corrente:
+`dist\BreathClickStudio_0.1.0-beta.zip`; branch di sviluppo
+`studio-breathclick`.
 
 ## Cosa funziona ed è verificato
 
@@ -18,7 +19,7 @@ il branch di sviluppo è `studio-breathclick`.
 - Sessioni versionate, salvataggio/riapertura, piano `.plan.json` con
   provenienza e riferimenti relativi/fingerprint del sorgente.
 - `review` e test end-to-end 1919/2209; batch revisionato solo da piani.
-- 16/16 test CTest dopo build pulita.
+- Build Release e **16/16 test CTest**; pacchetto estratto e `selftest` OK.
 
 ## Separazione decisione / classificazione / training
 
@@ -32,15 +33,13 @@ una verità umana verificata. Il 2209 era tollerabile all’ascolto.
 ## Build e percorsi
 
 - Sorgenti: `core/`, `standalone/`, `editor/`, `cli/`, `tests/`.
+- Documenti release: `packaging/`, `LICENSES/`, `BUILDING.md`.
 - Modello attivo: `models/generale/`.
 - REAPER P1 congelato: `reaper/` e branch locale
-  `reaper-p1-congelato-2026-10-21`.
+  `reaper-p1-congelato-2026-10-21`; non compilato né avviato.
 - Build: `build/` (ignorata da Git, rigenerabile).
 - Release: `dist/` (una sola applicazione corrente).
-- Archivio unico:
-  `K:\AI\Auto_Editing\da eliminare\BreathClick\`
-  con `README_ARCHIVIO.md`, `MANIFEST.tsv`/`MANIFEST.json`.
-- Toolchain locale: `tools/cmake-3.28.../`, esclusa da Git.
+- Dipendenze locali e toolchain: escluse da Git, non incluse nel pacchetto.
 
 ## Limiti residui
 
@@ -49,10 +48,14 @@ una verità umana verificata. Il 2209 era tollerabile all’ascolto.
   contributo esclusivo DSP.
 - `bext` conserva il TimeReference originale, non rimappato dopo Taglia.
 - Batch classico in attenuazione; il batch revisionato richiede piani.
-- Nessun installer, nessun test su macchina pulita.
-- GitHub: `origin` configurato; il remoto e' **pubblico** e contiene solo il
-  README iniziale. Nessun push eseguito; snapshot pulito pronto in
-  `_github_export/NL-Breath-Click-AI-clean` (123 file, 1,40 MiB).
+- Nessun installer, nessun test su macchina Windows pulita.
+
+## GitHub
+
+`origin` configurato; remoto pubblico. Lo snapshot pulito `b686266` è stato
+verificato. La release prepara un nuovo snapshot pulito della versione
+0.1.0-beta; nessun push è stato eseguito e non va pubblicata la cronologia
+locale completa.
 
 ## Dati protetti
 

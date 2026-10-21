@@ -1,63 +1,65 @@
-# BreathClick Studio
+# BreathClick Studio 0.1.0-beta
 
 Editor Windows offline per togliere respiri e click da registrazioni vocali.
-Non modifica mai il WAV originale: produce una copia con report e — quando
-richiesto — un piano versionato condivisibile con la futura integrazione
-REAPER.
+Non modifica mai il WAV originale: produce una copia con report e, quando
+richiesto, un piano versionato condivisibile.
 
-**Stato attuale:** BreathClick Studio standalone, motore condiviso, revisione
-obbligatoria e tre modalità (Attenua, Taglia, Dimezza). La release corrente è
-`dist\BreathClickStudio_2026-10-21.zip`.
+Questa è una **release candidata beta** per il collaudo manuale. Non è ancora
+una distribuzione professionale certificata: installazione, ascolto e uso su
+materiale reale vanno verificati dall'utente.
 
-## Dove sono le cose
+## Release corrente
+
+- `dist\BreathClickStudio_0.1.0-beta.zip`
+- SHA-256 in `dist\SHA256SUMS.txt`
+- Contiene eseguibili, runtime ONNX/VC++, modello Respiro-en, README, guida,
+  protocollo beta e testi di licenza.
+- Non dipende da `build/`, Python, REAPER o dal workspace di sviluppo.
+
+## Struttura del repository
 
 ```text
 core/                 motore audio condiviso (WAV, DSP, document, regioni)
-standalone/           BreathClick Studio: GUI, CLI, EditPlan/TimeMap, report,
-                      batch revisionato e test Python
-editor/               GUI Win32 riutilizzata, condivisa con il vecchio editor
-cli/                  bc_cli: utilità storica usata dai test (gen-test)
+standalone/           GUI, CLI, EditPlan/TimeMap, batch revisionato, test Python
+editor/               GUI Win32 condivisa
+cli/                  bc_cli, utilità usata dai test
 tests/                test C++ del motore
-models/generale/      modello Respiro-en dinamico, manifest e attribuzione
+models/generale/      documentazione e manifest del modello Respiro-en
 models/base|addestrato|esempio_trattato/
                       profili storici protetti, usati dai test dell'editor
 reaper/               integrazione REAPER Next congelata (non attiva)
-docs/                 guida Studio, report correnti, documenti P1 congelati
+docs/                 guida interna, report di sviluppo, documenti P1
+packaging/            testi della release candidata
+LICENSES/             testi delle licenze di terze parti
 dist/                 solo la release applicativa corrente
-build/                output CMake (ignorato da Git, rigenerabile)
-third_party/          dipendenze locali (ignorato da Git)
-tools/                 toolchain locale CMake (ignorato da Git)
+third_party/          dipendenze locali, escluse da Git
+build/                output CMake, escluso da Git
+tools/                toolchain locale opzionale, escluso da Git
 ```
 
-Il vecchio sistema (VST3/estensione, pannello Lua precedente, installer,
-tool di training e documenti storici) è nell'archivio esterno:
-
-`K:\AI\Auto_Editing\da eliminare\BreathClick\2026-10-21_193323\`
-
-con `MANIFEST.tsv`, `MANIFEST.json` e hash di ripristino. Nessun file è stato
-cancellato.
+Audio originale, annotazioni, dataset, pesi e materiale privato restano fuori
+dal repository.
 
 ## Compilazione
 
-Prerequisiti: Windows x64, Visual Studio 2022 con C++ e CMake. Il repository
-include le dipendenze locali in `third_party/` e, opzionalmente, il toolchain
-in `tools/cmake-3.28.6-windows-x86_64/`.
+Prerequisiti: Windows x64, Visual Studio 2022 con C++ e CMake. Le dipendenze
+locali (`third_party/`) e il modello ONNX non sono in Git: vedere
+[BUILDING.md](BUILDING.md) per ricostruire un checkout pulito.
 
 ```powershell
-cd K:\AI\Auto_Editing\AI_BreathClick
 .\build.ps1 -Test
 ```
 
-oppure:
+oppure, dalla radice:
 
 ```powershell
-.\tools\cmake-3.28.6-windows-x86_64\bin\cmake.exe -S . -B build -G "Visual Studio 17 2022" -A x64
-.\tools\cmake-3.28.6-windows-x86_64\bin\cmake.exe --build build --config Release
-.\tools\cmake-3.28.6-windows-x86_64\bin\ctest.exe --test-dir build -C Release --output-on-failure
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure
 ```
 
-I binari sono in `build\bin\Release\`. La build non richiede Python a runtime;
-Python serve solo per i test script.
+I binari sono in `build\bin\Release\`. Python serve solo ai test script, non
+al runtime.
 
 ## Avvio
 
@@ -83,48 +85,31 @@ etichetta di training. I campi `state`/`classification`, `decision_source` e
 dimostrativi (`decision_source = review_harness`, `training_eligible = false`)
 e non devono essere usati per addestrare.
 
-Il rifiuto 1919 a circa 10,036 s e quello 2209 a circa 35,424 s sono scelte
-dimostrative documentate; non sono etichette umane verificate. Il 2209 era
-stato giudicato tollerabile, non definitivamente falso.
+## Documenti consegnati
 
-## Release e ascolto
-
-- `dist\BreathClickStudio_2026-10-21.zip` — unica release applicativa corrente
-  (exe, CLI, ONNX, modello, README, licenze).
-- Il set corrente di collaudo — A/B, EditPlan, TimeMap, sessioni e report — è
-  separato dalla release, in
-  `AI_Fiati\_lavoro\breathclick_studio\2026-10-21\`
-  (vedi `COLLAUDO_CORRENTE.md`).
+- `README.md` nel pacchetto
+- `GUIDA_STUDIO.md` nel pacchetto
+- `BETA_TEST_PROTOCOL.md` nel pacchetto
+- `THIRD_PARTY_NOTICES.md` e `LICENSES/` nel pacchetto
+- `BUILDING.md` per ricostruire da sorgente
 
 ## Dipendenze e attribuzioni
 
 - kissfft — BSD-3-Clause.
-- ONNX Runtime — MIT (Microsoft); runtime CPU in `third_party/onnxruntime`.
-- Respiro-en — MIT, autori Dong Yang, Tomoki Koriyama, Yuki Saito;
-  attribuzione in `models/generale/ATTRIBUZIONE.txt`.
-- Visual C++ Runtime — ridistribuibile Microsoft, incluso nel pacchetto.
+- ONNX Runtime — MIT (Microsoft).
+- Respiro-en — MIT, autori Dong Yang, Tomoki Koriyama, Yuki Saito.
+- Visual C++ Runtime — componenti Microsoft, condizioni di redistribuzione
+  in `LICENSES/Microsoft-VC-Runtime.txt`.
 
 Dettagli in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Dati protetti
 
-Non vengono mai modificati o spostati: `materiale_flat/`, annotazioni,
-dataset, pesi/modelli addestrati e configurazioni. Le prove usano copie in
-`AI_Fiati\_lavoro\`.
+Non vengono mai modificati o spostati audio originale, annotazioni, dataset,
+pesi e configurazioni. Le prove usano copie separate.
 
 ## REAPER
 
 L’integrazione Next è congelata in `reaper/` e sul branch locale
 `reaper-p1-congelato-2026-10-21`. Non viene avviata né modificata in questa
-fase. Il vecchio `reaper_lua/` è nell’archivio esterno.
-
-## Documenti
-
-- [Guida BreathClick Studio](docs/BREATHCLICK_STUDIO_GUIDA.md)
-- [Report test](docs/STUDIO_TEST_REPORT_2026-10-21.md)
-- [Conformità WAV/BWF](docs/WAV_COMPLIANCE_2026-10-21.md)
-- [Fusione](docs/FUSION_REPORT_2026-10-21.md)
-- [Raccordi](docs/TRANSITION_REPORT_2026-10-21.md)
-- [Riordino del workspace](docs/RIORDINO_2026-10-21.md)
-- [Preflight GitHub](docs/GITHUB.md)
-- [Stato progetto](STATO_PROGETTO.md)
+fase.
