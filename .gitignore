@@ -33,3 +33,7 @@ _prova_*
 # Python dei test
 __pycache__/
 *.pyc
+
+# Dati esterni del modello ONNX (distribuiti accanto al modello, non in git)
+*.onnx.data
+
