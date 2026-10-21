@@ -1,4 +1,4 @@
-# Licenze e attribuzioni — BreathClick Studio 0.1.0-beta
+# Licenze e attribuzioni — BreathClick Studio 0.2.0-beta
 
 Il codice dell'applicazione BreathClick Studio è privato. I componenti di
 terze parti mantengono le rispettive licenze; questo file non modifica né

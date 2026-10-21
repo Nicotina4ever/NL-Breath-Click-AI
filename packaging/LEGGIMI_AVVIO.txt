@@ -1,15 +1,19 @@
-BreathClick Studio 0.1.0-beta — avvio rapido
+BreathClick Studio 0.2.0-beta — avvio rapido
 
 1. Estrarre lo ZIP in una cartella scrivibile.
 2. Avviare: bc_studio.exe
 3. CLI:     bc_studio_cli.exe selftest
-4. Aprire un WAV, usare Analizza, rivedere gli eventi, scegliere Attenua /
-   Taglia / Dimezza, fare Anteprima, Applica ed Esporta.
+4. Menu Progetto -> Apri cartella di WAV, poi Analizza tutti.
+5. Revisione: N/P = evento successivo/precedente, L = ascolta,
+   A = approva, R = rifiuta.
+6. Scegliere Attenua / Taglia / Dimezza, fare Anteprima.
+7. Salvare il progetto e usare Progetto -> Elabora ed esporta tutti.
 
-Il WAV originale non viene mai sovrascritto: l'esportazione crea una copia.
+Il WAV originale non viene mai sovrascritto: l'esportazione crea una copia
+atomica con report .edit.json e piano .plan.json.
 
 Prima del collaudo leggere BETA_TEST_PROTOCOL.md.
 Licenze e attribuzioni: THIRD_PARTY_NOTICES.md e LICENSES/.
 
-Versione 0.1.0-beta — release candidata, non ancora validata su macchina
+Versione 0.2.0-beta — release candidata, non ancora validata su macchina
 pulita né su materiale professionale reale.

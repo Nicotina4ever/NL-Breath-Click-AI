@@ -31,6 +31,18 @@ enum Id : int {
     // Batch su una cartella.
     kFileBatchFolder = 1009,
     kFileBatchReviewed = 1010,
+    // Progetto multi-file e coda di lavoro.
+    kProjectOpenFolder = 2200,
+    kProjectOpen,
+    kProjectSave,
+    kProjectSaveAs,
+    kProjectRecover,
+    kProjectAnalyzeAll,
+    kProjectExportAll,
+    kProjectMarkReviewed,
+    kProjectNextFile,
+    kProjectPreviousFile,
+    kProjectApproveAllFiles,
 
     // -------------------------------------------------------------------
     //  Gli identificatori dei comandi edit hanno TUTTI il valore esplicito.

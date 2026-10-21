@@ -3,7 +3,7 @@
 # Never deletes sources, models, WAV files or the previous ZIP.
 [CmdletBinding()]
 param(
-    [string]$Version = '0.1.0-beta',
+    [string]$Version = '0.2.0-beta',
     [string]$RuntimeDirectory = ''
 )
 $ErrorActionPreference = 'Stop'

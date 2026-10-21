@@ -6,13 +6,15 @@ project(bc_editor LANGUAGES CXX)
 set(EDITOR_SOURCES
     main.cpp
     editor_window.cpp
+    editor_project.cpp
     waveform_view.cpp
     audio_player.cpp
     "${CMAKE_SOURCE_DIR}/standalone/studio_engine.cpp"
     "${CMAKE_SOURCE_DIR}/standalone/respiro_onnx.cpp"
     "${CMAKE_SOURCE_DIR}/standalone/studio_session.cpp"
     "${CMAKE_SOURCE_DIR}/standalone/studio_dialogs.cpp"
-    "${CMAKE_SOURCE_DIR}/standalone/studio_batch.cpp")
+    "${CMAKE_SOURCE_DIR}/standalone/studio_batch.cpp"
+    "${CMAKE_SOURCE_DIR}/standalone/studio_project.cpp")
 
 # L'icona e' una risorsa Windows: senza il file .rc l'eseguibile resta con
 # quella predefinita di sistema.

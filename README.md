@@ -1,4 +1,4 @@
-# BreathClick Studio 0.1.0-beta
+# BreathClick Studio 0.2.0-beta
 
 Editor Windows offline per togliere respiri e click da registrazioni vocali.
 Non modifica mai il WAV originale: produce una copia con report e, quando
@@ -10,7 +10,7 @@ materiale reale vanno verificati dall'utente.
 
 ## Release corrente
 
-- `dist\BreathClickStudio_0.1.0-beta.zip`
+- `dist\BreathClickStudio_0.2.0-beta.zip`
 - SHA-256 in `dist\SHA256SUMS.txt`
 - Contiene eseguibili, runtime ONNX/VC++, modello Respiro-en, README, guida,
   protocollo beta e testi di licenza.
@@ -76,6 +76,26 @@ Dopo l’analisi gli eventi sono proposti e non approvati. Solo gli eventi
 approvati entrano nel piano. Taglia e Dimezza sono bloccate sugli eventi non
 approvati. La sessione può essere salvata e riaperta; l’esportazione produce
 WAV, `.edit.json` e `.plan.json`.
+
+## Workflow multi-file
+
+La GUI 0.2.0 è pensata per una cartella di spot, non per un file alla volta:
+
+1. **Progetto → Apri cartella di WAV** importa tutti i file nella lista a
+   sinistra, con stato `da analizzare`.
+2. **Progetto → Analizza tutti i file** propone gli eventi.
+3. Revisione con `N`/`P` (navigazione), `L` (ascolto), `A`/`R` (approva/
+   rifiuta), oppure **Approva tutti** e **Approva tutti i file**.
+4. Per evento o selezione si sceglie Attenua, Taglia o Dimezza.
+5. **Progetto → Salva progetto** conserva file, stati e sessioni in
+   `.breathclick_sessions/`; **Apri progetto** li ripristina.
+6. **Progetto → Elabora ed esporta tutti** scrive uscite atomiche e un
+   manifest `breathclick_export_report.json`. Gli originali non vengono mai
+   toccati.
+
+Il crossfade di Taglia/Dimezza è configurabile in **Rilevamento →
+Attenuazione e fade** (default 5 ms, 0 = vecchia rampa). La durata cala dei
+campioni di overlap, riportati come `crossfade_frames` nel report.
 
 ## Revisione e training
 

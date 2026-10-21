@@ -32,11 +32,13 @@ struct AttenuationState {
     HWND window = nullptr;
     HWND reduction = nullptr;
     HWND fade = nullptr;
+    HWND crossfade = nullptr;
     HWND error = nullptr;
     HFONT font = nullptr;
     bool accepted = false;
     float* reductionDb = nullptr;
     double* fadeMs = nullptr;
+    double* crossfadeMs = nullptr;
 };
 
 constexpr wchar_t kClass[] = L"BreathClickAttenuationDialog";
@@ -82,11 +84,11 @@ LRESULT CALLBACK dialogProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
 
             HWND ok = CreateWindowExW(0, L"BUTTON", L"OK",
                                       WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON,
-                                      170, 176, 80, 28, window,
+                                      170, 224, 80, 28, window,
                                       reinterpret_cast<HMENU>(static_cast<INT_PTR>(kOk)), nullptr, nullptr);
             HWND cancel = CreateWindowExW(0, L"BUTTON", L"Annulla",
                                           WS_CHILD | WS_VISIBLE,
-                                          258, 176, 80, 28, window,
+                                          258, 224, 80, 28, window,
                                           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kCancel)), nullptr, nullptr);
             SendMessageW(ok, WM_SETFONT, reinterpret_cast<WPARAM>(state->font), TRUE);
             SendMessageW(cancel, WM_SETFONT, reinterpret_cast<WPARAM>(state->font), TRUE);
@@ -97,8 +99,10 @@ LRESULT CALLBACK dialogProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
             if (LOWORD(wParam) == kOk) {
                 wchar_t reductionText[32] = {};
                 wchar_t fadeText[32] = {};
+                wchar_t crossfadeText[32] = {};
                 GetWindowTextW(state->reduction, reductionText, 32);
                 GetWindowTextW(state->fade, fadeText, 32);
+                GetWindowTextW(state->crossfade, crossfadeText, 32);
                 wchar_t* end = nullptr;
                 const double reduction = std::wcstod(reductionText, &end);
                 if (end == reductionText || *end != L'\0' || reduction < -60.0 || reduction > 0.0) {
@@ -110,8 +114,14 @@ LRESULT CALLBACK dialogProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                     SetWindowTextW(state->error, L"Fade non valido: usare 5..200 ms.");
                     return 0;
                 }
+                const double crossfade = std::wcstod(crossfadeText, &end);
+                if (end == crossfadeText || *end != L'\0' || crossfade < 0.0 || crossfade > 50.0) {
+                    SetWindowTextW(state->error, L"Crossfade non valido: usare 0..50 ms.");
+                    return 0;
+                }
                 *state->reductionDb = static_cast<float>(reduction);
                 *state->fadeMs = fade;
+                if (state->crossfadeMs) *state->crossfadeMs = crossfade;
                 state->accepted = true;
                 DestroyWindow(window);
                 return 0;
@@ -134,7 +144,8 @@ LRESULT CALLBACK dialogProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
 
 } // namespace
 
-bool showAttenuationDialog(HWND parent, float& reductionDb, double& fadeMs) {
+bool showAttenuationDialog(HWND parent, float& reductionDb, double& fadeMs,
+                           double* crossfadeMs) {
     WNDCLASSEXW wc = {};
     wc.cbSize = sizeof(wc);
     wc.lpfnWndProc = dialogProc;
@@ -147,11 +158,12 @@ bool showAttenuationDialog(HWND parent, float& reductionDb, double& fadeMs) {
     AttenuationState state;
     state.reductionDb = &reductionDb;
     state.fadeMs = &fadeMs;
+    state.crossfadeMs = crossfadeMs;
 
     RECT owner = {};
     if (parent) GetWindowRect(parent, &owner);
     const int width = 370;
-    const int height = 250;
+    const int height = 300;
     const int x = parent ? owner.left + 80 : CW_USEDEFAULT;
     const int y = parent ? owner.top + 80 : CW_USEDEFAULT;
 
@@ -163,10 +175,13 @@ bool showAttenuationDialog(HWND parent, float& reductionDb, double& fadeMs) {
 
     wchar_t reduction[32] = {};
     wchar_t fade[32] = {};
+    wchar_t crossfade[32] = {};
     std::swprintf(reduction, 32, L"%.1f", reductionDb);
     std::swprintf(fade, 32, L"%.0f", fadeMs);
+    std::swprintf(crossfade, 32, L"%.0f", crossfadeMs ? *crossfadeMs : 0.0);
     SetWindowTextW(state.reduction, reduction);
     SetWindowTextW(state.fade, fade);
+    SetWindowTextW(state.crossfade, crossfade);
 
     if (parent) EnableWindow(parent, FALSE);
     ShowWindow(window, SW_SHOW);

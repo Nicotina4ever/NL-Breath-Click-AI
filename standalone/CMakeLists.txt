@@ -42,6 +42,9 @@ add_executable(bc_studio WIN32
     studio_dialogs.cpp
     studio_batch.cpp
     studio_session.cpp
+    studio_project.cpp
+    studio_project.h
+    "${CMAKE_SOURCE_DIR}/editor/editor_project.cpp"
     ${STUDIO_ENGINE_SOURCES}
     "${CMAKE_SOURCE_DIR}/editor/editor_window.cpp"
     "${CMAKE_SOURCE_DIR}/editor/waveform_view.cpp"
@@ -145,4 +148,23 @@ if(BC_PYTHON_EXECUTABLE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_studi
             WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
             TIMEOUT 600)
     endif()
+endif()
+
+# Progetto multi-file: salvataggio/riapertura senza dialoghi, con due WAV
+# sintetici e verifica che gli originali restino invariati.
+if(WIN32 AND EXISTS "${CMAKE_SOURCE_DIR}/editor/project_test.ps1")
+    add_test(NAME bc_studio_project_gui
+        COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+                -File "${CMAKE_SOURCE_DIR}/editor/project_test.ps1")
+    set_tests_properties(bc_studio_project_gui PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+        TIMEOUT 180)
+endif()
+if(WIN32 AND EXISTS "${CMAKE_SOURCE_DIR}/editor/workflow_test.ps1")
+    add_test(NAME bc_studio_workflow
+        COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+                -File "${CMAKE_SOURCE_DIR}/editor/workflow_test.ps1")
+    set_tests_properties(bc_studio_workflow PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+        TIMEOUT 300)
 endif()

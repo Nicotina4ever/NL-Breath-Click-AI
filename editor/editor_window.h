@@ -29,6 +29,8 @@
 #include "core/edit/audio_document.h"
 #include "core/model/model_profile.h"
 #include "studio_engine.h"
+#include "studio_project.h"
+#include "studio_session.h"
 #include "core/model/regions_json.h"
 #include "waveform_view.h"
 
@@ -45,6 +47,12 @@ public:
     // Apre un file all'avvio (dalla riga di comando).
     void openInitialFile(const std::string& path);
     bool openSessionFile(const std::string& path);
+    // Punti d'ingresso usati anche dal test di progetto headless.
+    bool openProjectPath(const std::string& path);
+    bool saveProjectPath(const std::string& path);
+    bool analyzeAllTracks();
+    void approveAllTracks();
+    int exportAllTo(const std::string& outputDirectory, bool showSummary);
     void setStudioMode(bool enabled) { studioMode_ = enabled; }
 
 private:
@@ -68,6 +76,33 @@ private:
     void commandExport();
     void commandSaveSession();
     void commandOpenSession();
+    // --- progetto multi-file -------------------------------------------------
+    void commandOpenFolder();
+    void commandOpenProject();
+    void commandSaveProject(bool saveAs);
+    void commandRecoverProject();
+    void commandProjectAnalyzeAll();
+    void commandProjectExportAll();
+    void commandProjectMarkReviewed();
+    void commandProjectNextFile(int delta);
+    void createFileListPanel();
+    void layoutFileListPanel();
+    void rebuildFileList();
+    void onFileListSelectionChanged();
+    bool analyzeActiveTrack(bool interactive, std::string* error);
+    bool exportActiveTrackTo(const std::string& outputPath, std::string* error);
+    bool saveProjectTo(const std::string& path, std::string* error);
+    bool loadProjectFrom(const std::string& path, std::string* error);
+    void saveRecovery();
+    void refreshProjectMeta();
+    void refreshTrackStatus();
+    void setTrackStatus(int index);
+    std::string makeRecoveryPath() const;
+    std::string makeStatusLabel(const AudioDocument& doc, bool analyzed, bool exported) const;
+    studio::SessionData makeSessionFor(const AudioDocument& doc) const;
+    bool applySessionTo(AudioDocument* doc, const studio::SessionData& session) const;
+    AudioDocument* trackDocument(int index);
+    const AudioDocument* trackDocument(int index) const;
     void commandBatchFolder();
     void commandBatchReviewed();
     void commandAttenuationSettings();
@@ -206,8 +241,22 @@ private:
     // ---------------------------------------------------------------------
     std::vector<AudioDocument> tracks_;
     std::vector<std::string> trackNames_;
+    std::vector<std::string> trackPaths_;
+    std::vector<std::string> trackStatus_;
+    std::vector<std::string> trackSessionRelative_;
+    std::vector<std::string> trackOutputPaths_;
+    std::vector<bool> trackAnalyzed_;
+    std::vector<bool> trackReviewed_;
+    std::vector<bool> trackExported_;
+    std::vector<std::string> trackErrors_;
     int activeTrack_ = -1;
     HMENU trackMenu_ = nullptr;
+
+    // Pannello multi-file e progetto.
+    HWND fileList_ = nullptr;
+    bool fileListSync_ = false;
+    std::string projectPath_;
+    bool projectDirty_ = false;
 
     // Profili di rilevamento disponibili.
     ModelRegistry models_;
@@ -218,6 +267,9 @@ private:
     std::shared_ptr<const std::vector<float>> originalAudio_;
     bool abOriginal_ = false;
     double editFadeMs_ = 15.0;
+    // Crossfade predefinito della GUI per Taglia/Dimezza; CLI e piani
+    // esistenti restano a 0 finche' non lo impostano esplicitamente.
+    double editCrossfadeMs_ = 5.0;
     bool renderPending_ = false;
     bool documentDirty_ = false;
 
@@ -241,6 +293,7 @@ private:
 
     static constexpr int kTimerPlayhead = 1;
     static constexpr int kTimerRender = 2;
+    static constexpr int kTimerAutosave = 3;
     static constexpr int kToolbarHeight = 40;
     static constexpr int kStatusHeight = 22;
 };

@@ -1,10 +1,10 @@
-# STATO DEL PROGETTO — release candidata 0.1.0-beta
+# STATO DEL PROGETTO — release candidata 0.2.0-beta
 
 ## Versione attiva
 
 BreathClick Studio standalone per Windows x64, con motore audio condiviso e
 GUI Win32. Release candidata corrente:
-`dist\BreathClickStudio_0.1.0-beta.zip`; branch di sviluppo
+`dist\BreathClickStudio_0.2.0-beta.zip`; branch di sviluppo
 `studio-breathclick`.
 
 ## Cosa funziona ed è verificato
@@ -19,7 +19,14 @@ GUI Win32. Release candidata corrente:
 - Sessioni versionate, salvataggio/riapertura, piano `.plan.json` con
   provenienza e riferimenti relativi/fingerprint del sorgente.
 - `review` e test end-to-end 1919/2209; batch revisionato solo da piani.
-- Build Release e **16/16 test CTest**; pacchetto estratto e `selftest` OK.
+- Workflow multi-file 0.2.0: apertura cartella, lista con stati, progetto
+  `.bcnproj.json` con sessioni per file, analisi di tutti, approvazione di
+  gruppo, export di progetto atomico con manifest e autosalvataggio.
+- Crossfade overlap-add configurabile per Taglia/Dimezza, con contabilità
+  campioni e TimeMap; marker/regioni con viste voice/project e adapter REAPER
+  puro testato senza avviare la DAW.
+- Build Release e **19/19 test CTest**, inclusi progetto GUI e workflow
+  headless; pacchetto estratto e `selftest` OK.
 
 ## Separazione decisione / classificazione / training
 
@@ -43,18 +50,20 @@ una verità umana verificata. Il 2209 era tollerabile all’ascolto.
 
 ## Limiti residui
 
-- Raccordo fade-out/fade-in, non overlap-add.
+- Crossfade overlap-add implementato e configurabile; il giudizio d'ascolto
+  sui raccordi resta manuale.
 - Fusione sperimentale: sul materiale valutato coincide con AI, nessun
   contributo esclusivo DSP.
 - `bext` conserva il TimeReference originale, non rimappato dopo Taglia.
-- Batch classico in attenuazione; il batch revisionato richiede piani.
+- Il batch GUI è integrato nel progetto; la CLI conserva i comandi batch
+  storici.
 - Nessun installer, nessun test su macchina Windows pulita.
 
 ## GitHub
 
 `origin` configurato; remoto pubblico. Lo snapshot pulito `b686266` è stato
 verificato. La release prepara un nuovo snapshot pulito della versione
-0.1.0-beta; nessun push è stato eseguito e non va pubblicata la cronologia
+0.2.0-beta; nessun push è stato eseguito e non va pubblicata la cronologia
 locale completa.
 
 ## Dati protetti

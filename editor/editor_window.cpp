@@ -440,7 +440,7 @@ bool EditorWindow::create(HINSTANCE instance) {
 
     INITCOMMONCONTROLSEX controls = {};
     controls.dwSize = sizeof(controls);
-    controls.dwICC = ICC_BAR_CLASSES | ICC_STANDARD_CLASSES;
+    controls.dwICC = ICC_BAR_CLASSES | ICC_STANDARD_CLASSES | ICC_LISTVIEW_CLASSES;
     InitCommonControlsEx(&controls);
 
     backgroundBrush_ = CreateSolidBrush(RGB(34, 38, 44));
@@ -472,7 +472,7 @@ bool EditorWindow::create(HINSTANCE instance) {
         return false;
     }
 
-    window_ = CreateWindowExW(0, kWindowClass, L"BreathClick Studio 0.1.0-beta",
+    window_ = CreateWindowExW(0, kWindowClass, L"BreathClick Studio 0.2.0-beta",
                               WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                               CW_USEDEFAULT, CW_USEDEFAULT, 1180, 700,
                               nullptr, nullptr, instance, this);
@@ -563,6 +563,7 @@ void EditorWindow::createChildren() {
     SendMessageW(statusBar_, WM_SETFONT, reinterpret_cast<WPARAM>(uiFont_), TRUE);
 
     view_.create(window_, kIdWaveform, instance_);
+    createFileListPanel();
 
     // La vista notifica la finestra quando cambia qualcosa che va riflesso
     // nella barra di stato o nel titolo.
@@ -598,11 +599,24 @@ void EditorWindow::createMenus() {
         {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kFileSaveSession, L"Salva sessione..."},
         {MF_STRING, EditorCommand::kFileOpenSession, L"Apri sessione..."},
-        {MF_STRING, EditorCommand::kFileBatchFolder, L"Elabora cartella in batch..."},
-        {MF_STRING, EditorCommand::kFileBatchReviewed, L"Batch con piani revisionati..."},
         {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kFileExit, L"Esci"}};
 
+
+    const MenuEntry projectEntries[] = {
+        {MF_STRING, EditorCommand::kProjectOpenFolder, L"Apri cartella di WAV..."},
+        {MF_STRING, EditorCommand::kProjectOpen, L"Apri progetto..."},
+        {MF_STRING, EditorCommand::kProjectSave, L"Salva progetto"},
+        {MF_STRING, EditorCommand::kProjectSaveAs, L"Salva progetto con nome..."},
+        {MF_STRING, EditorCommand::kProjectRecover, L"Riprendi autosalvataggio"},
+        {MF_SEPARATOR, 0, nullptr},
+        {MF_STRING, EditorCommand::kProjectAnalyzeAll, L"Analizza tutti i file"},
+        {MF_STRING, EditorCommand::kProjectMarkReviewed, L"Segna file attivo come revisionato"},
+        {MF_STRING, EditorCommand::kProjectApproveAllFiles, L"Approva tutti gli eventi di tutti i file"},
+        {MF_STRING, EditorCommand::kProjectExportAll, L"Elabora ed esporta tutti i file..."},
+        {MF_SEPARATOR, 0, nullptr},
+        {MF_STRING, EditorCommand::kProjectPreviousFile, L"File precedente\tCtrl+PagSu"},
+        {MF_STRING, EditorCommand::kProjectNextFile, L"File successivo\tCtrl+PagGiù"}};
 
     const MenuEntry editEntries[] = {
         {MF_STRING, EditorCommand::kEditUndo, L"Annulla\tCtrl+Z"},
@@ -701,6 +715,10 @@ void EditorWindow::createMenus() {
                                                      std::size(fileEntries))),
                 L"File");
     AppendMenuW(mainMenu_, MF_POPUP,
+                reinterpret_cast<UINT_PTR>(buildMenu(projectEntries,
+                                                     std::size(projectEntries))),
+                L"Progetto");
+    AppendMenuW(mainMenu_, MF_POPUP,
                 reinterpret_cast<UINT_PTR>(buildMenu(editEntries,
                                                      std::size(editEntries))),
                 L"Modifica");
@@ -770,7 +788,11 @@ void EditorWindow::layoutChildren() {
 
     const int waveTop = kToolbarHeight;
     const int waveHeight = std::max(40, height - kToolbarHeight - kStatusHeight);
-    MoveWindow(view_.handle(), 0, waveTop, width, waveHeight, TRUE);
+    layoutFileListPanel();
+    RECT listRect = {};
+    int listWidth = 0;
+    if (fileList_ && GetWindowRect(fileList_, &listRect)) listWidth = listRect.right - listRect.left;
+    MoveWindow(view_.handle(), listWidth, waveTop, std::max(80, width - listWidth), waveHeight, TRUE);
     MoveWindow(statusBar_, 8, height - kStatusHeight + 2, std::max(100, width - 16), 18, TRUE);
 }
 
@@ -808,6 +830,15 @@ int EditorWindow::runMessageLoop() {
         {FVIRTKEY | FCONTROL | FSHIFT, 'E', EditorCommand::kFileExportDataset},
         {FVIRTKEY | FCONTROL | FSHIFT, 'R', EditorCommand::kModelReload},
         {FVIRTKEY | FCONTROL | FSHIFT, 'B', EditorCommand::kModelResetToBase},
+        {FVIRTKEY | FCONTROL | FSHIFT, 'O', EditorCommand::kProjectOpenFolder},
+        {FVIRTKEY | FCONTROL | FSHIFT, 'S', EditorCommand::kProjectSave},
+        {FVIRTKEY | FCONTROL, VK_PRIOR, EditorCommand::kProjectPreviousFile},
+        {FVIRTKEY | FCONTROL, VK_NEXT, EditorCommand::kProjectNextFile},
+        {FVIRTKEY, 'A', EditorCommand::kRegionConfirm},
+        {FVIRTKEY, 'R', EditorCommand::kRegionReject},
+        {FVIRTKEY, 'L', EditorCommand::kRegionAudition},
+        {FVIRTKEY, 'N', EditorCommand::kRegionNext},
+        {FVIRTKEY, 'P', EditorCommand::kRegionPrevious},
     };
 
     HACCEL tabella = CreateAcceleratorTableW(
@@ -845,6 +876,7 @@ LRESULT EditorWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
             // due cose diverse e due timer diversi.
             SetTimer(window_, kTimerPlayhead, 40, nullptr);
             SetTimer(window_, kTimerRender, 180, nullptr);
+            SetTimer(window_, kTimerAutosave, 10000, nullptr);
             refreshDeviceStatus();
             updateTitle();
             updateStatusBar();
@@ -888,7 +920,20 @@ LRESULT EditorWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
                 renderIfNeeded(false);
                 return 0;
             }
+            if (wParam == kTimerAutosave) {
+                if (projectDirty_ && !tracks_.empty()) saveRecovery();
+                return 0;
+            }
             return 0;
+
+        case WM_NOTIFY: {
+            const NMHDR* header = reinterpret_cast<const NMHDR*>(lParam);
+            if (header && header->hwndFrom == fileList_ && header->code == LVN_ITEMCHANGED) {
+                onFileListSelectionChanged();
+                return 0;
+            }
+            break;
+        }
 
         case WM_CONTEXTMENU: {
             const int x = GET_X_LPARAM(lParam);
@@ -906,6 +951,7 @@ LRESULT EditorWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
         }
 
         case WM_CLOSE:
+            if (!tracks_.empty()) saveRecovery();
             // Si chiude senza domande.
             //
             // Chiedere conferma sembrerebbe piu' prudente, ma qui non c'e'
@@ -918,6 +964,7 @@ LRESULT EditorWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
         case WM_DESTROY:
             KillTimer(window_, kTimerPlayhead);
             KillTimer(window_, kTimerRender);
+            KillTimer(window_, kTimerAutosave);
             player_.stop();
             PostQuitMessage(0);
             return 0;
@@ -933,7 +980,7 @@ LRESULT EditorWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
 //  Titolo e barra di stato
 // ---------------------------------------------------------------------------
 void EditorWindow::updateTitle() {
-    std::wstring titolo = L"BreathClick Studio 0.1.0-beta";
+    std::wstring titolo = L"BreathClick Studio 0.2.0-beta";
 
     if (document_.isLoaded()) {
         titolo += L" - ";
@@ -1075,6 +1122,8 @@ void EditorWindow::refreshDeviceStatus() {
 void EditorWindow::markDocumentChanged(bool rebuildPeaks) {
     hasPreview_ = false;
     documentDirty_ = true;
+    projectDirty_ = true;
+    if (fileList_) refreshTrackStatus();
     renderPending_ = true;
     view_.refreshDocument(rebuildPeaks);
     updateTitle();
@@ -1213,6 +1262,19 @@ void EditorWindow::onCommand(int commandId) {
         case EditorCommand::kFileBatchFolder: commandBatchFolder(); break;
         case EditorCommand::kFileBatchReviewed: commandBatchReviewed(); break;
         case EditorCommand::kFileExit: PostMessageW(window_, WM_CLOSE, 0, 0); break;
+
+        // --- progetto multi-file -----------------------------------------
+        case EditorCommand::kProjectOpenFolder: commandOpenFolder(); break;
+        case EditorCommand::kProjectOpen: commandOpenProject(); break;
+        case EditorCommand::kProjectSave: commandSaveProject(false); break;
+        case EditorCommand::kProjectSaveAs: commandSaveProject(true); break;
+        case EditorCommand::kProjectRecover: commandRecoverProject(); break;
+        case EditorCommand::kProjectAnalyzeAll: commandProjectAnalyzeAll(); break;
+        case EditorCommand::kProjectMarkReviewed: commandProjectMarkReviewed(); break;
+        case EditorCommand::kProjectApproveAllFiles: approveAllTracks(); break;
+        case EditorCommand::kProjectExportAll: commandProjectExportAll(); break;
+        case EditorCommand::kProjectPreviousFile: commandProjectNextFile(-1); break;
+        case EditorCommand::kProjectNextFile: commandProjectNextFile(1); break;
 
         // --- tracce -------------------------------------------------------
         case EditorCommand::kTrackClose: closeActiveTrack(); break;
@@ -1485,7 +1547,16 @@ void EditorWindow::addTrackAndLoad(const std::string& path) {
     // Nuova cella per la traccia che si apre, che diventa quella attiva.
     tracks_.push_back(AudioDocument{});
     trackNames_.push_back(nuovo.displayName());
+    trackPaths_.push_back(path);
+    trackStatus_.push_back("da_analizzare");
+    trackSessionRelative_.push_back({});
+    trackOutputPaths_.push_back({});
+    trackAnalyzed_.push_back(false);
+    trackReviewed_.push_back(false);
+    trackExported_.push_back(false);
+    trackErrors_.push_back({});
     activeTrack_ = static_cast<int>(tracks_.size()) - 1;
+    projectDirty_ = true;
 
     document_ = std::move(nuovo);
     view_.setDocument(&document_);
@@ -1514,6 +1585,7 @@ void EditorWindow::switchToTrack(int index) {
 
     refreshActiveTrack();
     rebuildTrackMenu();
+    rebuildFileList();
 }
 
 void EditorWindow::closeActiveTrack() {
@@ -1524,6 +1596,16 @@ void EditorWindow::closeActiveTrack() {
     document_ = AudioDocument{};
     tracks_.erase(tracks_.begin() + activeTrack_);
     trackNames_.erase(trackNames_.begin() + activeTrack_);
+    if (activeTrack_ < static_cast<int>(trackPaths_.size())) {
+        trackPaths_.erase(trackPaths_.begin() + activeTrack_);
+        trackStatus_.erase(trackStatus_.begin() + activeTrack_);
+        trackSessionRelative_.erase(trackSessionRelative_.begin() + activeTrack_);
+        trackOutputPaths_.erase(trackOutputPaths_.begin() + activeTrack_);
+        trackAnalyzed_.erase(trackAnalyzed_.begin() + activeTrack_);
+        trackReviewed_.erase(trackReviewed_.begin() + activeTrack_);
+        trackExported_.erase(trackExported_.begin() + activeTrack_);
+        trackErrors_.erase(trackErrors_.begin() + activeTrack_);
+    }
 
     if (tracks_.empty()) {
         activeTrack_ = -1;
@@ -1594,6 +1676,7 @@ void EditorWindow::refreshActiveTrack() {
     updateTitle();
     updateStatusBar();
     updateCommandState();
+    rebuildFileList();
     renderIfNeeded(true);
 }
 
@@ -1775,34 +1858,14 @@ void EditorWindow::commandSaveSession() {
                         L"bcnstudio.json", path)) {
         return;
     }
-    studio::SessionData session;
-    session.sourcePath = document_.sourcePath();
-    session.regions = document_.regions();
-    session.corrections = document_.corrections();
-    session.fade = document_.fade();
-    session.masterGainDb = document_.masterGainDb();
-    session.reductionDb = editSettings_.breathReductionDb;
-    session.fadeMs = editFadeMs_;
-    for (const EditRegion& region : document_.regions()) {
-        studio::Event event;
-        event.startSample = region.startSample;
-        event.endSample = region.endSample;
-        event.score = region.score;
-        event.enabled = region.enabled;
-        event.approved = region.enabled;
-        event.state = region.fromDetection ? "proposed" : "manual";
-        event.mode = studio::EditMode::Attenuate;
-        event.fadeMs = editFadeMs_;
-        event.decisionSource = region.decisionSource;
-        event.classification = region.classification;
-        event.trainingEligible = region.trainingEligible;
-        session.events.push_back(event);
-    }
     std::string error;
-    if (!studio::saveSession(path, session, &error)) {
+    if (!studio::saveSession(path, makeSessionFor(document_), &error)) {
         MessageBoxW(window_, toWide("Salvataggio sessione non riuscito:\n\n" + error).c_str(),
                     L"BreathClick Studio", MB_OK | MB_ICONERROR);
         return;
+    }
+    if (activeTrack_ >= 0 && activeTrack_ < static_cast<int>(trackSessionRelative_.size())) {
+        trackSessionRelative_[static_cast<size_t>(activeTrack_)] = path;
     }
     setStatusMessage("sessione salvata in " + path);
 }
@@ -1828,26 +1891,23 @@ bool EditorWindow::openSessionFile(const std::string& path) {
     if (!document_.isLoaded() || document_.sourcePath() != session.sourcePath) {
         if (!loadFile(session.sourcePath)) return false;
     }
-    document_.clearRegions();
-    document_.clearCorrections();
-    for (const EditRegion& region : session.regions) document_.addRegion(region);
-    for (const Correction& correction : session.corrections) {
-        document_.recordCorrection(correction.kind, correction.startSample,
-                                   correction.endSample, correction.positive,
-                                   correction.source);
-    }
-    document_.setFade(session.fade);
-    document_.setMasterGainDb(session.masterGainDb);
+    applySessionTo(&document_, session);
     editSettings_.breathReductionDb = session.reductionDb;
     editFadeMs_ = session.fadeMs;
     editSettings_.attackMs = static_cast<float>(session.fadeMs);
     editSettings_.releaseMs = static_cast<float>(session.fadeMs);
     editSettings_.prePadMs = 0.0f;
     editSettings_.postPadMs = 0.0f;
-
+    if (activeTrack_ >= 0) {
+        trackAnalyzed_[static_cast<size_t>(activeTrack_)] = true;
+        trackSessionRelative_[static_cast<size_t>(activeTrack_)] = path;
+        trackErrors_[static_cast<size_t>(activeTrack_)].clear();
+        setTrackStatus(activeTrack_);
+    }
     view_.setSelectedRegion(-1);
     view_.refreshDocument(false);
     markDocumentChanged(false);
+    refreshTrackStatus();
     setStatusMessage("sessione aperta: " + path);
     return true;
 }
@@ -1895,7 +1955,8 @@ void EditorWindow::commandBatchReviewed() {
 void EditorWindow::commandAttenuationSettings() {
     float reduction = editSettings_.breathReductionDb;
     double fade = editFadeMs_;
-    if (!showAttenuationDialog(window_, reduction, fade)) return;
+    double crossfade = editCrossfadeMs_;
+    if (!showAttenuationDialog(window_, reduction, fade, &crossfade)) return;
 
     editSettings_.breathReductionDb = reduction;
     editSettings_.attackMs = static_cast<float>(fade);
@@ -1903,6 +1964,7 @@ void EditorWindow::commandAttenuationSettings() {
     editSettings_.prePadMs = 0.0f;
     editSettings_.postPadMs = 0.0f;
     editFadeMs_ = fade;
+    editCrossfadeMs_ = crossfade;
 
     for (size_t i = 0; i < document_.regions().size(); ++i) {
         EditRegion region = document_.regions()[i];
@@ -1929,6 +1991,8 @@ bool EditorWindow::buildEditPlan(studio::EditPlan* plan, std::string* error) {
     plan->channels = document_.channels();
     plan->settings.reductionDb = editSettings_.breathReductionDb;
     plan->settings.fadeMs = editFadeMs_;
+    plan->settings.crossfadeMs = editCrossfadeMs_;
+    plan->markerScope = "voice";
     plan->settings.detector = studioDetector_;
     plan->events.clear();
     plan->markers.clear();
@@ -2146,40 +2210,15 @@ void EditorWindow::commandApplyPreview() {
                     L"BreathClick Studio", MB_OK | MB_ICONERROR);
         return;
     }
-    studio::EditPlan plan;
     std::string error;
-    if (!buildEditPlan(&plan, &error)) return;
-    WavInfo info;
-    if (!probeWav(document_.sourcePath(), info, &error)) {
-        MessageBoxW(window_, toWide("Formato sorgente non leggibile:\n\n" + error).c_str(),
-                    L"BreathClick Studio", MB_OK | MB_ICONERROR);
-        return;
-    }
-    const WavFormat format = info.isFloat ? WavFormat::Float32 :
-                             (info.bitsPerSample <= 16 ? WavFormat::Pcm16 : WavFormat::Pcm24);
-    if (!studio::writeWavWithMetadata(document_.sourcePath(), path, preview_.audio,
-                                      format, &error, &preview_.wav)) {
+    if (!exportActiveTrackTo(path, &error)) {
         MessageBoxW(window_, toWide("Esportazione non riuscita:\n\n" + error).c_str(),
                     L"BreathClick Studio", MB_OK | MB_ICONERROR);
         return;
     }
-    std::string reportError;
-    studio::writeEditReportJson(path + ".edit.json", plan, preview_, path, &reportError);
-    studio::writeEditPlanJson(path + ".plan.json", plan, &reportError);
-    for (size_t i = 0; i < document_.regions().size(); ++i) {
-        EditRegion region = document_.regions()[i];
-        if (!region.approved) continue;
-        region.applied = true;
-        document_.updateRegion(static_cast<int>(i), region);
-    }
-    view_.refreshDocument(false);
-    updateStatusBar();
     setStatusMessage("piano applicato ed esportato in " + path);
 }
 
-// ===========================================================================
-//  Comandi: rilevamento
-// ===========================================================================
 void EditorWindow::commandDetectionSettings() {
     DetectorSettings copia = detectorSettings_;
     if (showSettingsDialog(window_, copia)) {
@@ -2189,64 +2228,10 @@ void EditorWindow::commandDetectionSettings() {
 }
 
 void EditorWindow::commandAnalyze() {
-    if (!document_.isLoaded()) return;
-    if (document_.sourcePath().empty()) {
-        setStatusMessage("analisi disponibile solo su un file WAV aperto da disco");
-        return;
-    }
-
-    player_.stop();
-    studio::Settings settings;
-    settings.reductionDb = editSettings_.breathReductionDb;
-    settings.fadeMs = editFadeMs_;
-    settings.prePadMs = editSettings_.prePadMs;
-    settings.postPadMs = editSettings_.postPadMs;
-    settings.sensitivity = detectorSettings_.breathSensitivity;
-    settings.threshold = detectorSettings_.breathThreshold;
-    settings.detector = studioDetector_;
-    settings.aiThreshold = aiThreshold_;
-
-    const ULONGLONG inizio = GetTickCount64();
-    studio::Analysis analysis;
     std::string error;
-    if (!studio::analyzeFile(document_.sourcePath(), settings, &analysis, &error)) {
-        MessageBoxW(window_, toWide("Analisi non riuscita:\n\n" + error).c_str(),
-                    L"BreathClick Studio", MB_OK | MB_ICONERROR);
-        setStatusMessage("analisi non riuscita: " + error);
-        return;
+    if (!analyzeActiveTrack(true, &error)) {
+        if (!error.empty()) setStatusMessage("analisi non riuscita: " + error);
     }
-    const double trascorso = static_cast<double>(GetTickCount64() - inizio) / 1000.0;
-
-    document_.clearRegions();
-    for (const studio::Event& event : analysis.events) {
-        EditRegion region;
-        region.kind = DetectionKind::Breath;
-        region.startSample = event.startSample;
-        region.endSample = event.endSample;
-        region.reductionDb = editSettings_.breathReductionDb;
-        region.enabled = !studioMode_ && event.enabled;
-        region.approved = !studioMode_ && event.enabled;
-        region.score = event.score;
-        region.fromDetection = true;
-        region.editMode = 0;
-        region.keepFraction = 0.5;
-        region.fadeMs = editFadeMs_;
-        document_.addRegion(region);
-    }
-    view_.setSelectedRegion(-1);
-    view_.refreshDocument(false);
-
-    char riepilogo[256];
-    snprintf(riepilogo, sizeof(riepilogo),
-             "analisi %s in %.2f s - %d respiri",
-             studioDetector_.c_str(), trascorso,
-             static_cast<int>(analysis.events.size()));
-    analysisSummary_ = riepilogo;
-    statusMessage_ = analysisSummary_;
-
-    markDocumentChanged(false);
-    updateStatusBar();
-    updateCommandState();
 }
 
 void EditorWindow::commandDetectorMode(const std::string& mode) {
@@ -2594,7 +2579,7 @@ void EditorWindow::commandShowShortcuts() {
 
 void EditorWindow::commandAbout() {
     MessageBoxW(window_,
-                L"BreathClick Studio 0.1.0-beta\n\n"
+                L"BreathClick Studio 0.2.0-beta\n\n"
                 L"Editor per la rimozione di respiri e click dal voice over.\n\n"
                 L"L'audio originale non viene mai modificato: le correzioni\n"
                 L"si applicano su una copia e ogni operazione e' annullabile.\n\n"

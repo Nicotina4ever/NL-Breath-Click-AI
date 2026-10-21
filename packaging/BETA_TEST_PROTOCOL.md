@@ -1,4 +1,4 @@
-# Protocollo beta — BreathClick Studio 0.1.0-beta
+# Protocollo beta — BreathClick Studio 0.2.0-beta
 
 Scopo: verificare l'uso quotidiano professionale della release candidata e
 raccogliere prove riproducibili. Non è un test di laboratorio esaustivo e non
@@ -121,7 +121,24 @@ Per almeno 5 giunzioni Taglia e 5 Dimezza:
 - [ ] Annotare i passaggi che richiedono più tempo o sono ambigui.
 - [ ] Salvare sessione, WAV, report e note per ogni take.
 
-## 12. Criteri di uscita
+## 12. Progetto multi-file (novità 0.2.0)
+
+- [ ] Aprire una cartella con almeno 10 WAV da **Progetto → Apri cartella**.
+- [ ] Controllare che il pannello elenchi tutti i file e lo stato iniziale.
+- [ ] **Progetto → Analizza tutti i file** e attendere la fine.
+- [ ] Verificare gli stati `da revisionare` e i conteggi eventi.
+- [ ] Revisionare con `N`, `P`, `L`, `A`, `R` almeno 3 file.
+- [ ] Usare **Approva tutti gli eventi di tutti i file** su un gruppo di prova
+      e verificare che il conteggio passi ad approvato.
+- [ ] Mescolare Attenua, Taglia e Dimezza nello stesso progetto.
+- [ ] Ascoltare l'anteprima di un file con Taglia/Dimezza.
+- [ ] Salvare il progetto e riaprirlo: gli stati e le decisioni devono tornare.
+- [ ] Esportare tutti in una cartella nuova e controllare che ogni file abbia
+      WAV, `.edit.json`, `.plan.json` e che il manifest riporti `elaborato`.
+- [ ] Verificare che gli originali non siano cambiati.
+- [ ] Provare **Riprendi autosalvataggio** dopo una chiusura forzata.
+
+## 13. Criteri di uscita
 
 La beta è promuovibile solo se:
 
@@ -139,7 +156,7 @@ Classificare ogni problema:
 - **S3 minore** — messaggio poco chiaro, layout, lentezza;
 - **S4 idea** — miglioramento non necessario per la release.
 
-## 13. Checklist breve da consegnare
+## 14. Checklist breve da consegnare
 
 - [ ] ZIP verificato con SHA-256
 - [ ] Avvio GUI e CLI

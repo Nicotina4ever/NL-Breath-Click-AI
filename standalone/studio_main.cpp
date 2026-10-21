@@ -42,6 +42,37 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         LocalFree(arguments);
     }
 
+    // Test headless del progetto multi-file: salva, riapre e verifica che le
+    // sessioni siano state scritte. Non e' il percorso utente, ma permette a
+    // CTest di coprire il formato di progetto senza pilotare un dialogo.
+    if (initialFiles.size() >= 4 && initialFiles[0] == "--project-test") {
+        bc::EditorWindow window;
+        if (!window.create(instance)) return 1;
+        window.setStudioMode(true);
+        for (size_t i = 1; i + 1 < initialFiles.size(); ++i) window.openInitialFile(initialFiles[i]);
+        if (!window.analyzeAllTracks()) return 6;
+        window.approveAllTracks();
+        const std::string projectPath = initialFiles.back();
+        if (!window.saveProjectPath(projectPath)) return 2;
+        if (!window.openProjectPath(projectPath)) return 3;
+        return 0;
+    }
+
+    // Flusso completo headless per la prova automatica: importa, analizza
+    // tutti, approva, esporta. Non sostituisce il workflow GUI, ma verifica
+    // che le stesse funzioni siano collegate senza dialoghi.
+    if (initialFiles.size() >= 3 && initialFiles[0] == "--workflow-test") {
+        bc::EditorWindow window;
+        if (!window.create(instance)) return 1;
+        window.setStudioMode(true);
+        const std::string outputDirectory = initialFiles[1];
+        for (size_t i = 2; i < initialFiles.size(); ++i) window.openInitialFile(initialFiles[i]);
+        if (!window.analyzeAllTracks()) return 4;
+        window.approveAllTracks();
+        const int exported = window.exportAllTo(outputDirectory, false);
+        return exported > 0 ? 0 : 5;
+    }
+
     if (initialFiles.size() >= 2 && initialFiles[0] == "--batch") {
         bc::studio::Settings settings;
         bc::runBatchWindow(nullptr, initialFiles[1], settings);

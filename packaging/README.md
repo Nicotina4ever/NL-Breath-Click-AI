@@ -1,6 +1,7 @@
-# BreathClick Studio 0.1.0-beta
+# BreathClick Studio 0.2.0-beta
 
-Release candidata per Windows x64, destinata al collaudo manuale.
+Release candidata per Windows x64, con workflow multi-file per cartelle di
+spot. Il WAV originale non viene mai sovrascritto.
 
 ## Contenuto
 
@@ -29,18 +30,37 @@ SHA256SUMS.txt                 hash del pacchetto (fornito accanto allo ZIP)
 
 1. Estrarre lo ZIP in una cartella dedicata.
 2. Aprire `bc_studio.exe`.
-3. Verificare la CLI aprendo un prompt nella cartella e digitando:
+3. **Progetto → Apri cartella di WAV...** per importare gli spot.
+4. Verificare la CLI aprendo un prompt nella cartella e digitando:
 
    ```powershell
    .\bc_studio_cli.exe selftest
    ```
 
-4. Tenere una copia dell'audio originale in una cartella separata.
+5. Tenere una copia dell'audio originale in una cartella separata.
+
+## Flusso consigliato
+
+```text
+Apri cartella
+  -> Analizza tutti
+  -> Revisiona con N/P/L/A/R
+  -> Scegli Attenua / Taglia / Dimezza
+  -> Anteprima
+  -> Salva progetto
+  -> Elabora ed esporta tutti
+  -> Controlla breathclick_export_report.json
+```
+
+Il progetto `.bcnproj.json` contiene le sessioni per file e le decisioni
+editoriali. L'autosalvataggio è in `%TEMP%\BreathClick` e si riprende dal menu
+**Progetto → Riprendi autosalvataggio**.
 
 ## Sicurezza dei dati
 
 - Il WAV originale **non viene sovrascritto**.
-- Le esportazioni vanno sempre in una cartella scelta dall'utente.
+- Le esportazioni vanno sempre in una cartella scelta dall'utente e sono
+  scritte in modo atomico.
 - Sessioni e piani sono file separati (`.bcnstudio.json`, `.plan.json`,
   `.edit.json`).
 - Prima di un collaudo su materiale reale, conservare una copia verificata
@@ -48,9 +68,11 @@ SHA256SUMS.txt                 hash del pacchetto (fornito accanto allo ZIP)
 
 ## Stato
 
-Versione **0.1.0-beta**: funzionalità principali presenti, collaudo manuale
-non ancora completato. Non è un installer e non è dichiarata compatibile con
-macchine Windows pulite senza collaudo.
+Versione **0.2.0-beta**: workflow multi-file, progetto, revisione di gruppo,
+Taglia/Dimezza con crossfade configurabile e batch di progetto presenti.
+Collaudo manuale su una sessione reale non ancora completato. Non è un
+installer e non è dichiarata compatibile con macchine Windows pulite senza
+collaudo.
 
 Vedere `BETA_TEST_PROTOCOL.md` per il piano di prova e i criteri di uscita.
 

@@ -112,3 +112,30 @@ set_tests_properties(bc_feature_tests PROPERTIES
     WORKING_DIRECTORY "$<TARGET_FILE_DIR:bc_feature_tests>"
     TIMEOUT 120)
 
+# ---------------------------------------------------------------------------
+#  Progetto multi-file: roundtrip, percorsi relativi e riscrittura atomica.
+# ---------------------------------------------------------------------------
+add_executable(bc_project_tests
+    test_project.cpp
+    "${CMAKE_SOURCE_DIR}/standalone/studio_project.cpp")
+
+target_include_directories(bc_project_tests PRIVATE
+    "${CMAKE_SOURCE_DIR}"
+    "${CMAKE_SOURCE_DIR}/core/include"
+    "${CMAKE_SOURCE_DIR}/standalone")
+
+target_link_libraries(bc_project_tests PRIVATE ai_breathclick_core)
+if(MSVC)
+    target_link_options(bc_project_tests PRIVATE "/WHOLEARCHIVE:ai_breathclick_core")
+endif()
+set_target_properties(bc_project_tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+    FOLDER "tests")
+bc_deploy_runtime_dependencies(bc_project_tests)
+
+add_test(NAME bc_project_tests COMMAND bc_project_tests)
+set_tests_properties(bc_project_tests PROPERTIES
+    WORKING_DIRECTORY "$<TARGET_FILE_DIR:bc_project_tests>"
+    TIMEOUT 120)

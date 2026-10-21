@@ -27,11 +27,11 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "BreathClick"
             VALUE "FileDescription", "BreathClick Studio (beta)"
-            VALUE "FileVersion", "0.1.0-beta"
+            VALUE "FileVersion", "0.2.0-beta"
             VALUE "InternalName", "bc_studio"
             VALUE "OriginalFilename", "bc_studio.exe"
             VALUE "ProductName", "BreathClick Studio"
-            VALUE "ProductVersion", "0.1.0-beta"
+            VALUE "ProductVersion", "0.2.0-beta"
             VALUE "LegalCopyright", "Copyright (c) 2026 BreathClick"
         END
     END
