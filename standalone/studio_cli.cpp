@@ -581,12 +581,17 @@ int commandReview(int argc, char** argv) {
         const bool rejected = static_cast<int>(i) == rejectIndex;
         event.approved = !rejected;
         event.enabled = !rejected;
-        event.state = rejected ? "rejected" : "confirmed";
+        event.classification = event.classification.empty()
+            ? (event.source.empty() ? event.state : event.source)
+            : event.classification;
+        event.decisionSource = "review_harness";
+        event.trainingEligible = false;
         event.mode = bc::studio::EditMode::Attenuate;
         event.keepFraction = keepFraction;
         event.fadeMs = settings.fadeMs;
-        event.reason = rejected ? "rifiutato esplicitamente nella revisione"
-                                : "approvato nella revisione";
+        event.reason = rejected
+            ? "rifiuto dimostrativo del test, non etichetta umana verificata"
+            : "approvazione automatica del test, non etichetta umana verificata";
         bc::EditRegion region;
         region.kind = bc::DetectionKind::Breath;
         region.startSample = event.startSample;
@@ -600,6 +605,9 @@ int commandReview(int argc, char** argv) {
         region.keepFraction = keepFraction;
         region.fadeMs = settings.fadeMs;
         region.safetyMarginMs = 0.0;
+        region.decisionSource = "review_harness";
+        region.classification = event.classification;
+        region.trainingEligible = false;
         session.regions.push_back(region);
     }
 
@@ -644,7 +652,9 @@ int commandReview(int argc, char** argv) {
     int failures = 0;
     std::ofstream summary(std::filesystem::u8path((std::filesystem::u8path(outDir) /
                            "review.json").u8string()), std::ios::binary);
-    summary << "{\n  \"schema\": 1,\n  \"source\": \"" << cliJsonEscape(argv[2]) << "\",\n"
+    summary << "{\n  \"schema\": 1,\n  \"demo_only\": true,\n"
+            << "  \"training_eligible\": false,\n"
+            << "  \"source\": \"" << cliJsonEscape(argv[2]) << "\",\n"
             << "  \"reject_seconds\": " << std::setprecision(9) << rejectSeconds << ",\n"
             << "  \"session\": \"" << cliJsonEscape(sessionPath) << "\",\n  \"modes\": [\n";
     for (size_t m = 0; m < 3; ++m) {

@@ -414,6 +414,9 @@ bool analyzeFile(const std::string& path, const Settings& settings,
     }
 
     for (Event& event : analysis->events) {
+        event.classification = event.source.empty() ? event.state : event.source;
+        event.decisionSource = "automatic";
+        event.trainingEligible = false;
         if (event.source == "ai") {
             event.reason = "proposta solo Respiro-en";
         } else if (event.source.empty()) {
@@ -1422,6 +1425,9 @@ bool writeEditPlanJson(const std::string& path, const EditPlan& plan,
             << ", \"enabled\": " << (event.enabled ? "true" : "false")
             << ", \"approved\": " << (event.approved ? "true" : "false")
             << ", \"state\": \"" << jsonEscape(event.state) << "\""
+            << ", \"classification\": \"" << jsonEscape(event.classification.empty() ? event.source : event.classification) << "\""
+            << ", \"decision_source\": \"" << jsonEscape(event.decisionSource) << "\""
+            << ", \"training_eligible\": " << (event.trainingEligible ? "true" : "false")
             << ", \"mode\": \"" << editModeName(event.mode) << "\""
             << ", \"keep_fraction\": " << event.keepFraction
             << ", \"fade_ms\": " << event.fadeMs
@@ -1552,6 +1558,9 @@ bool loadEditPlanJson(const std::string& path, EditPlan* plan,
         readObjectBool(object, "enabled", event.enabled);
         readObjectBool(object, "approved", event.approved);
         readObjectString(object, "state", event.state);
+        readObjectString(object, "classification", event.classification);
+        readObjectString(object, "decision_source", event.decisionSource);
+        readObjectBool(object, "training_eligible", event.trainingEligible);
         std::string mode;
         if (readObjectString(object, "mode", mode)) editModeFromName(mode, &event.mode);
         if (readObjectNumber(object, "keep_fraction", number)) event.keepFraction = number;
@@ -1717,6 +1726,9 @@ bool writeAnalysisJson(const std::string& path, const Analysis& analysis,
             << ", \"score\": " << e.score
             << ", \"enabled\": " << (e.enabled ? "true" : "false")
             << ", \"state\": \"" << jsonEscape(e.state) << "\""
+            << ", \"classification\": \"" << jsonEscape(e.classification) << "\""
+            << ", \"decision_source\": \"" << jsonEscape(e.decisionSource) << "\""
+            << ", \"training_eligible\": " << (e.trainingEligible ? "true" : "false")
             << ", \"source\": \"" << jsonEscape(e.source) << "\""
             << ", \"reason\": \"" << jsonEscape(e.reason) << "\""
             << ", \"dsp_score\": " << e.dspScore

@@ -44,7 +44,12 @@ struct Event {
     float score = 0.0f;        // confidenza del rilevatore
     bool enabled = true;       // compatibilita': evento mostrato/attivo
     bool approved = false;     // l'utente ha approvato l'intervento
-    std::string state = "proposed"; // proposed | ai | confirmed | rejected | manual
+    std::string state = "proposed"; // classificazione del rilevatore
+    // L'approvazione editoriale NON e' una classificazione e NON rende
+    // automaticamente l'evento una etichetta di training.
+    std::string decisionSource = "none"; // user | review_harness | automatic
+    std::string classification;          // dsp | ai | shared | manual
+    bool trainingEligible = false;
     EditMode mode = EditMode::Attenuate;
     double keepFraction = 0.5; // solo Halve, frazione del nucleo tagliabile
     double fadeMs = 15.0;      // fade/raccordo dell'evento

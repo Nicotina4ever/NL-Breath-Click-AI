@@ -51,6 +51,7 @@ def main():
             capture_output=True, text=True)
         assert result.returncode == 0, (result.stdout, result.stderr)
         review = json.load(open(os.path.join(temp, "review.json"), encoding="utf-8"))
+        assert review["demo_only"] is True and review["training_eligible"] is False, review
         assert len(review["modes"]) == 3, review
         assert os.path.exists(review["session"]), review
         source, sr = sf.read(SOURCE, dtype="int32")
@@ -69,7 +70,8 @@ def main():
                         e["start"] - int(0.1 * sr) <= reject_sample <= e["end"] + int(0.1 * sr)]
             assert len(rejected) == 1, rejected
             assert rejected[0]["approved"] is False, rejected
-            assert rejected[0]["state"] == "rejected", rejected
+            assert rejected[0].get("decision_source") == "review_harness", rejected
+            assert rejected[0].get("training_eligible") is False, rejected
             mapped = map_original(edit_report, reject_sample)
             assert mapped is not None, edit_report
             output, out_sr = sf.read(item["output"], dtype="int32")
@@ -97,7 +99,9 @@ def main():
             })
         # La sessione deve essere rileggibile e contenere il rifiuto.
         session = json.load(open(review["session"], encoding="utf-8"))
-        assert any(not e["approved"] and e["state"] == "rejected"
+        assert any(not e["approved"] and
+                   e.get("decision_source") == "review_harness" and
+                   not e.get("training_eligible", True)
                    for e in session["events"]), session
         summary["session"] = review["session"]
         with open(os.path.join(temp, "review_end_to_end.json"), "w", encoding="utf-8") as f:

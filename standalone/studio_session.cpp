@@ -146,7 +146,10 @@ bool saveSession(const std::string& path, const SessionData& session,
             << ", \"keep_fraction\": " << r.keepFraction
             << ", \"fade_ms\": " << r.fadeMs
             << ", \"safety_margin_ms\": " << r.safetyMarginMs
-            << ", \"applied\": " << (r.applied ? "true" : "false") << "}";
+            << ", \"applied\": " << (r.applied ? "true" : "false")
+            << ", \"decision_source\": \"" << escape(r.decisionSource) << "\""
+            << ", \"classification\": \"" << escape(r.classification) << "\""
+            << ", \"training_eligible\": " << (r.trainingEligible ? "true" : "false") << "}";
         if (i + 1 < session.regions.size()) out << ",";
         out << "\n";
     }
@@ -174,6 +177,9 @@ bool saveSession(const std::string& path, const SessionData& session,
             << ", \"keep_fraction\": " << event.keepFraction
             << ", \"fade_ms\": " << event.fadeMs
             << ", \"safety_margin_ms\": " << event.safetyMarginMs
+            << ", \"classification\": \"" << escape(event.classification) << "\""
+            << ", \"decision_source\": \"" << escape(event.decisionSource) << "\""
+            << ", \"training_eligible\": " << (event.trainingEligible ? "true" : "false")
             << ", \"source\": \"" << escape(event.source) << "\""
             << ", \"reason\": \"" << escape(event.reason) << "\""
             << ", \"dsp_score\": " << event.dspScore
@@ -228,6 +234,9 @@ bool loadSession(const std::string& path, SessionData* session,
         if (readNumber(object, "fade_ms", value)) region.fadeMs = value;
         if (readNumber(object, "safety_margin_ms", value)) region.safetyMarginMs = value;
         readBool(object, "applied", region.applied);
+        readString(object, "decision_source", region.decisionSource);
+        readString(object, "classification", region.classification);
+        readBool(object, "training_eligible", region.trainingEligible);
         session->regions.push_back(region);
     }
     session->events.clear();
@@ -245,6 +254,9 @@ bool loadSession(const std::string& path, SessionData* session,
         if (readNumber(object, "keep_fraction", value)) event.keepFraction = value;
         if (readNumber(object, "fade_ms", value)) event.fadeMs = value;
         if (readNumber(object, "safety_margin_ms", value)) event.safetyMarginMs = value;
+        readString(object, "classification", event.classification);
+        readString(object, "decision_source", event.decisionSource);
+        readBool(object, "training_eligible", event.trainingEligible);
         readString(object, "source", event.source);
         readString(object, "reason", event.reason);
         if (readNumber(object, "dsp_score", value)) event.dspScore = static_cast<float>(value);

@@ -55,6 +55,9 @@ struct EditRegion {
     double fadeMs = 15.0;          // fade/raccordo dell'evento
     double safetyMarginMs = 0.0;   // margine non tagliato ai bordi
     bool applied = false;           // gia' esportato in una copia
+    std::string decisionSource;      // user | review_harness | automatic
+    std::string classification;      // dsp | ai | shared | manual
+    bool trainingEligible = false;
 
     int64_t lengthSamples() const { return endSample - startSample; }
     double lengthMs(double sampleRate) const {

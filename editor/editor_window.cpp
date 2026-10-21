@@ -1793,6 +1793,9 @@ void EditorWindow::commandSaveSession() {
         event.state = region.fromDetection ? "proposed" : "manual";
         event.mode = studio::EditMode::Attenuate;
         event.fadeMs = editFadeMs_;
+        event.decisionSource = region.decisionSource;
+        event.classification = region.classification;
+        event.trainingEligible = region.trainingEligible;
         session.events.push_back(event);
     }
     std::string error;
@@ -1943,6 +1946,9 @@ bool EditorWindow::buildEditPlan(studio::EditPlan* plan, std::string* error) {
         event.keepFraction = region.keepFraction;
         event.fadeMs = region.fadeMs;
         event.safetyMarginMs = region.safetyMarginMs;
+        event.decisionSource = region.decisionSource;
+        event.classification = region.classification;
+        event.trainingEligible = region.trainingEligible;
         plan->events.push_back(event);
     }
     if (plan->events.empty()) {
@@ -2696,6 +2702,8 @@ void EditorWindow::commandRegionDecision(bool confirm) {
         EditRegion region = document_.regions()[static_cast<size_t>(index)];
         region.enabled = confirm;
         region.approved = confirm;
+        region.decisionSource = "user";
+        region.trainingEligible = false;
         document_.updateRegion(index, region);
         document_.recordCorrection(region.kind, region.startSample, region.endSample,
                                    confirm, confirm ? "conferma" : "rifiuto");
@@ -2730,6 +2738,8 @@ void EditorWindow::commandRegionDecisionAll(bool approve) {
         if (region.approved == approve) continue;
         region.approved = approve;
         region.enabled = approve;
+        region.decisionSource = "user";
+        region.trainingEligible = false;
         document_.updateRegion(static_cast<int>(i), region);
         document_.recordCorrection(region.kind, region.startSample, region.endSample,
                                    approve, approve ? "conferma gruppo" : "rifiuto gruppo");
