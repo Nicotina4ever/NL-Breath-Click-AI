@@ -41,6 +41,18 @@ local function ok(nome, condizione, dettaglio)
     if dettaglio then riga("DETTAGLIO_" .. nome, tostring(dettaglio)) end
 end
 
+-- Verifica pura, testabile senza REAPER: M.applica restituisce 0, messaggio
+-- in caso di errore; in Lua 0 e' truthy, quindi non basta "n ~= nil".
+local function verifica_applicazione(n, err, attesi)
+    if err ~= nil then
+        return false, "M.applica ha restituito errore: " .. tostring(err)
+    end
+    if type(n) ~= "number" or n ~= attesi then
+        return false, "applicati=" .. tostring(n) .. " attesi=" .. tostring(attesi)
+    end
+    return true, nil
+end
+
 local function salta(nome, motivo)
     saltati = saltati + 1
     riga("SKIP_" .. nome, motivo or "non eseguito")
@@ -122,9 +134,7 @@ local function campione(dati, pos, bit, formato)
     return nil
 end
 
-local function rms_db_wav(percorso, offset_sec, durata_sec)
-    local w, errore = leggi_wav(percorso)
-    if not w then return nil, errore end
+local function rms_db_da_wav(w, offset_sec, durata_sec)
     local bps = w.bit // 8
     if bps <= 0 or w.canali <= 0 then return nil, "formato non supportato" end
     local frame_bytes = bps * w.canali
@@ -147,6 +157,37 @@ local function rms_db_wav(percorso, offset_sec, durata_sec)
     local media = somma / n
     if media <= 1e-15 then return -160.0, nil end
     return 10.0 * math.log(media, 10), nil
+end
+
+local function rms_db_wav(percorso, offset_sec, durata_sec)
+    local w, errore = leggi_wav(percorso)
+    if not w then return nil, errore end
+    return rms_db_da_wav(w, offset_sec, durata_sec)
+end
+
+-- Il test richiede un WAV PCM 48 kHz mono: se il render usa un altro
+-- formato, ci si ferma invece di interpretare male i campioni.
+local function verifica_wav(w)
+    if not w then return false, "WAV non leggibile" end
+    if w.formato ~= 1 then
+        return false, "formato WAV non PCM (formato=" .. tostring(w.formato) .. ")"
+    end
+    if w.sr ~= 48000 then
+        return false, "sample rate=" .. tostring(w.sr) .. " (atteso 48000)"
+    end
+    if w.canali ~= 1 then
+        return false, "canali=" .. tostring(w.canali) .. " (atteso 1)"
+    end
+    if w.bit ~= 16 and w.bit ~= 24 and w.bit ~= 32 then
+        return false, "bit depth non supportato: " .. tostring(w.bit)
+    end
+    local bps = w.bit // 8
+    local durata = w.dimensione / (bps * w.canali * w.sr)
+    if durata < 0.2 then
+        return false, string.format("durata render troppo breve: %.3f s", durata)
+    end
+    return true, string.format("PCM %d bit, %d Hz, %d canali, %.3f s",
+                               w.bit, w.sr, w.canali, durata)
 end
 
 -- ---------------------------------------------------------------------------
@@ -232,9 +273,50 @@ local tempdir = os.getenv("TEMP") or cartella
 local renderdir = tempdir .. "\\bcn_p1_render"
 pcall(reaper.RecursiveCreateDirectory, renderdir, 0)
 
+local function leggi_info_int(chiave)
+    local esito, valore = pcall(reaper.GetSetProjectInfo, 0, chiave, 0, false)
+    if esito and type(valore) == "number" then return valore end
+    return nil
+end
+
+local function leggi_info_str(chiave)
+    local esito, _, valore = pcall(reaper.GetSetProjectInfo_String, 0, chiave, "", false)
+    if esito and type(valore) == "string" then return valore end
+    return nil
+end
+
+local function scrivi_info_int(chiave, valore)
+    if valore == nil then return true end
+    return pcall(reaper.GetSetProjectInfo, 0, chiave, valore, true)
+end
+
+local function scrivi_info_str(chiave, valore)
+    if valore == nil then return true end
+    return pcall(reaper.GetSetProjectInfo_String, 0, chiave, valore, true)
+end
+
 local function render_misura(nome, a, b)
     local traccia1 = reaper.GetTrack(0, 0)
-    local mutati = {}
+    local mutati, ripristino_errori = {}, {}
+
+    -- Configurazione esplicita: master mix, WAV PCM 24 bit, 48 kHz mono,
+    -- intero progetto. I valori precedenti vengono ripristinati sempre.
+    local parametri_int = {
+        RENDER_SETTINGS = 0,
+        RENDER_BOUNDSFLAG = 1,
+        RENDER_CHANNELS = 1,
+        RENDER_SRATE = 48000,
+        RENDER_TAILFLAG = 0,
+        RENDER_ADDTOPROJ = 0,
+    }
+    local vecchi_int, vecchi_str = {}, {}
+    for chiave in pairs(parametri_int) do
+        vecchi_int[chiave] = leggi_info_int(chiave)
+    end
+    for _, chiave in ipairs({"RENDER_FORMAT", "RENDER_FILE", "RENDER_PATTERN"}) do
+        vecchi_str[chiave] = leggi_info_str(chiave)
+    end
+
     for i = 0, reaper.CountTracks(0) - 1 do
         local tr = reaper.GetTrack(0, i)
         if tr ~= traccia1 then
@@ -244,31 +326,69 @@ local function render_misura(nome, a, b)
         end
     end
 
-    local vecchio_bounds = reaper.GetSetProjectInfo(0, "RENDER_BOUNDSFLAG", 0, false)
-    local _, vecchio_file = reaper.GetSetProjectInfo_String(0, "RENDER_FILE", "", false)
-    local _, vecchio_pattern = reaper.GetSetProjectInfo_String(0, "RENDER_PATTERN", "", false)
-
-    -- Render dell'intero progetto (la seconda traccia e' mutata): il file
-    -- parte da 0, quindi la misura e' in tempo assoluto e non dipende da
-    -- dove REAPER decide di far partire il render.
-    reaper.GetSetProjectInfo(0, "RENDER_BOUNDSFLAG", 1, true) -- entire project
     local base = nome .. "_" .. session_id
-    reaper.GetSetProjectInfo_String(0, "RENDER_FILE", renderdir, true)
-    reaper.GetSetProjectInfo_String(0, "RENDER_PATTERN", base, true)
-    pcall(reaper.GetSetProjectInfo, 0, "RENDER_TAILFLAG", 0, true)
-    pcall(reaper.GetSetProjectInfo, 0, "RENDER_ADDTOPROJ", 0, true)
-    reaper.Main_OnCommand(42230, 0) -- render, auto-close
+    local percorso = renderdir .. "\\" .. base .. ".wav"
+    local configurazione = {}
+    local ok_render, errore_render = pcall(function()
+        for chiave, valore in pairs(parametri_int) do
+            scrivi_info_int(chiave, valore)
+        end
+        -- Base64 di un RENDER_CFG WAV PCM 24 bit (evaw + 0x18).
+        scrivi_info_str("RENDER_FORMAT", "ZXZhdxgAAA==")
+        scrivi_info_str("RENDER_FILE", renderdir)
+        scrivi_info_str("RENDER_PATTERN", base)
+        for chiave, atteso in pairs(parametri_int) do
+            local letto = leggi_info_int(chiave)
+            if letto ~= nil and letto ~= atteso then
+                configurazione[#configurazione + 1] = string.format(
+                    "%s=%s (atteso %s)", chiave, tostring(letto), tostring(atteso))
+            end
+        end
+        if leggi_info_str("RENDER_FILE") ~= renderdir then
+            configurazione[#configurazione + 1] = "RENDER_FILE non applicato"
+        end
+        if leggi_info_str("RENDER_PATTERN") ~= base then
+            configurazione[#configurazione + 1] = "RENDER_PATTERN non applicato"
+        end
+        if #configurazione > 0 then
+            error("configurazione render non applicata: " ..
+                  table.concat(configurazione, "; "))
+        end
+        reaper.Main_OnCommand(42230, 0) -- render, auto-close
+    end)
 
-    reaper.GetSetProjectInfo(0, "RENDER_BOUNDSFLAG", vecchio_bounds or 1, true)
-    if vecchio_file then reaper.GetSetProjectInfo_String(0, "RENDER_FILE", vecchio_file, true) end
-    if vecchio_pattern then reaper.GetSetProjectInfo_String(0, "RENDER_PATTERN", vecchio_pattern, true) end
+    for chiave, valore in pairs(vecchi_int) do
+        local esito, err = scrivi_info_int(chiave, valore)
+        if not esito then
+            ripristino_errori[#ripristino_errori + 1] = chiave .. ": " .. tostring(err)
+        elseif valore ~= nil and leggi_info_int(chiave) ~= valore then
+            ripristino_errori[#ripristino_errori + 1] = chiave .. ": ripristino non confermato"
+        end
+    end
+    for chiave, valore in pairs(vecchi_str) do
+        local esito, err = scrivi_info_str(chiave, valore)
+        if not esito then
+            ripristino_errori[#ripristino_errori + 1] = chiave .. ": " .. tostring(err)
+        elseif valore ~= nil and leggi_info_str(chiave) ~= valore then
+            ripristino_errori[#ripristino_errori + 1] = chiave .. ": ripristino non confermato"
+        end
+    end
     for _, m in ipairs(mutati) do
-        reaper.SetMediaTrackInfo_Value(m.tr, "B_MUTE", m.mute)
+        if not pcall(reaper.SetMediaTrackInfo_Value, m.tr, "B_MUTE", m.mute) or
+           reaper.GetMediaTrackInfo_Value(m.tr, "B_MUTE") ~= m.mute then
+            ripristino_errori[#ripristino_errori + 1] = "MUTE traccia non ripristinato"
+        end
+    end
+    if not ok_render then
+        return nil, "render fallito: " .. tostring(errore_render),
+               table.concat(ripristino_errori, "; ")
+    end
+    if #ripristino_errori > 0 then
+        return nil, "ripristino impostazioni render incompleto: " ..
+                    table.concat(ripristino_errori, "; ")
     end
 
-    local percorso = renderdir .. "\\" .. nome .. "_" .. session_id .. ".wav"
-    -- Il render dovrebbe essere sincrono; se il file non e' ancora pronto,
-    -- si attende brevemente senza dichiarare un risultato.
+    -- Attesa breve: il render con auto-close e' sincrono, ma non si assume.
     local f = io.open(percorso, "rb")
     if not f then
         for _ = 1, 100 do
@@ -280,10 +400,18 @@ local function render_misura(nome, a, b)
             if f then break end
         end
     end
-    if f then f:close() end
-    local valore, err = rms_db_wav(percorso, (a + b) * 0.5 - 0.05, 0.10)
-    if not valore then return nil, "render non leggibile: " .. tostring(err) end
-    return valore, percorso
+    if f then f:close() else
+        return nil, "file render non prodotto: " .. percorso
+    end
+
+    local w, errore_wav = leggi_wav(percorso)
+    if not w then return nil, "render non leggibile: " .. tostring(errore_wav) end
+    local wav_ok, wav_msg = verifica_wav(w)
+    if not wav_ok then return nil, "render non deterministico: " .. tostring(wav_msg) end
+
+    local valore, err = rms_db_da_wav(w, (a + b) * 0.5 - 0.05, 0.10)
+    if not valore then return nil, "RMS non calcolabile: " .. tostring(err) end
+    return valore, percorso, wav_msg
 end
 
 -- ---------------------------------------------------------------------------
@@ -326,12 +454,15 @@ local function test_principale()
     -- il progetto: item della traccia voce selezionati, traccia voce attiva.
     selezione(items)
     reaper.SetOnlyTrackSelected(progetto.traccia1)
-    local rms_prima, percorso_prima = render_misura("bcn_before", 0.5, 0.95)
+    local rms_prima, percorso_prima, formato_prima = render_misura("bcn_before", 0.5, 0.95)
     if not rms_prima then
         ok("RMS_RENDER_PRIMA", false, tostring(percorso_prima))
     else
         riga("RMS_PRIMA_DBFS", string.format("%.3f", rms_prima))
         riga("RMS_FILE_PRIMA", percorso_prima)
+        riga("RMS_FORMATO_PRIMA", formato_prima or "?")
+        ok("RMS_PRIMA_PLAUSIBILE", rms_prima > -60.0,
+           string.format("RMS prima %.2f dBFS", rms_prima))
     end
 
     selezione(items)
@@ -345,8 +476,9 @@ local function test_principale()
     end
 
     local n, err = applica_tutto(items, "take", -12.0, 0.015)
-    ok("A_B_APPLICA", n ~= nil, tostring(err))
-    if not n then return end
+    local applicato_ok, applicato_msg = verifica_applicazione(n, err, 12)
+    ok("A_B_APPLICA", applicato_ok, applicato_msg)
+    if not applicato_ok then return end
     ok("A_B_APPLICATI", n == 12, "applicati=" .. tostring(n))
 
     local posizioni_ok = true
@@ -373,12 +505,13 @@ local function test_principale()
     end
     ok("A_TUTTI_ITEM", tutti_item_ok, dettaglio_item)
 
-    local rms_dopo, percorso_dopo = render_misura("bcn_after", 0.5, 0.95)
+    local rms_dopo, percorso_dopo, formato_dopo = render_misura("bcn_after", 0.5, 0.95)
     if not rms_dopo or not rms_prima then
-        ok("RMS_RELATIVO", false, "render mancante")
+        ok("RMS_RELATIVO", false, tostring(percorso_dopo or "render mancante"))
     else
         riga("RMS_DOPO_DBFS", string.format("%.3f", rms_dopo))
         riga("RMS_FILE_DOPO", percorso_dopo)
+        riga("RMS_FORMATO_DOPO", formato_dopo or "?")
         local delta = rms_dopo - rms_prima
         riga("RMS_DELTA_DB", string.format("%.3f", delta))
         ok("RMS_RELATIVO", quasi(delta, -12.0, 1.0),
@@ -540,11 +673,12 @@ local function test_undo_estraneo()
     reaper.Undo_BeginBlock2(0)
     local id = reaper.AddProjectMarker2(0, false, 99.0, 0.0, "P1 test altra azione", -1, 0)
     reaper.Undo_EndBlock2(0, "P1 test: altra azione", -1)
-    local ok, err = M.annulla()
-    ok("F_UNDO_ESTRANEO", not ok and tostring(err):find("non e' di BreathClick") ~= nil,
-       tostring(err))
+    local annullato, err = M.annulla()
+    local esito = not annullato and tostring(err):find("non e' di BreathClick") ~= nil
+    ok("F_UNDO_ESTRANEO", esito, tostring(err))
     -- Pulisce la voce estranea senza usare M.annulla.
-    if ok == false then pcall(reaper.Undo_DoUndo2, 0) end
+    if not annullato then pcall(reaper.Undo_DoUndo2, 0) end
+    return esito
 end
 
 -- ---------------------------------------------------------------------------
@@ -606,6 +740,15 @@ local function esegui()
                       "Report:\n%s\n\nIl progetto NON e' stato salvato: chiudi senza salvare.",
                       passati, falliti, saltati, report_path),
         "BreathClick Next - P1 test", 0)
+end
+
+-- Punto di ingresso per i test di regressione dello script (Lupa/mock).
+-- Non esegue nulla del progetto quando BCN_P1_TEST_NO_RUN e' vero.
+if _G.BCN_P1_TEST_NO_RUN then
+    return {
+        verifica_applicazione = verifica_applicazione,
+        test_undo_estraneo = test_undo_estraneo,
+    }
 end
 
 local ok_esecuzione, errore_esecuzione = xpcall(esegui, function(e)

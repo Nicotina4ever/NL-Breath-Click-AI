@@ -31,11 +31,9 @@ reaper/
   bcnext_edit.lua              piano read-only, preflight, undo, rollback, idempotenza
   tests/
     mock_reaper.py             mock REAPER per Lupa/Lua 5.4
-    test_p1.py                 12 scenari automatici
+    test_p1.py                 13 scenari automatici
     P1_REAPER_TEST.lua         collaudo REAPER (progetto sintetico, render RMS)
-    P1_Probe_TakeEnvelope.lua  sonda diagnostica take/track envelope
     media/                     WAV sintetici (non audio utente)
-    P1_PROBE_REPORT.txt        report reale delle sonde
 docs/
   P1_STATO_E_CONSEGNA.md       questo documento
   P1_REAPER_ENVIRONMENT_REPORT.md  resoconto accesso a REAPER
@@ -44,7 +42,7 @@ docs/
 
 ## 3. Test automatici
 
-`reaper/tests/test_p1.py` (Lupa/Lua 5.4, mock REAPER): **12/12 PASS**.
+`reaper/tests/test_p1.py` (Lupa/Lua 5.4, mock REAPER): **13/13 PASS**.
 
 | test | copre |
 |---|---|
@@ -59,6 +57,7 @@ docs/
 | READ | il piano non scrive punti, selezione, Undo o journal |
 | STATIC | controllo statico dello script REAPER (RMS relativo, track nuova, report timestamp, guardie) |
 | RESTORE | selezione, traccia e focus ripristinati dopo azione fallita |
+| REALTEST | esegue davvero le funzioni dello script REAPER: B1 (ombra di `ok`) e B2 (0 truthy) |
 | TRACK | track engine applica/annulla e rifiuta item sovrapposti |
 
 Riproduzione:
@@ -85,10 +84,14 @@ non provano l'installer.
 | preflight non read-only | `M.pianifica` non crea envelope, non scrive journal, non cambia selezione; test READ lo verifica |
 | selezioni/focus non ripristinati | `con_contesto` salva/ripristina item, tracce, envelope selezionato e modalità focus anche su errore |
 | script REAPER non sicuro | progetto nuovo/vuoto (tracce, item, marker, Undo, dirty), conferma, report con timestamp e `SESSION_ID`, nessun salvataggio, nessun report sovrascritto |
+| B1: `ok` ombreggiato | `local annullato`; il test REALTEST esegue davvero `test_undo_estraneo` |
+| B2: 0 truthy | `verifica_applicazione` richiede `n == 12` e `err == nil`; il test REALTEST passa 0 e si aspetta FAIL |
+| M1 render | WAV PCM 24 bit, master mix, 48 kHz mono, verifica header/file, restore di tutti parametri, errori espliciti |
+| vecchia sonda | archiviata in `da eliminare/riordino_2026-10-21/script_pericolosi/`, rimossa dal percorso di test |
 
 ## 5. Collaudo REAPER: cosa è stato realmente osservato
 
-Probe reali su REAPER 7.82/x64, progetto dell'utente, senza salvataggio.
+Sonde reali precedenti su REAPER 7.82/x64, progetto dell'utente, senza salvataggio. La vecchia sonda e il suo report sono stati archiviati in `K:\AI\Auto_Editing\da eliminare\riordino_2026-10-21\script_pericolosi\` e non fanno parte del percorso di collaudo.
 
 | verifica | esito |
 |---|---|
@@ -129,7 +132,8 @@ L'agente non avvia REAPER. L'utente esegue:
 Il report è la prova. I punti da leggere:
 
 - `ESITO`, `SESSION_ID`, `PASSATI`, `FALLITI`, `SALTATI`;
-- `RMS_PRIMA_DBFS`, `RMS_DOPO_DBFS`, `RMS_DELTA_DB` (atteso circa −12);
+- `RMS_PRIMA_DBFS`, `RMS_DOPO_DBFS`, `RMS_DELTA_DB` (atteso circa −12),
+  `RMS_FORMATO_PRIMA/DOPO` (PCM 24 bit, 48 kHz, mono), `RMS_PRIMA_PLAUSIBILE`;
 - `A_PUNTI_12`, `A_TUTTI_ITEM`, `A_ITEM_NON_MOSSI`;
 - `C_TRACK2_INTATTA`;
 - `F_SECONDO_CLIC`, `F_NESSUNA_SCRITTURA`, `F_UNDO`, `F_UNDO_ESTRANEO`;
@@ -155,6 +159,17 @@ l'ascolto.
   usa il track envelope.
 - Il journal è stato rimosso: l'idempotenza è dedotta dai punti; se l'utente
   modifica i punti, P1 rifiuta invece di indovinare.
+- **Editing incrementale non supportato in P1.** Dopo aver applicato un primo
+  gruppo di respiri a un item, aggiungere un nuovo respiro e riapplicare viene
+  rifiutato (`l'envelope contiene automazione o punti non riconosciuti`).
+  Per P1: annulla la prima applicazione, oppure usa item separati. La gestione
+  “eventi già applicati + nuovi eventi” è esplicitamente rinviata a P2.
+- **Persistenza eventi→item non supportata in P1.** Le regioni sono globali e
+  l'associazione con l'item vive in memoria nel pannello; chiudendolo serve una
+  nuova anteprima. Non è promesso il recupero delle annotazioni dopo riavvio.
+- **Validazione acustica non ancora eseguita.** I punti dell'envelope e i test
+  mock non dimostrano attenuazione reale, fade senza click o comportamento al
+  cambio take; servono report REAPER e ascolto su una copia.
 - Associazioni marker→item in memoria del pannello; chiuso il pannello serve
   una nuova anteprima.
 - Nessun crossfade o taglio: P1 attenua soltanto.
@@ -164,7 +179,7 @@ l'ascolto.
 
 P1 è consegnato quando:
 
-1. `test_p1.py` passa 12/12;
+1. `test_p1.py` passa 13/13;
 2. il report REAPER ha `ESITO=COMPLETATO` e `FALLITI=0`, con `RMS_DELTA_DB`
    vicino a −12, Undo e seconda traccia verificati;
 3. l'utente ascolta le transizioni su un progetto duplicato e conferma che non

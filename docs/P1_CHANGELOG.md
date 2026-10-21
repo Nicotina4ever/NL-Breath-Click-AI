@@ -13,11 +13,9 @@ Correzioni audit: commit `ada7147`.
 | `reaper/bcnext_envelope.lua` | envelope take/track, punti, fade, verifica |
 | `reaper/bcnext_edit.lua` | piano read-only, preflight, undo, rollback, idempotenza |
 | `reaper/tests/mock_reaper.py` | mock REAPER per Lupa |
-| `reaper/tests/test_p1.py` | 11 test automatici |
+| `reaper/tests/test_p1.py` | 13 test automatici |
 | `reaper/tests/P1_REAPER_TEST.lua` | collaudo REAPER con render RMS |
-| `reaper/tests/P1_Probe_TakeEnvelope.lua` | sonda envelope |
 | `reaper/tests/media/*.wav` | media sintetici, non audio utente |
-| `reaper/tests/P1_PROBE_REPORT.txt` | report sonda reale |
 | `docs/P1_STATO_E_CONSEGNA.md` | stato, test, limiti, istruzioni |
 | `docs/P1_REAPER_ENVIRONMENT_REPORT.md` | resoconto accesso REAPER |
 | `docs/P1_CHANGELOG.md` | questo file |
@@ -37,6 +35,10 @@ Correzioni audit: commit `ada7147`.
 | preflight | nessuna scrittura in `M.pianifica`; test READ |
 | focus/selezione | salvataggio e ripristino in `con_contesto`, anche su errore |
 | test REAPER | progetto vuoto+pulito, conferma, report timestamp, nessun salvataggio |
+| B1/B2 | rinomina `ok` locale; `verifica_applicazione` esige `n == 12` e `err == nil`; test REALTEST esegue le funzioni |
+| render | WAV PCM 24 bit, master mix, 48 kHz mono, verifica header/file, restore completo, errori |
+| sonda | `P1_Probe_TakeEnvelope.lua` archiviata fuori dal percorso di test |
+| M2/M3 | documentati come limiti P1: niente editing incrementale né persistenza eventi→item |
 
 ## Non modificati
 
@@ -46,8 +48,6 @@ Correzioni audit: commit `ada7147`.
 
 ## Verifiche
 
-- `test_p1.py`: **12/12 PASS** (mock, Lua 5.4).
-- `P1_PROBE_REPORT.txt`: chunk take/track non funzionante; azione 40406 track
-  funzionante; 40693 identificata.
+- `test_p1.py`: **13/13 PASS** (mock, Lua 5.4).
 - Test REAPER completo: **da eseguire** (report
   `P1_REAPER_REPORT_<data_ora>.txt`).

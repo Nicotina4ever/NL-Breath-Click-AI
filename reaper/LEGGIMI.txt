@@ -55,6 +55,9 @@ LIMITI P1
   * automazione utente (punti, automation item, envelope bypassato/inattivo):
     rifiutata, non viene appiattita;
   * fade minimo 5 ms; fade 0 non e' ammesso;
+  * EDITING INCREMENTALE NON SUPPORTATO: dopo la prima applicazione su un
+    item, aggiungere un respiro e riapplicare viene rifiutato. Annulla prima,
+    oppure usa item separati;
   * associazione marker->item valida finche' il pannello resta aperto;
   * chiudere il pannello non cancella le regioni, ma richiede una nuova
     anteprima per applicare.

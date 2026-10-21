@@ -489,7 +489,39 @@ def test_script_contract(h):
     assert "IsProjectDirty" in script, "manca guardia progetto modificato"
     assert "F_UNDO_ESTRANEO" in script, "manca test Undo estraneo"
     assert "A_ITEM_NON_MOSSI" in script, "manca verifica item non mossi"
-    return "Static: script REAPER corretto per RMS, track, report e guardie"
+    assert "verifica_applicazione(n, err, 12)" in script, "A_B_APPLICA non usa il controllo corretto"
+    assert "ZXZhdxgAAA==" in script, "manca formato WAV PCM esplicito"
+    assert "RENDER_SETTINGS" in script, "manca sorgente master esplicita"
+    assert "RENDER_CHANNELS" in script and "RENDER_SRATE" in script, "mancano canali/sample rate"
+    assert "verifica_wav" in script, "manca verifica del file WAV prodotto"
+    assert "ripristino_errori" in script, "manca ripristino parametri render"
+    assert not os.path.exists(os.path.join(os.path.dirname(__file__),
+                                           "P1_Probe_TakeEnvelope.lua")),         "vecchia sonda ancora nel percorso di test"
+    return "Static: script REAPER corretto per RMS, render, track, report e guardie"
+
+
+
+def test_reaper_script_logic(h):
+    """Esegue davvero le funzioni pure dello script REAPER, non cerca stringhe."""
+    mock = h.reset()
+    percorso = os.path.join(os.path.dirname(__file__), "P1_REAPER_TEST.lua")
+    h.runtime.execute("BCN_P1_TEST_NO_RUN = true")
+    h.runtime.execute("T = dofile([[" + percorso.replace("\\", "/") + "]])")
+    T = h.runtime.globals()["T"]
+    assert T is not None
+    # B2: il valore 0 di M.applica non deve passare come successo.
+    def primo(risultato):
+        return risultato[0] if isinstance(risultato, tuple) else risultato
+    assert primo(T["verifica_applicazione"](0, "errore", 12)) is False
+    assert primo(T["verifica_applicazione"](0, None, 12)) is False
+    assert primo(T["verifica_applicazione"](12, None, 12)) is True
+    # B1: la funzione test_undo_estraneo deve poter chiamare il reporting
+    # senza che una locale "ok" booleana lo oscuri.
+    mock.project.undo = []
+    mock.project.redo = []
+    esito = T["test_undo_estraneo"]()
+    assert esito is True
+    return "Script REAPER: B1/B2 eseguiti davvero con mock"
 
 
 def main():
@@ -499,6 +531,7 @@ def main():
         ("E", test_e), ("F", test_f), ("G", test_g),
         ("IDENT", test_identity), ("READ", test_readonly),
         ("RESTORE", test_restore), ("STATIC", test_script_contract),
+        ("REALTEST", test_reaper_script_logic),
         ("TRACK", test_track),
     ]
     falliti = []

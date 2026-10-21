@@ -557,6 +557,9 @@ class MockReaper:
     def ShowMessageBox(self, text, title, flags):
         return 6
 
+    def RecursiveCreateDirectory(self, path, reserved):
+        return 0
+
     def ShowConsoleMsg(self, text):
         self.console.append(text)
 
