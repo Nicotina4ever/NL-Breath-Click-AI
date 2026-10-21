@@ -1,5 +1,13 @@
 # STATO DEL PROGETTO — 18 ottobre 2026
 
+> **Aggiornamento 21/10/2026 — revisione e tre modalità.** BreathClick Studio
+> ora ha revisione obbligatoria (proposti non approvati), EditPlan schema 2,
+> TimeMap, Attenua/Taglia/Dimezza, anteprima e applicazione con conservazione
+> dei chunk BWF. Test: 14/14 CTest. Guida e report aggiornati. REAPER P1 resta
+> congelato; la GUI non gestisce ancora marker/regioni né il batch in
+> Taglia/Dimezza. La fusione è stata resa conservativa per evitare il falso
+> positivo sul parlato a 00:10.036 del 1919.
+
 
 > **Aggiornamento 21/10/2026 — priorità BreathClick Studio.** La standalone
 > Windows è ora il banco di prova principale. Implementati: pipeline
