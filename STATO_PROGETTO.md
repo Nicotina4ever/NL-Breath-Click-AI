@@ -49,8 +49,9 @@ una verità umana verificata. Il 2209 era tollerabile all’ascolto.
 - `bext` conserva il TimeReference originale, non rimappato dopo Taglia.
 - Batch classico in attenuazione; il batch revisionato richiede piani.
 - Nessun installer, nessun test su macchina pulita.
-- GitHub: repository remoto da collegare e pubblicare solo dopo autorizzazione;
-  nessun push eseguito.
+- GitHub: `origin` configurato; il remoto e' **pubblico** e contiene solo il
+  README iniziale. Nessun push eseguito; snapshot pulito pronto in
+  `_github_export/NL-Breath-Click-AI-clean` (123 file, 1,40 MiB).
 
 ## Dati protetti
 
