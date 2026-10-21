@@ -1,7 +1,7 @@
 # P1 — Changelog dei file
 
 Branch `next`. Commit P1 base: `6871471`.
-Correzioni audit: commit successivo (vedi `git log --grep "P1 audit"`).
+Correzioni audit: commit `ada7147`.
 
 ## Nuovi (P1)
 
