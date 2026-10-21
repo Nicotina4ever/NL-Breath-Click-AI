@@ -1,0 +1,71 @@
+============================================================================
+  BreathClick Next - P1 (REAPER)
+============================================================================
+
+COSA FA
+-------
+Attenua i respiri in REAPER senza modificare i WAV:
+  * legge le regioni chiamate "BCN: fiato" dentro gli item selezionati;
+  * crea un volume envelope (take o track) con 4 punti e fade;
+  * un solo Ctrl+Z annulla tutto;
+  * non divide gli item, non sposta la timeline, non tocca altre tracce.
+
+In P1 non c'e' AI: le regioni si creano a mano (tasto destro -> Insert region,
+oppure il pulsante "Annota fiato" del pannello).
+
+REQUISITI
+---------
+  * REAPER 7.x (testato su 7.82/x64);
+  * ReaImGui installato via ReaPack;
+  * nessun SWS obbligatorio.
+
+CARICARE IL PANNELLO
+--------------------
+1. Azioni -> Mostra elenco azioni.
+2. In basso: ReaScript: Carica...
+3. Scegli BreathClickNext.lua (nella stessa cartella di bcnext_*.lua).
+4. Esegui.
+
+USO
+---
+1. Seleziona uno o piu' item (o una traccia).
+2. Crea le regioni "BCN: fiato" sui respiri.
+   In alternativa: time selection + pulsante "Annota fiato".
+3. "Analizza" per vedere l'elenco.
+4. Correggi i bordi delle regioni direttamente in REAPER.
+   Per cancellare una proposta: cancella la regione.
+5. Scegli attenuazione (default -12 dB) e fade (default 15 ms).
+6. "Applica". Conferma. Un Ctrl+Z annulla.
+7. "Annulla" fa la stessa cosa di Ctrl+Z.
+
+MOTORE ENVELOPE
+---------------
+  Take   = envelope della singola take (preferito).
+  Traccia = envelope della traccia (ripiego; il preflight rifiuta se un item
+            non bersaglio si sovrappone).
+La creazione usa le azioni native:
+  40693 = Presa: Envelope della presa volume. On/off
+  40406 = Traccia: Envelope volume traccia visibile
+
+LIMITI P1
+---------
+  * niente AI, niente installer, niente standalone;
+  * rate diverso da 1 e stretch marker: rifiutati;
+  * item MIDI: rifiutati;
+  * automazione utente dentro l'intervallo: rifiutata (non viene appiattita);
+  * associazione marker->item valida finche' il pannello resta aperto;
+  * chiudere il pannello non cancella le regioni, ma richiede una nuova
+    anteprima per applicare.
+
+COLLAUDO
+--------
+Test automatici mock:
+  cd reaper\tests
+  K:\AI\Auto_Editing\python_win\python.exe test_p1.py
+
+Test REAPER (l'utente apre un progetto NUOVO e VUOTO):
+  carica ed esegui tests\P1_REAPER_TEST.lua
+  report: tests\P1_REAPER_REPORT.txt
+  non salva il progetto.
+
+Dettagli e limiti: docs\P1_STATO_E_CONSEGNA.md.

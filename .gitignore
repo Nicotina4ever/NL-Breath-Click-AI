@@ -29,3 +29,7 @@ da_eliminare/
 # File di lavoro delle prove e output temporanei
 *.breathclick.json
 _prova_*
+
+# Python dei test
+__pycache__/
+*.pyc

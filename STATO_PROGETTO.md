@@ -1,5 +1,12 @@
 # STATO DEL PROGETTO — 18 ottobre 2026
 
+> **Aggiornamento 21/10/2026 — P1 in corso.** BreathClick Next:
+> architettura aggiornata in `docs/NEXT_ARCHITETTURA.md` (REAPER + standalone
+> Studio, motore condiviso). P1 = motore di editing REAPER sicuro.
+> Stato, test e limiti: `docs/P1_STATO_E_CONSEGNA.md`.
+> Il vecchio sistema DSP+rete resta nel repository ma non è il motore di
+> BreathClick Next.
+
 Questo file serve a riprendere il lavoro **da una sessione nuova** senza
 rileggere tutta la conversazione precedente.
 

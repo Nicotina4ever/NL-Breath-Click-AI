@@ -1,38 +1,47 @@
-# BreathClick Next — Architettura proposta
+# BreathClick Next — Architettura
 
 Data: 21 ottobre 2026
 Baseline: commit `35f7946`, snapshot `pre-breathclick-next-2026-10-21`.
 Documento di riferimento per l'audit: `docs/NEXT_AUDIT.md`.
 
-**Questo documento è una proposta: non è ancora stata modificata una riga di
-codice.** Serve l'approvazione dell'architettura prima di partire.
+**Revisione 2 (21/10/2026):** architettura approvata con due integrazioni:
+applicazione standalone "BreathClick Studio" accanto al pannello REAPER, e
+apprendimento personalizzato gestito dalla standalone. Le due interfacce
+condividono lo stesso motore; il VST3 resta fuori perimetro. P1 non cambia:
+la priorità resta la sicurezza dell'editing REAPER. Il dettaglio della
+revisione è nell'Appendice A.
 
 ---
 
 ## 1. Obiettivo e forma del prodotto
 
-BreathClick Next è una **applicazione Windows per REAPER**, non una raccolta di
-script da configurare. L'utente:
+BreathClick Next è una **applicazione Windows** per togliere i respiri dal
+voice over, composta da **due interfacce sullo stesso motore**:
 
-1. installa con un solo `.exe`;
-2. apre REAPER e lancia il pannello;
-3. seleziona item/tracce, preme **Analizza**;
-4. rivede le regioni proposte e le corregge;
-5. preme **Applica**.
+1. **BreathClick per REAPER** — lavoro quotidiano dentro la sessione:
+   seleziona item/tracce, **Analizza**, rivede, **Applica**. L'audio originale
+   non viene mai riscritto; l'editing è un'automazione annullabile.
+2. **BreathClick Studio** — applicazione standalone Windows per lavorare
+   senza REAPER: singoli WAV o cartelle, coda batch, forma d'onda e
+   spettrogramma, ascolto A/B, correzione manuale, esportazione di nuove copie,
+   salvataggio delle sessioni di revisione, profili vocali, raccolta
+   annotazioni, valutazione dei modelli e addestramento controllato.
 
 Il programma deve:
 
 - riconoscere respiri su voci diverse, senza addestramento preliminare;
 - non dipendere dai soli candidati DSP;
 - non modificare mai i WAV sorgente;
-- non spostare la timeline;
+- non spostare la timeline in REAPER;
 - non toccare item o tracce non scelti;
-- essere annullabile con un solo Ctrl+Z;
+- essere annullabile con un solo Ctrl+Z in REAPER;
 - non bloccare REAPER durante l'analisi;
-- funzionare offline, su CPU, senza Python, CMake, Git o Visual Studio.
+- funzionare offline, su CPU, senza Python, CMake, Git o Visual Studio;
+- mantenere i dati audio degli utenti in locale, senza upload automatici.
 
-L'editor standalone e il VST3 **non fanno parte del prodotto**: l'utente lavora
-in REAPER. Questo elimina circa 130 KB di GUI e due superfici da mantenere.
+Il VST3 **non fa parte del prodotto** in questa fase. L'editor standalone
+esistente non viene eliminato a priori: il suo codice va valutato e, se
+conviene, recuperato (Appendice A.4).
 
 ---
 
@@ -43,32 +52,43 @@ convivono due alberi; il vecchio viene archiviato solo a fine progetto.
 
 ```
 AI_BreathClick/
-  engine/                 nuovo motore C++17
+  engine/                 motore condiviso C++17, indipendente dalle GUI
     include/bcnext/
     src/audio/            WAV, resample, hash
     src/dsp/              frame features, click, silenzio (riuso del codice provato)
     src/detect/           candidati, fusione, post-processing
     src/model/            ONNX Runtime, feature extractor Respiro-en, profili
     src/edit/             modello di editing, piano di attenuazione, verifica
-    src/protocol/         JSON in/out, job, errori strutturati
-    src/cli/              bcnext.exe: analyze, version, selftest, train, eval
+    src/protocol/         JSON versionato: eventi, piani, job, errori
+    src/cli/              bcnext.exe: analyze, render, version, selftest, train
     tests/
-  reaper/                 pannello e moduli Lua
+  reaper/                 SOLO UI e adattatori REAPER
     BreathClickNext.lua
     bcnext_core.lua       target, tempo, item/take, JSON, job asincroni
     bcnext_edit.lua       anteprima, envelope, undo, verifica
     BreathClickNext_Install.lua
     tests/                mock REAPER + test Python/Lua
-  eval/                   ricerca, NON distribuita
+  standalone/             BreathClick Studio (Windows)
+    src/waveform/         riuso valutato del vecchio waveform_view
+    src/audio/            riuso valutato del vecchio audio_player
+    src/ui/               shell, coda batch, revisione, profili
+    src/batch/            sessioni, ripresa, export
+    tests/
+  training/               ricerca e addestramento, NON nell'interfaccia normale
+    dataset/               builder da verità + correzioni
+    trainer/               calibratore, valutazione, export profilo
+    tools/                 script di ricerca (Python/PyTorch)
+  eval/                   valutazione indipendente, NON distribuita
     verita/                formato verità, validazione
     metriche.py            matching, recall/precision/FP, finestre complete
     confronta.py           baseline e report
   models/
     generale/              respiro-en.onnx + manifest + hash
+    profili/               profili personali versionati e ripristinabili
   installer/
     payload/               file da installare
     bootstrap/             Program.cs (EXE singolo con ZIP incorporato)
-    install.ps1            installa, verifica, disinstalla
+    install.ps1            installa REAPER, Studio o entrambe
     build_release.ps1      costruisce ZIP + Setup.exe + SHA256
     LICENZE.md             notice MIT/BSD/LGPL
   docs/
@@ -86,8 +106,14 @@ Regola di transizione:
 - il vecchio albero resta funzionante fino a P6;
 - il nuovo si compila con `engine/CMakeLists.txt` in una build separata;
 - a P7 il vecchio viene spostato in
-  `da_eliminare/riordino_<data>/legacy_breathclick/` con README di ripristino;
+  `da eliminare/riordino_<data>/legacy_breathclick/` con README di ripristino;
+- `da eliminare/` è esclusa dal pacchetto distribuibile e da Git;
 - niente file sciolti in radice; ogni cosa ha una casa.
+
+`engine/` non include né REAPER né la GUI: espone un contratto JSON versionato.
+`reaper/` traduce il piano in automazioni della DAW; `standalone/` lo traduce in
+elaborazione offline e salva solo nuove copie dei file. Le due interfacce non
+duplicano il motore AI.
 
 ---
 
@@ -509,7 +535,7 @@ criterio di uscita; non si passa alla successiva se manca.
 - **Uscita:** documenti `NEXT_AUDIT.md`, `NEXT_ARCHITETTURA.md`; repository
   pulito; nessuna modifica ai dati.
 
-### P1 — Motore di editing sicuro, senza AI (MVP)
+### P1 — Motore di editing sicuro, senza AI (in corso)
 
 **La fase più importante.** L'utente segna a mano 10 fiati su 10 spot; il
 programma li attenua.
@@ -519,9 +545,10 @@ Attività:
 - nuovo `reaper/bcnext_core.lua` e `bcnext_edit.lua`;
 - risoluzione target (item selezionati → item delle tracce selezionate →
   item sotto cursore solo se unico);
-- snapshot item/take/sorgente/posizione/offset/rate;
+- snapshot item/take/sorgente/posizione/offset/rate con GUID;
 - lettura regioni manuali `BCN: fiato` e validazione;
-- envelope di volume per traccia, 4 punti per fiato, fade;
+- **confronto take volume envelope vs track volume envelope** con probe reale;
+- attenuazione con 4 punti per fiato e fade, relativa all'automazione esistente;
 - guardie della tabella 4.4;
 - undo unico, verifica post-scrittura, hash WAV prima/dopo;
 - mock REAPER completo + test Python;
@@ -538,22 +565,27 @@ Attività:
 - test mock verdi;
 - **test manuale REAPER obbligatorio** su progetto duplicato.
 
-### P2 — Contratto di analisi, item e asincronia
+### P2 — Contratti condivisi, item e asincronia
 
+- formato JSON versionato di eventi e piani di editing, usato da REAPER e
+  standalone (`engine/src/protocol`);
+- contratto di job asincrono: avanzamento, annullamento, ripresa;
 - nuovo `bcnext.exe analyze` con JSON versionato;
-- job asincroni, cartella privata, polling, timeout, cancellazione;
+- job asincroni in REAPER, cartella privata, polling, timeout, cancellazione;
 - mappatura item ritagliati/spostati/take offset; rate e stretch marker;
 - multi-item, multi-traccia, spot consecutivi, stesso file condiviso;
 - regioni ritagliate ai bordi item;
 - diagnostica (versioni, hash, percorso job, ultimo errore).
 
 **Uscita P2:** analisi di una traccia con 5–10 spot senza blocco UI, senza
-regioni fuori item, senza toccare altre tracce; test mock e manuale.
+regioni fuori item, senza toccare altre tracce; contratto JSON approvato e
+testato dai due lati; test mock e manuale.
 
 ### P3 — Verità e valutazione
 
 - formato verità + validatore;
-- pannello "Modalità verità" (accetta/rifiuta/aggiungi/finestra completa);
+- strumenti di revisione condivisi (REAPER e, in prospettiva, standalone):
+  accetta/rifiuta/aggiungi/finestra completa;
 - `eval/` con matching, metriche, report per registrazione;
 - verità completa di almeno **2 registrazioni** (una con 5–10 spot) e di una
   registrazione di un secondo parlante;
@@ -577,19 +609,25 @@ costruire lo strumento e proporre i candidati, non ascoltare.
 **Uscita P4:** criteri 5.5 misurati su audio escluso. Se non raggiunti, la fase
 non è "completata": si dichiara il numero vero e si decide.
 
-### P5 — Profili personali e addestramento controllato
+### P5 — Profili personali, addestramento e standalone
 
-- ledger correzioni, export ricerca;
+- ledger correzioni: positivi, negativi espliciti, sconosciuti;
+- finestre completamente revisionate;
 - trainer C++ del calibratore, gate 6.3;
-- profili selezionabili, validazione, rollback;
+- profili selezionabili, validati, versionati e ripristinabili;
+- **BreathClick Studio**: shell Windows, waveform/spettrogramma, coda batch,
+  sessioni di revisione, esportazione, import/export decisioni, gestione
+  profili, sezione avanzata per training/diagnostica;
 - secondo parlante: riconoscimento utile senza addestramento preliminare.
 
 **Uscita P5:** profilo che migliora una registrazione tenuta fuori senza
-peggiorare le altre; altrimenti profilo non attivabile.
+peggiorare le altre; standalone utilizzabile per analisi, revisione, batch e
+addestramento; nessuna duplicazione del motore.
 
 ### P6 — Packaging Windows
 
 - payload, Setup.exe, install.ps1, verify, licenze;
+- scelta di installare REAPER, Studio o entrambe;
 - test su VM pulita;
 - prova di installazione da parte di un utente non tecnico (idealmente un
   collega).
@@ -597,13 +635,15 @@ peggiorare le altre; altrimenti profilo non attivabile.
 **Uscita P6:** installazione e uso senza strumenti di sviluppo; disinstallazione
 pulita; nessuna rete.
 
-### P7 — Pulizia e documentazione
+### P7 — Riordino definitivo, pulizia e documentazione
 
-- archiviazione del vecchio albero con README;
+- inventario e migrazione in `K:\AI\Auto_Editing\da eliminare\` per data e
+  categoria, con hash e README di ripristino;
+- archiviazione del vecchio albero (editor, core, cli, reaper_lua) con README;
 - README, guida, troubleshooting, test manuale;
 - `STATO_PROGETTO.md` aggiornato;
 - rimozione di script pericolosi dall'elenco azioni;
-- verifica finale di hash e test.
+- build, test REAPER, test standalone, installer e hash dopo il riordino.
 
 ---
 
@@ -680,18 +720,20 @@ Ogni prova va fatta su copie; l'audio originale non si tocca.
 
 ## 11. Decisioni richieste prima di implementare
 
-1. **Approvare l'architettura** e l'ordine P1 (editing) → P3 (verità) →
-   P4 (AI).
-2. **Confermare il meccanismo di attenuazione**: envelope di volume della
-   traccia, con rifiuto se un item non bersaglio si sovrappone. Alternative:
-   split+crossfade (più invasivo) o take envelope (più complesso da creare).
-3. **Confermare il ritiro dell'editor standalone e del VST3** dal prodotto.
-4. **Confermare Respiro-en (MIT) come modello generale candidato**, con ONNX
-   Runtime; il modello attuale 14→1 viene ritirato.
-5. **Confermare che l'utente produrrà/confermerà la verità** per almeno 2
-   registrazioni e un secondo parlante: senza ascolto non posso farlo io.
-6. **Confermare i criteri 5.5** (default ≥90% recall / ≥85% precision; alta
-   sensibilità ≥95% / ≥75%) o indicare altri valori.
+Le decisioni 1–6 sono state approvate il 21/10/2026, con le integrazioni
+descritte nell'Appendice A. Restano da verificare, non da approvare:
+
+1. **Architettura e ordine P1 → P7**: approvati.
+2. **Meccanismo di attenuazione**: take envelope preferito; track envelope come
+   ripiego, con protezioni. La scelta definitiva dipende dal probe reale in
+   REAPER (in corso).
+3. **Editor standalone**: non ritirato; diventa BreathClick Studio. Il VST3
+   resta fuori perimetro.
+4. **Respiro-en (MIT)** resta il modello generale candidato; il modello 14→1
+   viene ritirato dall'uso, non dai dati storici.
+5. **Verità a terra**: l'utente produce/conferma le finestre complete; io
+   costruisco gli strumenti e propongo i candidati.
+6. **Criteri 5.5**: confermati come obiettivo; il numero reale sarà misurato.
 
 ---
 
@@ -699,11 +741,153 @@ Ogni prova va fatta su copie; l'audio originale non si tocca.
 
 - Non dichiaro che Respiro-en sia migliore del DSP: i numeri attuali sono
   preliminari e la verità è incompleta.
-- Non dichiaro che l'envelope di traccia funzioni in REAPER: è la scelta
-  architetturale, va collaudata.
+- Non dichiaro che il take envelope funzioni in REAPER: il probe ha mostrato
+  che il chunk con una sola take non ha il blocco `<TAKE`; il parser è stato
+  corretto e il probe va rieseguito. La scelta definitiva sarà solo dopo il
+  collaudo reale.
+- Non dichiaro che il track envelope funzioni in REAPER: il primo tentativo
+  via chunk non ha creato l'envelope; è in corso la verifica del formato.
 - Non dichiaro che l'installer funzioni su una macchina pulita: non è stato
   provato.
 - Non dichiaro raggiunto il 90–95% di recall: oggi, con la verità disponibile,
   la fusione arriva all'80.6% e i falsi positivi non sono misurati.
 - Non dichiaro completata nessuna fase finché i test manuali REAPER/Windows
   elencati non sono eseguiti.
+
+---
+
+## Appendice A — Integrazione standalone, apprendimento e riordino
+
+### A.1 Due interfacce, un motore
+
+| Livello | Responsabilità | Non deve fare |
+|---|---|---|
+| `engine/` | audio, DSP, ONNX, fusione, confini, piani, manifest, JSON versionato | conoscere REAPER, Win32 o la GUI |
+| `reaper/` | target item/take, regioni, envelope, undo, job asincroni | contenere DSP o inferenza |
+| `standalone/` | shell Windows, waveform, spettrogramma, batch, sessioni, revisione, export | duplicare il riconoscimento |
+| `training/` | dataset, calibratore, validazione, export profili | essere necessario all'uso normale |
+| `eval/` | verità, metriche, confronti, report | essere distribuito all'utente finale |
+
+Il contratto condiviso è un JSON versionato con:
+
+```json
+{
+  "schema": 1,
+  "job_id": "...",
+  "engine_version": "...",
+  "model": {"name": "...", "sha256": "..."},
+  "audio": {"path": "...", "sha256": "...", "sample_rate": 48000,
+            "channels": 1, "frames": 0},
+  "events": [
+    {"id": "...", "kind": "breath", "start": 0.0, "end": 0.0,
+     "confidence": 0.0, "source": "general|dsp|fused|manual"}
+  ],
+  "plan": {
+    "mode": "attenuate|shorten|remove",
+    "attenuation_db": -12.0,
+    "fade_ms": 15.0,
+    "targets": [{"event_id": "...", "start": 0.0, "end": 0.0}]
+  }
+}
+```
+
+REAPER traduce `plan.targets` in automazione della DAW; Studio lo traduce in
+una nuova copia WAV (o in una sessione di revisione). Gli stessi intervalli,
+parametri e criteri di riconoscimento valgono per entrambe.
+
+### A.2 BreathClick Studio — funzioni
+
+Normali:
+
+- WAV singoli e intere cartelle;
+- coda batch con avanzamento, annullamento e ripresa dei lavori interrotti;
+- analisi differita, senza tenere l'interfaccia aperta;
+- forma d'onda e, opzionale, spettrogramma;
+- confidenza per evento, riproduzione, ascolto A/B, salto rapido;
+- correzione di inizio/fine, conferma, rifiuto, aggiunta;
+- attenuazione naturale / forte / personalizzata;
+- elaborazione non distruttiva e export di **nuove copie**;
+- sessioni di revisione salvabili e riapribili;
+- import/export delle decisioni verso REAPER;
+- profili vocali e raccolta annotazioni.
+
+Avanzate (sezione separata):
+
+- valutazione e confronto versioni dei modelli;
+- addestramento del calibratore personale;
+- diagnostica, log, hash, dataset.
+
+Tecnologia GUI: **Win32 nativo**, per restare senza dipendenze e perché il
+repository contiene già waveform e riproduzione collaudati. Il recupero è
+valutato in A.4; nessuna seconda applicazione viene scritta durante P1.
+
+### A.3 Apprendimento personale
+
+Stati:
+
+| Stato | Significato | Uso nel training |
+|---|---|---|
+| positivo | respiro confermato | etichetta 1 |
+| negativo | proposta rifiutata o intervallo verificato non-respiro | etichetta 0 |
+| sconosciuto | evento non revisionato | **escluso** |
+| finestra completa | intervallo in cui l'utente ha controllato tutto | consente i negativi |
+
+Regole:
+
+- mai trasformare uno sconosciuto in negativo;
+- il trainer produce un **candidato** profilo, non lo attiva;
+- validazione su registrazioni escluse dall'addestramento;
+- attivazione solo se supera i criteri (richiamo/F1, precisione, minimo dati);
+- versione precedente sempre ripristinabile;
+- modello generale sempre disponibile;
+- nessun fine-tuning ONNX completo sul PC dell'utente in prima istanza: si
+  parte dal calibratore personale; il fine-tuning resta ricerca;
+- audio locale, nessun upload automatico.
+
+### A.4 Recupero del vecchio editor Win32
+
+Componenti valutati:
+
+| Componente | Recuperabile | Note |
+|---|---|---|
+| `PeakCache` + `WaveformView` (disegno, zoom, selezione, regioni, gain curve) | **sì, alto valore** | codice maturo, double buffer, test funzionali; da scollegare da `AudioDocument` |
+| `AudioPlayer` (waveOut, blocchi, corsa critica risolta) | **sì** | adatto all'ascolto, non al monitoraggio a bassa latenza |
+| `editor_commands.h` | **sì come riferimento** | ID stabili e testati; la nuova shell può riusarne la mappa |
+| `editor_window.cpp` (93 KB) | **no, da riscrivere** | accoppiato a vecchio documento, vecchi profili, vecchie regioni; una shell nuova è più chiara |
+| Spettrogramma | **da aggiungere** | FFT già disponibile (kissfft) |
+| Sessioni di revisione, batch, profili | **da aggiungere** | nuovi, sopra il motore condiviso |
+
+Decisione consigliata: **riusare WaveformView/PeakCache/AudioPlayer**, riscrivere
+la shell e il modello di sessione. Se il refactor del vecchio `WaveformView`
+dovesse costare più di una riscrittura, la sostituzione va motivata con un
+confronto misurato (righe, test, funzioni coperte).
+
+### A.5 Riordino `da eliminare`
+
+- Cartella esatta: `K:\AI\Auto_Editing\da eliminare\`.
+- Struttura: `riordino_<AAAA-MM-GG>/<categoria>/`.
+- Categorie minime: `build`, `vecchi_progetti`, `documenti_obsoleti`,
+  `esperimenti`, `modelli_sostituiti`, `script_pericolosi`.
+- Ogni migrazione ha una riga di inventario:
+  percorso originale, destinazione, categoria, motivo, SHA-256 quando utile.
+- README di ripristino per ogni data.
+- Non si cancellano audio, annotazioni, dataset, pesi validi, credenziali o
+  progetti REAPER operativi.
+- La cartella è esclusa da Git e dal pacchetto distribuibile.
+- La migrazione massiva avviene **solo in P7**, dopo il collaudo di REAPER,
+  Studio e installer. In P1 si crea solo la cartella e la politica, senza
+  spostare materiale operativo.
+
+### A.6 Roadmap aggiornata (sintesi)
+
+| Fase | Contenuto | Interfacce |
+|---|---|---|
+| P1 | editing REAPER sicuro, take vs track envelope, undo, test | REAPER |
+| P2 | contratto JSON condiviso, job asincroni, item/take/rate | motore + REAPER |
+| P3 | verità, revisione, metriche, holdout | motore + REAPER + eval |
+| P4 | Respiro-en ONNX, fusione, calibrazione generale | motore |
+| P5 | profili, training controllato, BreathClick Studio | motore + Studio |
+| P6 | installer REAPER/Studio/entrambe, test pulito | distribuzione |
+| P7 | `da eliminare`, archiviazione, documentazione finale | tutto |
+
+P1 resta la priorità e non viene rallentata dalla standalone.

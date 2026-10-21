@@ -1,0 +1,341 @@
+BreathClick Next - P1 take envelope probe
+Data: 2026-10-21 13:09:35
+
+REAPER=7.82/x64
+PROGETTO=
+TAKE_GUID={742FB3E1-971C-4BD8-83E9-1CEEEC949759}
+TAKE_ENV_PRIMA=false
+CHUNK_ITEM=<ITEM
+POSITION 10
+SNAPOFFS 0
+LENGTH 2
+LOOP 1
+ALLTAKES 0
+FADEIN 1 0 0 1 0 0 0 1 0 0 1 0 0
+FADEOUT 1 0 0 1 0 0 0 1 0 0 1 0 0
+MUTE 0 0
+SEL 1
+IGUID {BAA5AC67-E5E3-454D-9CC3-68DA32AF5629}
+IID 402897
+NAME probe.wav
+VOLPAN 1 0 1 -1
+SOFFS 0.5
+PLAYRATE 1 1 0 -1 0 0.0025
+CHANMODE 0
+GUID {742FB3E1-971C-4BD8-83E9-1CEEEC949759}
+<SOURCE WAVE
+FILE "K:\AI\Auto_Editing\AI_BreathClick\reaper\tests/media/probe.wav"
+>
+>
+
+TAKE_INFO_COUNT=1
+TAKE_INFO_GUID={742FB3E1-971C-4BD8-83E9-1CEEEC949759}
+TAKE_INFO_WRAPPER=false
+TAKE_INFO_FINE=22
+TAKE_ENV_CREATO=NO
+TAKE_ENV_ERRORE=REAPER non ha creato il take volume envelope
+CHUNK_ITEM_DOPO_ERRORE=<ITEM
+POSITION 10
+SNAPOFFS 0
+LENGTH 2
+LOOP 1
+ALLTAKES 0
+FADEIN 1 0 0 1 0 0 0 1 0 0 1 0 0
+FADEOUT 1 0 0 1 0 0 0 1 0 0 1 0 0
+MUTE 0 0
+SEL 1
+IGUID {BAA5AC67-E5E3-454D-9CC3-68DA32AF5629}
+IID 402897
+NAME probe.wav
+VOLPAN 1 0 1 -1
+SOFFS 0.5
+PLAYRATE 1 1 0 -1 0 0.0025
+CHANMODE 0
+GUID {742FB3E1-971C-4BD8-83E9-1CEEEC949759}
+<SOURCE WAVE
+FILE "K:\AI\Auto_Editing\AI_BreathClick\reaper\tests/media/probe.wav"
+>
+>
+
+DOPO_UNDO_TAKE_ENV=false
+RICREA_TAKE_ENV=NO
+TRACK_ENV_CREATO=NO
+TRACK_ENV_ERRORE=REAPER non ha creato il track volume envelope
+TRACK_CHUNK=<TRACK
+NAME probe
+PEAKCOL 16576
+BEAT -1
+AUTOMODE 0
+PANLAWFLAGS 3
+VOLPAN 1 0 -1 -1 1
+MUTESOLO 0 0 0
+IPHASE 0
+PLAYOFFS 0 1
+ISBUS 0 0
+BUSCOMP 0 0 0 0 0
+SHOWINMIX 1 0.6667 0.5 1 0.5 0 0 0 0
+FIXEDLANES 9 0 0 0 0
+REC 0 0 0 0 0 0 0 0
+VU 2
+TRACKHEIGHT 0 0 0 0 0 0 0
+INQ 0 0 0 0.5 100 0 0 100
+NCHAN 2
+FX 1
+TRACKID {F23A07B8-AE90-4C75-8E61-D7E6A191D595}
+PERF 0
+MIDIOUT -1 -1
+MAINSEND 1 0
+<ITEM
+POSITION 10
+SNAPOFFS 0
+LENGTH 5
+LOOP 1
+ALLTAKES 0
+FADEIN 1 0 0 1 0 0 0 1 0 0 1 0 0
+FADEOUT 1 0 0 1 0 0 0 1 0 0 1 0 0
+MUTE 0 0
+SEL 1
+IGUID {BAA5AC67-E5E3-454D-9CC3-68DA32AF5629}
+IID 402897
+NAME probe.wav
+VOLPAN 1 0 1 -1
+SOFFS 0
+PLAYRATE 1 1 0 -1 0 0.0025
+CHANMODE 0
+GUID {742FB3E1-971C-4BD8-83E9-1CEEEC949759}
+<SOURCE WAVE
+FILE "K:\AI\Auto_Editing\AI_BreathClick\reaper\tests/media/probe.wav"
+>
+>
+>
+
+ACTION_40406_TRACK=true
+ACTION_40406_TAKE=false
+AZIONE_ENVELOPE=40019 Envelopes: View envelopes for last touched track/item
+AZIONE_ENVELOPE=40035 Seleziona oggetti/tracce/punti envelope (dipendentemente dal focus)
+AZIONE_ENVELOPE=40050 Traccia: Envelope volume traccia pre-FX attivo
+AZIONE_ENVELOPE=40051 Traccia: Envelope pan traccia pre-FX attivo
+AZIONE_ENVELOPE=40052 Traccia: Envelope volume traccia attivo
+AZIONE_ENVELOPE=40053 Traccia: Envelope pan traccia attivo
+AZIONE_ENVELOPE=40057 Modifica: Copia oggetti/tracce/punti envelope (dipendentemente dal focus) ignorando la selezione
+AZIONE_ENVELOPE=40059 Modifica: Taglia oggetti/tracce/punti envelope (dipendentemente dal focus) ignorando la selezione
+AZIONE_ENVELOPE=40064 Envelope: Insert new point at current position to all visible track envelopes (do not remove nearby points)
+AZIONE_ENVELOPE=40065 Envelope: Clear or remove envelope
+AZIONE_ENVELOPE=40070 Options: Move envelope points with media items
+AZIONE_ENVELOPE=40089 Envelope: Elimina tutti i punti nella selezione temporale
+AZIONE_ENVELOPE=40106 Envelope: Insert new point at current position (do not remove nearby points)
+AZIONE_ENVELOPE=40117 Modifica oggetto: Muovi oggetti/punti envelope un po'/di una traccia sopra
+AZIONE_ENVELOPE=40118 Modifica oggetto: Muovi oggetti/punti envelope un po'/di una traccia sotto
+AZIONE_ENVELOPE=40119 Modifica oggetto: Muovi oggetti/punti envelope a destra
+AZIONE_ENVELOPE=40120 Modifica oggetto: Muovi oggetti/punti envelope a sinistra
+AZIONE_ENVELOPE=40152 Envelope: Add/edit envelope point value exactly at cursor
+AZIONE_ENVELOPE=40184 Rimuovi oggetti/tracce/punti envelope (dipendentemente dal focus) - non chiedere
+AZIONE_ENVELOPE=40187 Envelope: Imposta forma defualt del punto a lineare
+AZIONE_ENVELOPE=40188 Envelope: Imposta forma defualt del punto a quadrata
+AZIONE_ENVELOPE=40189 Envelope: Imposta la forma dei punti selezionati a lineare
+AZIONE_ENVELOPE=40190 Envelope: Imposta la forma dei punti selezionati a quadrata
+AZIONE_ENVELOPE=40256 Tempo envelope: Insert tempo/time signature change marker at edit cursor...
+AZIONE_ENVELOPE=40292 Track: View envelopes for current/last touched track
+AZIONE_ENVELOPE=40324 Envelope: Copia punti all'interno della selezione
+AZIONE_ENVELOPE=40325 Envelope: Taglia punti all'interno della selezione
+AZIONE_ENVELOPE=40330 Envelope: Seleziona i punti nella selezione temporale
+AZIONE_ENVELOPE=40331 Envelope: Unselect (clear selection of) all points
+AZIONE_ENVELOPE=40332 Envelope: Seleziona tutti i punti
+AZIONE_ENVELOPE=40333 Envelope: Elimina tutti i punti selezionati
+AZIONE_ENVELOPE=40334 Envelope: Inverti punti selezionati
+AZIONE_ENVELOPE=40335 Envelope: Copia punti selezionati
+AZIONE_ENVELOPE=40336 Envelope: Taglia punti selezionati
+AZIONE_ENVELOPE=40406 Traccia: Envelope volume traccia visibile
+AZIONE_ENVELOPE=40407 Traccia: Envelope pan traccia visibile
+AZIONE_ENVELOPE=40408 Traccia: Envelope volume traccia pre-FX visibile
+AZIONE_ENVELOPE=40409 Traccia: Envelope pan traccia pre-FX visibile
+AZIONE_ENVELOPE=40415 Envelope: Reimposta punti selezionati a zero/centro
+AZIONE_ENVELOPE=40424 Envelope: Imposta la forma dei punti selezionati a inizio/fine lenta
+AZIONE_ENVELOPE=40425 Envelope: Imposta forma defualt del punto a inizio/fine lenta
+AZIONE_ENVELOPE=40428 Envelope: Imposta la forma dei punti selezionati a inizio veloce
+AZIONE_ENVELOPE=40429 Envelope: Imposta la forma dei punti selezionati a fine veloce
+AZIONE_ENVELOPE=40430 Envelope: Imposta forma defualt del punto a inizio veloce
+AZIONE_ENVELOPE=40431 Envelope: Imposta forma defualt del punto a fine veloce
+AZIONE_ENVELOPE=40583 Blocco: Imposta modalità blocco per l'envelope di traccia
+AZIONE_ENVELOPE=40584 Blocco: Azzera modalità blocco per l'envelope di traccia
+AZIONE_ENVELOPE=40585 Blocco: Modalità blocco per l'envelope di traccia. On/off
+AZIONE_ENVELOPE=40648 Opzioni: Aggiungi punti di bordo quando muovi punti envelope con gli oggetti
+AZIONE_ENVELOPE=40649 Options: Add envelope edge points when ripple editing or inserting time
+AZIONE_ENVELOPE=40650 Opzioni: Riduci dati envelope quando registri o disegni automazioni
+AZIONE_ENVELOPE=40681 Envelope: Imposta forma defualt del punto a Bezier
+AZIONE_ENVELOPE=40683 Envelope: Imposta la forma dei punti selezionati a Bezier
+AZIONE_ENVELOPE=40693 Presa: Envelope della presa volume. On/off
+AZIONE_ENVELOPE=40694 Presa: Envelope della presa pan. On/off
+AZIONE_ENVELOPE=40695 Presa: Envelope della presa mute. On/off
+AZIONE_ENVELOPE=40697 Rimuovi oggetti/tracce/punti envelope (dipendentemente dal focus)
+AZIONE_ENVELOPE=40726 Envelope: Inserisci 4 punti envelope alla selezione temporale
+AZIONE_ENVELOPE=40769 Unselect (clear selection of) all tracks/items/envelope points
+AZIONE_ENVELOPE=40793 Modifica oggetto: Muovi oggetti/punti envelope a sinistra di una grandezza griglia
+AZIONE_ENVELOPE=40794 Modifica oggetto: Muovi oggetti/punti envelope a destra di una grandezza griglia
+AZIONE_ENVELOPE=40851 Envelope: Mostra su linea separata l'envelope selezionato. On/off
+AZIONE_ENVELOPE=40863 Envelope: Arma per registrare l'envelope selezionato. On/off
+AZIONE_ENVELOPE=40866 Traccia: Envelope muto traccia attivo
+AZIONE_ENVELOPE=40867 Traccia: Envelope muto traccia visibile
+AZIONE_ENVELOPE=40883 Envelope: Bypassa l'envelope selezionato. On/off
+AZIONE_ENVELOPE=40884 Envelope: Nascondi/mostra l'envelope selezionato. On/off
+AZIONE_ENVELOPE=40887 Envelope: Riduci numero di punti...
+AZIONE_ENVELOPE=40888 Envelope: Mostra tutti gli envelope attivi per le tracce
+AZIONE_ENVELOPE=40889 Envelope: Nascondi tutti gli envelope per le tracce
+AZIONE_ENVELOPE=40890 Envelope: Mostra tutti gli envelope attivi per le tracce. On/off
+AZIONE_ENVELOPE=40891 Envelope: Mostra tutti gli envelope su linea visibili per le tracce. On/off
+AZIONE_ENVELOPE=40915 Envelope: Insert new point at current position (remove nearby points)
+AZIONE_ENVELOPE=40926 Envelope: Mostra tutti gli envelope attivi per tutte le tracce. On/off
+AZIONE_ENVELOPE=40933 Tempo envelope: Set display range...
+AZIONE_ENVELOPE=41046 Mostra envelope tempo del master. On/off
+AZIONE_ENVELOPE=41050 Mostra/nascondi traccia master ed envelope tempo
+AZIONE_ENVELOPE=41122 Envelope: Incrementa tensione Bezier per i punti selezionati del 5%
+AZIONE_ENVELOPE=41123 Envelope: Decrementa tensione Bezier per i punti selezionati del 5%
+AZIONE_ENVELOPE=41124 Envelope: Incrementa tensione Bezier per i punti selezionati del 25%
+AZIONE_ENVELOPE=41125 Envelope: Decrementa tensione Bezier per i punti selezionati del 25%
+AZIONE_ENVELOPE=41126 Envelope: Insert new point at current position to all visible track envelopes (remove nearby points)
+AZIONE_ENVELOPE=41142 FX: Show/hide track/take envelope for last touched FX parameter
+AZIONE_ENVELOPE=41148 Envelope: Mostra tutti gli envelope per le tracce
+AZIONE_ENVELOPE=41149 Envelope: Mostra tutti gli envelope per tutte le tracce
+AZIONE_ENVELOPE=41150 Envelope: Nascondi tutti gli envelope per tutte le tracce
+AZIONE_ENVELOPE=41151 Envelope: Mostra tutti gli envelope per le tracce. On/off
+AZIONE_ENVELOPE=41152 Envelope: Mostra tutti gli envelope per tutte le tracce. On/off
+AZIONE_ENVELOPE=41160 Automazione: Scrivi i valori correnti per tutti gli envelope in scrittura nella selezione temporale
+AZIONE_ENVELOPE=41161 Automazione: Scrivi i valori correnti per tutti gli envelope in scrittura dal cursore ad inizio progetto
+AZIONE_ENVELOPE=41162 Automazione: Scrivi i valori correnti per tutti gli envelope in scrittura dal cursore a fine progetto
+AZIONE_ENVELOPE=41163 Automazione: Disarma tutti gli envelope
+AZIONE_ENVELOPE=41176 Envelopes: Muovi i punti selezionati un po' a sinistra
+AZIONE_ENVELOPE=41177 Envelopes: Muovi i punti selezionati un po' a destra
+AZIONE_ENVELOPE=41178 Envelopes: Muovi i punti selezionati a sinistra della griglia
+AZIONE_ENVELOPE=41179 Envelopes: Muovi i punti selezionati a destra della griglia
+AZIONE_ENVELOPE=41180 Envelopes: Muovi i punti selezionati un po' su
+AZIONE_ENVELOPE=41181 Envelopes: Muovi i punti selezionati un po' giù
+AZIONE_ENVELOPE=41215 Tempo envelope: Incrementa i marcatori tempo di 01 BPM
+AZIONE_ENVELOPE=41216 Tempo envelope: Decrementa i marcatori tempo di 01 BPM
+AZIONE_ENVELOPE=41217 Tempo envelope: Incrementa i marcatori tempo di 0.1 BPM
+AZIONE_ENVELOPE=41218 Tempo envelope: Decrementa i marcatori tempo di 0.1 BPM
+AZIONE_ENVELOPE=41219 Tempo envelope: Incrementa i marcatori tempo di 0.01 BPM
+AZIONE_ENVELOPE=41220 Tempo envelope: Decrementa i marcatori tempo di 0.01 BPM
+AZIONE_ENVELOPE=41344 Opzioni: Mostra tooltip su oggetti ed envelope
+AZIONE_ENVELOPE=41383 Modifica: Copia oggetti/tracce/punti envelope (dipendentemente dal focus) all'interno della selezione, se presente (copia intelligente)
+AZIONE_ENVELOPE=41384 Modifica: Taglia oggetti/tracce/punti envelope (dipendentemente dal focus) all'interno della selezione, se presente (taglio intelligente)
+AZIONE_ENVELOPE=41576 Opzioni: La selezione di un punto envelope segue la selezione temporale
+AZIONE_ENVELOPE=41595 Envelope: Seleziona/deseleziona tutti i punti
+AZIONE_ENVELOPE=41612 Presa: Envelope della presa pitch. On/off
+AZIONE_ENVELOPE=41804 Tempo envelope: Set display range to current project min/max bpm
+AZIONE_ENVELOPE=41805 Regola intero envelope tempo...
+AZIONE_ENVELOPE=41806 Tempo envelope: Incrementa i marcatori tempo di 0.001 BPM
+AZIONE_ENVELOPE=41807 Tempo envelope: Decrementa i marcatori tempo di 0.001 BPM
+AZIONE_ENVELOPE=41808 Tempo envelope: Incrementa i marcatori tempo di 01%
+AZIONE_ENVELOPE=41809 Tempo envelope: Decrementa i marcatori tempo di 01%
+AZIONE_ENVELOPE=41810 Tempo envelope: Incrementa i marcatori tempo di 0.1%
+AZIONE_ENVELOPE=41811 Tempo envelope: Decrementa i marcatori tempo di 0.1%
+AZIONE_ENVELOPE=41812 Tempo envelope: Incrementa i marcatori tempo di 0.01%
+AZIONE_ENVELOPE=41813 Tempo envelope: Decrementa i marcatori tempo di 0.01%
+AZIONE_ENVELOPE=41814 Tempo envelope: Incrementa i marcatori tempo di 0.001%
+AZIONE_ENVELOPE=41815 Tempo envelope: Decrementa i marcatori tempo di 0.001%
+AZIONE_ENVELOPE=41825 Track: Hide envelope, display next envelope on same track (cycle)
+AZIONE_ENVELOPE=41849 Locking: Set take envelope locking mode
+AZIONE_ENVELOPE=41850 Locking: Clear take envelope locking mode
+AZIONE_ENVELOPE=41851 Locking: Toggle take envelope locking mode
+AZIONE_ENVELOPE=41863 Traccia: Seleziona envelope precedente
+AZIONE_ENVELOPE=41864 Traccia: Seleziona envelope successivo
+AZIONE_ENVELOPE=41865 Traccia: Seleziona envelope volume pre-FX
+AZIONE_ENVELOPE=41866 Traccia: Seleziona envelope volume
+AZIONE_ENVELOPE=41867 Traccia: Seleziona envelope pan pre-FX
+AZIONE_ENVELOPE=41868 Traccia: Seleziona envelope pan
+AZIONE_ENVELOPE=41869 Traccia: Seleziona envelope ampiezza pre-FX
+AZIONE_ENVELOPE=41870 Traccia: Seleziona envelope ampiezza
+AZIONE_ENVELOPE=41871 Traccia: Seleziona envelope muto
+AZIONE_ENVELOPE=41872 Traccia: Seleziona envelope FX 01
+AZIONE_ENVELOPE=41873 Traccia: Seleziona envelope FX 02
+AZIONE_ENVELOPE=41874 Traccia: Seleziona envelope FX 03
+AZIONE_ENVELOPE=41875 Traccia: Seleziona envelope FX 04
+AZIONE_ENVELOPE=41876 Traccia: Seleziona envelope FX 05
+AZIONE_ENVELOPE=41877 Traccia: Seleziona envelope FX 06
+AZIONE_ENVELOPE=41878 Traccia: Seleziona envelope FX 07
+AZIONE_ENVELOPE=41879 Traccia: Seleziona envelope FX 08
+AZIONE_ENVELOPE=41880 Traccia: Seleziona envelope FX 09
+AZIONE_ENVELOPE=41881 Traccia: Seleziona envelope FX 10
+AZIONE_ENVELOPE=41974 Take: View take envelopes for last touched/first selected item
+AZIONE_ENVELOPE=41975 Track: View envelopes for current/last touched track at mouse cursor
+AZIONE_ENVELOPE=41981 Envelope: applica tutti i VCA alle tracce selezionate e rimuovi dai gruppi VCA
+AZIONE_ENVELOPE=41982 Envelope: applica tutti i VCA dalle tracce selezionate a quelle ragruppate ed azzera volume/pan/mute
+AZIONE_ENVELOPE=41983 FX: Activate/bypass track/take envelope for last touched FX parameter
+AZIONE_ENVELOPE=41984 FX: Arm track/take envelope for last touched FX parameter
+AZIONE_ENVELOPE=41987 Envelope: Add/edit envelope point value at cursor
+AZIONE_ENVELOPE=42013 Automazione: Scrivi i valori correnti per gli envelope attivi in scrittura nella selezione temporale
+AZIONE_ENVELOPE=42014 Automazione: Scrivi i valori correnti per gli envelope attivi in scrittura dal cursore ad inizio progetto
+AZIONE_ENVELOPE=42015 Automazione: Scrivi i valori correnti per gli envelope attivi in scrittura dal cursore a fine progetto
+AZIONE_ENVELOPE=42016 Automazione: Scrivi i valori correnti per gli envelope attivi in scrittura dal cursore alla prima posizione di tocco
+AZIONE_ENVELOPE=42017 Automazione: Scrivi i valori correnti per gli envelope attivi in scrittura all'intero envelope
+AZIONE_ENVELOPE=42018 Traccia: Applica envelope d'accorciamento all'envelope volume, pulisci envelope accorciamento
+AZIONE_ENVELOPE=42019 Traccia: Applica envelope volume all'envelope d'accorciamento, pulisci envelope volume
+AZIONE_ENVELOPE=42020 Traccia: Envelope accorciamento traccia visibile
+AZIONE_ENVELOPE=42021 Traccia: Scambia envelope volume ed envelope accorciamento
+AZIONE_ENVELOPE=42025 Automazione: Pulisci tutti i latches dell'envelope della traccia
+AZIONE_ENVELOPE=42026 Automazione: Pulisci i latches dell'envelope della traccia
+AZIONE_ENVELOPE=42030 Opzioni: Aggiungi punti di bordo quando muovi più punti envelope
+AZIONE_ENVELOPE=42082 Envelope: Inserisci automazione
+AZIONE_ENVELOPE=42083 Envelope: Duplica le automazioni
+AZIONE_ENVELOPE=42084 Envelope: Remove automation items from pool (unpool)
+AZIONE_ENVELOPE=42085 Envelope: Duplica e pool le automazioni
+AZIONE_ENVELOPE=42086 Envelope: Elimina automazioni
+AZIONE_ENVELOPE=42087 Envelope: Dividi automazioni
+AZIONE_ENVELOPE=42088 Envelope: Elimina automazioni, preserva punti
+AZIONE_ENVELOPE=42089 Envelope: Unisci automazioni
+AZIONE_ENVELOPE=42090 Envelope: Proprietà automazione...
+AZIONE_ENVELOPE=42091 Envelope: Rinomina automazione
+AZIONE_ENVELOPE=42092 Envelope: Salva automazione...
+AZIONE_ENVELOPE=42093 Envelope: Carica automazione...
+AZIONE_ENVELOPE=42196 Envelope: Loop automazione. On/off
+AZIONE_ENVELOPE=42197 Envelope: Imposta selezione temporale all'automazione
+AZIONE_ENVELOPE=42198 Envelope: Impota punti loop all'automazione
+AZIONE_ENVELOPE=42199 Envelope: Dimezza numero di punti
+AZIONE_ENVELOPE=42200 Envelope: Ribalta punti
+AZIONE_ENVELOPE=42201 Envelope: Dimezza numero di punti all'interno della selezione
+AZIONE_ENVELOPE=42202 Opzioni: previeni modifiche da mouse su punti envelope singoli che li spostano dopo altri punti envelope
+AZIONE_ENVELOPE=42203 Opzioni: Le automazioni non si connettono all'envelope sottostante
+AZIONE_ENVELOPE=42204 Opzioni: Le automazioni si connettono all'envelope sottostante sul lato destro
+AZIONE_ENVELOPE=42205 Opzioni: Le automazioni si connettono all'envelope sottostante su entrambi i lati
+AZIONE_ENVELOPE=42207 Envelope: Convert all project automation to automation items
+AZIONE_ENVELOPE=42208 Envelope: Dimezza numero di punti selezionati
+AZIONE_ENVELOPE=42209 Envelope: Aggiungi punti di bordo all'automazione
+AZIONE_ENVELOPE=42211 Envelope: Muta automazioni
+AZIONE_ENVELOPE=42213 Options: Bypass underlying envelopes outside of automation items
+AZIONE_ENVELOPE=42215 Envelope: Forza imopstazione default progetto per bypassare l'envelope sottostante al di fuori delle automazioni
+AZIONE_ENVELOPE=42220 Opzioni: Inserisci automaticamente un'automazione quando attivi l'envelope bypassato al di fuori delle automazioni e non è visualizzato sulla linea dell'envelope
+AZIONE_ENVELOPE=42221 Envelope: Le automazioni non si connettono all'envelope sottostante
+AZIONE_ENVELOPE=42222 Envelope: Le automazioni si connettono all'envelope sottostante sul lato destro
+AZIONE_ENVELOPE=42223 Envelope: Le automazioni si connettono all'envelope sottostante su entrambi i lati
+AZIONE_ENVELOPE=42224 Envelope: Bypassa l'envelope sottostante al di fuori delle automazioni
+AZIONE_ENVELOPE=42330 Tempo envelope: Insert tempo marker at edit cursor, without opening tempo edit dialog
+AZIONE_ENVELOPE=42344 Options: Chase non-FX envelopes to automation items when underlying envelope is bypassed
+AZIONE_ENVELOPE=42345 Envelope: Chase non-FX envelope to automation items when underlying envelope is bypassed
+AZIONE_ENVELOPE=42381 Envelopes: Move selected points up a tiny bit
+AZIONE_ENVELOPE=42382 Envelopes: Move selected points down a tiny bit
+AZIONE_ENVELOPE=42395 Clear tempo envelope
+AZIONE_ENVELOPE=42459 Options: Razor edits in media item lane affect all track envelopes
+AZIONE_ENVELOPE=42678 View: Show envelope manager window
+AZIONE_ENVELOPE=43561 Automation: Save and clear all track envelope latches 
+AZIONE_ENVELOPE=43562 Automation: Restore all saved track envelope latches
+AZIONE_ENVELOPE=43563 Automation: Save and clear track envelope latches
+AZIONE_ENVELOPE=43564 Automation: Restore saved track envelope latches
+AZIONE_ENVELOPE=43565 Automation: Save and clear all track envelope latches if any, otherwise restore saved latches
+AZIONE_ENVELOPE=43566 Automation: Save and clear track envelope latches if any, otherwise restore saved latches
+AZIONE_ENVELOPE=43567 Options: Ripple edit all affects envelopes on all tracks
+AZIONE_ENVELOPE=43568 Automation: Clear all saved track envelope latches
+AZIONE_ENVELOPE=43569 Automation: Clear saved track envelope latches
+AZIONE_ENVELOPE=43570 Project: Set tempo/time signature envelope timebase to time
+AZIONE_ENVELOPE=43571 Project: Set tempo/time signature envelope timebase to beats
+AZIONE_ENVELOPE=43572 Project: Set tempo/time signature envelope timebase to beats for time signature, time for tempo
+AZIONE_ENVELOPE=43588 Envelope: Remove unnecessary points
+AZIONE_ENVELOPE=43589 Envelope: Remove unnecessary points within time selection
+AZIONE_ENVELOPE=43590 Envelope: Remove unnecessary selected points
+AZIONE_ENVELOPE=43636 Options: Move take envelope points when moving media item contents
+AZIONE_ENVELOPE=43672 Track: Hide envelope, display previous envelope on same track (cycle)
+AZIONE_ENVELOPE=43735 Item edit: Move items/envelope points left to grid
+AZIONE_ENVELOPE=43736 Item edit: Move items/envelope points right to grid
+AZIONE_ENVELOPE=43737 Envelopes: Move selected points left to grid
+AZIONE_ENVELOPE=43738 Envelopes: Move selected points right to grid
+AZIONE_ENVELOPE=53496 Xenakios/SWS: Shift all points in selected envelope to right by 1 second
+AZIONE_ENVELOPE=53497 Xenakios/SWS: Shift all points in selected envelope to left by 1 second

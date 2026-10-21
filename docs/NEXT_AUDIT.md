@@ -63,7 +63,7 @@ aperti** e sono elencati nella sezione 7.
 | Modello compilato | `breath_model*.h`, `breath_model_eval.h` | regressione 14→1 e rete 14→16→1 | **da ritirare** (troppo debole) |
 | Profili | `core/model/model_profile.*` | manifest + pesi da `models/` | idea valida, formato da rifare |
 | WAV I/O | `core/edit/wav_io.*` | PCM 16/24/32, float, extensible | solido, riusabile |
-| Editor audio | `editor/` (93 KB + 37 KB GUI) | editor standalone Win32 | **fuori scope**: da archiviare |
+| Editor audio | `editor/` (93 KB + 37 KB GUI) | editor standalone Win32 | **da valutare per BreathClick Studio**: waveform/player recuperabili, shell da riscrivere |
 | CLI | `cli/main.cpp` (1516 righe) | analyze, process, regioni, candidati, silence, selftest | base da rifare, comandi utili |
 
 ### 2.2 REAPER Lua (`reaper_lua/`)
@@ -180,17 +180,30 @@ Questo prova che il codice attuale compila e che i test esistenti passano.
 
 ### 4.2 Baseline DSP / rete attuale (verità attuale, 4 file, 31 fiati)
 
-Da `valuta.py`, errore = miss + falsi positivi:
+Da `valuta.py`. Le definizioni sono importanti:
 
-| modo | trovati | miss | falsi positivi | errore |
-|---|---:|---:|---:|---:|
-| DSP default | 21/31 | 9 | 14 | 23 |
-| DSP sensibilità 1.0 | 22/31 | 8 | 31 | 39 |
-| rete stretta | 5/31 | 26 | 2 | 28 |
-| rete + proposte larghe | 15/31 | 16 | 10 | 26 |
+- **proposte**: tutti gli eventi generati dal rilevatore (abbinati + ambigui +
+  non abbinati);
+- **abbinate**: eventi della verità trovati uno-a-uno;
+- **mancate**: eventi della verità senza proposta;
+- **ambigue**: proposte vicine a un evento della verità ma oltre la tolleranza
+  stretta; non entrano nel totale come miss né come FP;
+- **non abbinate (FP superiori)**: proposte senza alcun evento della verità.
+  Con una verità incompleta questo è un **limite superiore**, non la precisione;
+- **errore**: mancate + non abbinate (le ambigue sono riportate a parte).
 
-La rete attuale **non è utilizzabile**: richiamo 16–48%, e i falsi positivi
-della verità parziale non sono un numero affidabile.
+Vincolo di coerenza: `abbinate + mancate + ambigue = 31` (eventi della verità);
+`proposte = abbinate + ambigue + non_abbinate`.
+
+| modo | proposte | abbinate | mancate | ambigue | non abbinate | errore |
+|---|---:|---:|---:|---:|---:|---:|
+| DSP default | 36 | 21 | 9 | 1 | 14 | 23 |
+| DSP sensibilità 1.0 | 54 | 22 | 8 | 1 | 31 | 39 |
+| rete stretta | 7 | 5 | 26 | 0 | 2 | 28 |
+| rete + proposte larghe | 25 | 15 | 16 | 0 | 10 | 26 |
+
+La rete attuale **non è utilizzabile**: richiamo 16–48%; i non abbinati sono
+un limite superiore perché la verità è incompleta.
 
 ### 4.3 Respiro-en (MIT), valutazione esplorativa
 
@@ -200,21 +213,22 @@ probabilità per frame da 10 ms. Inferenza CPU su questa macchina:
 - 81.4 s di audio: 0.64 s;
 - 376.8 s di audio (a blocchi): 1.6 s (**~235× realtime**).
 
-Con soglia 0.5 e segmenti minimi 30 ms, confronto uno-a-uno con la verità
-attuale (tolleranza 0.25 s o sovrapposizione):
+Con soglia 0.5 e segmenti minimi 30 ms, matching uno-a-uno con la verità attuale
+(tolleranza 0.25 s o sovrapposizione). Le proposte non abbinate non sono
+falsi positivi dimostrati: la verità è incompleta.
 
-| file | trovati | verità | non abbinati |
-|---|---:|---:|---:|
-| 2209 | 12 | 13 | 7 |
-| 1919 | 1 | 3 | 4 |
-| 1921 | 3 | 6 | 2 |
-| 1922 | 7 | 9 | 6 |
-| **totale** | **23** | **31** | **19** |
+| file | verità | proposte | abbinate | mancate | non abbinate |
+|---|---:|---:|---:|---:|---:|
+| 2209 | 13 | 19 | 12 | 1 | 7 |
+| 1919 | 3 | 5 | 1 | 2 | 4 |
+| 1921 | 6 | 5 | 3 | 3 | 2 |
+| 1922 | 9 | 13 | 7 | 2 | 6 |
+| **totale** | **31** | **42** | **23** | **8** | **19** |
 
-Richiamo 74.2%. I 19 non abbinati **non sono falsi positivi dimostrati**:
-la verità è incompleta. Su 1919 i tre eventi sono punti approssimati; Respiro-en
-trova eventi a 6.73–7.13, 14.83–15.27, 17.85–17.99, cioè **più vicino ai punti
-veri di quanto sembri con la tolleranza usata**. Serve una verità rifatta.
+Richiamo 23/31 = 74.2%. Su 1919 i tre eventi della verità sono punti
+approssimati; Respiro-en trova eventi a 6.73–7.13, 14.83–15.27, 17.85–17.99,
+cioè **più vicino ai punti veri di quanto sembri con la tolleranza usata**.
+Serve una verità rifatta, non una nuova rete.
 
 Sul file lungo `u87 e gli altri.wav` (nessuna verità): 79 eventi, 12.6/min,
 durata mediana 380 ms. Il DSP dava 11.3/min, mediana 121 ms; la rete larga
@@ -222,13 +236,16 @@ durata mediana 380 ms. Il DSP dava 11.3/min, mediana 121 ms; la rete larga
 
 ### 4.4 Unione dei candidati (DSP + Respiro-en)
 
-| combinazione | trovati/31 | richiamo | non abbinati |
-|---|---:|---:|---:|
-| DSP | 21 | 67.7% | 15 |
-| rete stretta | 5 | 16.1% | 2 |
-| Respiro-en | 23 | 74.2% | 19 |
-| DSP + Respiro-en | 24 | 77.4% | 31 |
-| rete + Respiro-en | 25 | **80.6%** | 18 |
+Stesse definizioni della sezione 4.2. L'unione è un'unione di **proposte**: il
+numero di abbinate può crescere, ma crescono anche i non abbinati.
+
+| combinazione | proposte | abbinate/31 | mancate | non abbinate | richiamo |
+|---|---:|---:|---:|---:|---:|
+| DSP | 36 | 21 | 9 | 15 | 67.7% |
+| rete stretta | 7 | 5 | 26 | 2 | 16.1% |
+| Respiro-en | 42 | 23 | 8 | 19 | 74.2% |
+| DSP + Respiro-en | 55 | 24 | 7 | 31 | 77.4% |
+| rete + Respiro-en | 43 | 25 | 6 | 18 | **80.6%** |
 
 L'unione migliora il richiamo, ma aggiunge candidati: senza verità completa
 non si può scegliere la soglia. È comunque la prova che **Respiro-en e DSP
@@ -273,7 +290,10 @@ del DSP sul modello.
   ai WAV, nessun percorso cablato.
 - `reaper_lua/BreathClick_Main.lua` e `lib.lua`: nuovo pannello e nuovo motore
   di editing, non patch incrementali.
-- `editor/`: fuori scope per BreathClick Next (l'utente lavora in REAPER).
+- `editor/`: base per BreathClick Studio. Recuperabili `PeakCache`,
+  `WaveformView` (disegno, zoom, selezione, regioni, gain curve) e
+  `AudioPlayer` (waveOut); la shell `editor_window.*` è troppo accoppiata al
+  vecchio documento e va riscritta. Vedi Appendice A.4 dell'architettura.
 - `models/addestrato`, `models/base`: ritirati; nuovo modello generale +
   profili personali con validazione.
 - `installer/`, `scripts/build_installer_exe.ps1`: riscritti per un payload
@@ -282,7 +302,9 @@ del DSP sul modello.
 
 ### Archiviare (non cancellare)
 
-- editor standalone, VST3/estensione e SDK già in `da_eliminare`;
+- VST3/estensione e SDK già in `da_eliminare` (fuori perimetro);
+- vecchia shell `editor_window.*` se il refactor costa più della riscrittura,
+  conservando però waveform/player;
 - vecchi script Lua pericolosi (`Dimezza`, `Taglia`, `Pulisci` legacy);
 - vecchi documenti e pacchetti 3.0;
 - al momento del passaggio finale, il vecchio `core/cli/editor/reaper_lua`
