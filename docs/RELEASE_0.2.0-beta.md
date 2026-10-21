@@ -30,8 +30,12 @@ licenza e la garanzia di non modificare i sorgenti sono mantenuti.
   sessioni presenti, originali invariati.
 - `bc_studio_workflow`: 3 WAV importati, analizzati, approvati, esportati;
   WAV/report/piani/manifest presenti, originali invariati.
+- Prova aggiuntiva su **10 WAV**: 10 uscite, 10 report, manifest con 10 file,
+  originali invariati e lista GUI con 10 righe.
 - `bc_studio_edit_engine`: crossfade con overlap e contabilità campioni.
-- Pacchetto estratto: `selftest` e avvio GUI.
+- Scorciatoia `A` verificata sulla GUI: selezione di tutti gli eventi,
+  approvazione di gruppo e stato `3/3`.
+- Pacchetto estratto: `selftest`, workflow e lista GUI verificati.
 
 ## Limiti
 
