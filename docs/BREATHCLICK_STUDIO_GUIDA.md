@@ -128,7 +128,9 @@ Su copie isolate di `materiale_flat` (cartella di lavoro
 La “verità di riferimento” viene dall'audit, non è una verità completa; i
 numeri non sono precision/recall. La fusione è conservativa: un candidato solo-DSP entra solo se Respiro-en ha
 una probabilità minima nello stesso intervallo; sul 1919 il parlato a
-00:10.036 non è più incluso.
+00:10.036 non è più incluso. Su 2209 il segmento intorno a 35,424 s resta un
+candidato AI/fusione: nell'A/B automatico viene attenuato, ma la revisione può
+rifiutarlo; non è una verità e non viene usato per addestrare.
 
 Su 1919, con attenuazione −12 dB e fade 15 ms, i tre eventi DSP misurano
 −12,00 dB al centro e 0,000 dB di scostamento fuori dagli intervalli.
