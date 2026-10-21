@@ -58,6 +58,14 @@ del modello; verificare sempre gli hash in `manifest_respiro-en.json`:
 Senza il modello il programma resta utilizzabile con il rilevatore DSP; le
 funzioni neurali/fusione richiedono i file ONNX.
 
+## Profili modello per i test dell'editor
+
+`editor_profili` usa i profili `models/base` e `models/esempio_trattato`,
+inclusi nel checkout pubblico. Il profilo `models/addestrato` e il suo
+`pesi.json` sono dati protetti e non vengono pubblicati: il test non deve
+dipendere da quel profilo. Se una copia locale include `addestrato/pesi.json`,
+il profilo aggiuntivo può comparire senza modificare il test.
+
 ## 3. Configurazione e build
 
 Dalla radice del checkout:
