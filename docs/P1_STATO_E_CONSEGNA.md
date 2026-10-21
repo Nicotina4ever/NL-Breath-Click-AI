@@ -31,7 +31,7 @@ reaper/
   bcnext_edit.lua              piano read-only, preflight, undo, rollback, idempotenza
   tests/
     mock_reaper.py             mock REAPER per Lupa/Lua 5.4
-    test_p1.py                 11 scenari automatici
+    test_p1.py                 12 scenari automatici
     P1_REAPER_TEST.lua         collaudo REAPER (progetto sintetico, render RMS)
     P1_Probe_TakeEnvelope.lua  sonda diagnostica take/track envelope
     media/                     WAV sintetici (non audio utente)
@@ -44,7 +44,7 @@ docs/
 
 ## 3. Test automatici
 
-`reaper/tests/test_p1.py` (Lupa/Lua 5.4, mock REAPER): **11/11 PASS**.
+`reaper/tests/test_p1.py` (Lupa/Lua 5.4, mock REAPER): **12/12 PASS**.
 
 | test | copre |
 |---|---|
@@ -57,6 +57,7 @@ docs/
 | G | rate/MIDI, fade 0, fade al bordo, take offset, take multiple |
 | IDENT | take attiva cambiata e proprietario envelope verificati |
 | READ | il piano non scrive punti, selezione, Undo o journal |
+| STATIC | controllo statico dello script REAPER (RMS relativo, track nuova, report timestamp, guardie) |
 | RESTORE | selezione, traccia e focus ripristinati dopo azione fallita |
 | TRACK | track engine applica/annulla e rifiuta item sovrapposti |
 
@@ -163,7 +164,7 @@ l'ascolto.
 
 P1 è consegnato quando:
 
-1. `test_p1.py` passa 11/11;
+1. `test_p1.py` passa 12/12;
 2. il report REAPER ha `ESITO=COMPLETATO` e `FALLITI=0`, con `RMS_DELTA_DB`
    vicino a −12, Undo e seconda traccia verificati;
 3. l'utente ascolta le transizioni su un progetto duplicato e conferma che non

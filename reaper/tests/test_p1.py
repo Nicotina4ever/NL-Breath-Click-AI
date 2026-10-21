@@ -474,13 +474,32 @@ def test_restore(h):
     return "Restore: selezione, traccia e focus ripristinati dopo azione fallita"
 
 
+
+def test_script_contract(h):
+    """Regressione statica sui difetti dell'audit nello script REAPER."""
+    percorso = os.path.join(os.path.dirname(__file__), "P1_REAPER_TEST.lua")
+    with open(percorso, encoding="utf-8") as f:
+        script = f.read()
+    assert "RMS_DELTA_DB" in script, "manca la misura RMS relativa"
+    assert "-32" not in script, "valore RMS assoluto errato ancora presente"
+    assert "RENDER_BOUNDSFLAG" in script, "render senza bounds espliciti"
+    assert "P1_REAPER_REPORT_%s.txt" in script, "report non timestampato"
+    assert "InsertTrackAtIndex(n, true)" in script, "inserimento track non esplicito"
+    assert "GetTrack(0, n)" in script, "track engine non usa la traccia nuova"
+    assert "IsProjectDirty" in script, "manca guardia progetto modificato"
+    assert "F_UNDO_ESTRANEO" in script, "manca test Undo estraneo"
+    assert "A_ITEM_NON_MOSSI" in script, "manca verifica item non mossi"
+    return "Static: script REAPER corretto per RMS, track, report e guardie"
+
+
 def main():
     h = Harness()
     test = [
         ("A", test_a), ("B", test_b), ("C", test_c), ("D", test_d),
         ("E", test_e), ("F", test_f), ("G", test_g),
         ("IDENT", test_identity), ("READ", test_readonly),
-        ("RESTORE", test_restore), ("TRACK", test_track),
+        ("RESTORE", test_restore), ("STATIC", test_script_contract),
+        ("TRACK", test_track),
     ]
     falliti = []
     for nome, funzione in test:

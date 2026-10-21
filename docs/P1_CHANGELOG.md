@@ -46,7 +46,7 @@ Correzioni audit: commit `ada7147`.
 
 ## Verifiche
 
-- `test_p1.py`: **11/11 PASS** (mock, Lua 5.4).
+- `test_p1.py`: **12/12 PASS** (mock, Lua 5.4).
 - `P1_PROBE_REPORT.txt`: chunk take/track non funzionante; azione 40406 track
   funzionante; 40693 identificata.
 - Test REAPER completo: **da eseguire** (report
