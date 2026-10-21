@@ -1,6 +1,7 @@
 # P1 — Changelog dei file
 
-Branch `next`. Commit: `git log --oneline --grep "P1"`.
+Branch `next`. Commit P1: `6871471` ("P1: motore editing REAPER sicuro,
+envelope take/track, pannello e test").
 
 ## Nuovi
 
