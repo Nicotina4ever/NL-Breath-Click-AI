@@ -122,4 +122,5 @@ fase. Il vecchio `reaper_lua/` è nell’archivio esterno.
 - [Conformità WAV/BWF](docs/WAV_COMPLIANCE_2026-10-21.md)
 - [Fusione](docs/FUSION_REPORT_2026-10-21.md)
 - [Raccordi](docs/TRANSITION_REPORT_2026-10-21.md)
+- [Riordino del workspace](docs/RIORDINO_2026-10-21.md)
 - [Stato progetto](STATO_PROGETTO.md)

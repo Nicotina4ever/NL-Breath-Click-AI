@@ -39,10 +39,10 @@ Nessuna soglia modificata; report di sola osservazione, non un tuning.
 
 Su queste quattro copie la fusione conservativa non ha accettato alcun
 contributo esclusivo del DSP: i render AI e fusione sono byte-identici.
-La fusione quindi **non e' superiore ad AI** su questo materiale e non va
-presentata come tale. Resta una modalita sperimentale, con provenienza
-tracciata per evento e motivo di esclusione; la decisione editoriale resta
-dell'utente. Non sono state cambiate soglie per forzare un contributo.
+La fusione **non e' superiore ad AI** su questo materiale e non va presentata
+come tale. Resta sperimentale, con provenienza tracciata per evento e motivo
+di esclusione; la decisione editoriale resta dell'utente. Non sono state
+cambiate soglie per forzare un contributo.
 
 La valutazione sulle finestre annotate (2209/1921/1922) e' indicativa: i
 confini dell'annotazione non coincidono necessariamente con quelli del

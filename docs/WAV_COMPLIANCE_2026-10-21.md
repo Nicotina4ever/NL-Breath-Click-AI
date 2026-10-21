@@ -1,23 +1,18 @@
-# Conformita' WAV/BWF — 21/10/2026
+# Conformita' RIFF/WAV e BWF
 
-Test con parser RIFF rigoroso su tutti i WAV revisionati (14 file):
+Parser rigoroso: RIFF size, padding fisico per chunk dispari, ordine chunk.
 
-- RIFF size == dimensione file - 8.
-- Ogni chunk dispari ha il byte fisico di padding.
-- Il chunk `data` PCM24 mono ha dimensione dispari ed e' seguito dal padding.
-- L'ordine dei chunk e' preservato: `fmt `, `bext`, `junk`, `data`.
-- Il file Attenua 1919 ha 2.961.688 byte, esattamente come il sorgente; prima
-  mancava il byte finale, ora il padding e' presente.
-- `bext` e `junk` sono copiati byte per byte.
-- Il `bext` conserva il TimeReference originale; non viene rimappato dopo
-  Taglia/Dimezza e il report lo dichiara.
-- Chunk con riferimenti campione (`cue `, `smpl`, `inst`, `PEAK`) non vengono
-  ricopiati ciecamente: sono scartati e riportati in `wav_chunks` nel report
-  `.edit.json` con il motivo.
-- Il chunk `JUNK` non temporale viene preservato.
-
-Test automatico: `standalone/tests/test_studio_pipeline.py` (PCM16 mono,
-PCM24 mono con padding, PCM24 stereo, float32 stereo) e
-`standalone/tests/test_edit_engine.py` (bext + junk + cue scartato, parser
-rigoroso). Report dati: `docs/WAV_COMPLIANCE_2026-10-21.json`.
-
+- 1919_reviewed_attenuate.wav: 2961688 byte, chunk ['fmt ', 'bext', 'junk', 'data'], data 2960997, padding=True.
+- 1919_reviewed_cut.wav: 2925400 byte, chunk ['fmt ', 'bext', 'junk', 'data'], data 2924709, padding=True.
+- 1919_reviewed_halve.wav: 2943544 byte, chunk ['fmt ', 'bext', 'junk', 'data'], data 2942853, padding=True.
+- 01-261013_2209_reviewed_attenuate.wav: 11726104 byte, chunk ['fmt ', 'bext', 'junk', 'data'], data 11725413, padding=True.
+- 01-261013_2209_reviewed_cut.wav: 10483384 byte, chunk ['fmt ', 'bext', 'junk', 'data'], data 10482693, padding=True.
+- 01-261013_2209_reviewed_halve.wav: 11104744 byte, chunk ['fmt ', 'bext', 'junk', 'data'], data 11104053, padding=True.
+- 1919_A_originale.wav: 2961688 byte, chunk ['fmt ', 'bext', 'junk', 'data'], data 2960997, padding=True.
+- 1919_B_attenua.wav: 2961688 byte, chunk ['fmt ', 'bext', 'junk', 'data'], data 2960997, padding=True.
+- 1919_B_dimezza.wav: 2943544 byte, chunk ['fmt ', 'bext', 'junk', 'data'], data 2942853, padding=True.
+- 1919_B_taglia.wav: 2925400 byte, chunk ['fmt ', 'bext', 'junk', 'data'], data 2924709, padding=True.
+- 2209_A_originale.wav: 11726104 byte, chunk ['fmt ', 'bext', 'junk', 'data'], data 11725413, padding=True.
+- 2209_B_attenua.wav: 11726104 byte, chunk ['fmt ', 'bext', 'junk', 'data'], data 11725413, padding=True.
+- 2209_B_dimezza.wav: 11104744 byte, chunk ['fmt ', 'bext', 'junk', 'data'], data 11104053, padding=True.
+- 2209_B_taglia.wav: 10483384 byte, chunk ['fmt ', 'bext', 'junk', 'data'], data 10482693, padding=True.

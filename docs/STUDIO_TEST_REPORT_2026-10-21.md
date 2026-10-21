@@ -200,3 +200,24 @@ disponibili, senza modificare soglie.
 - `bext` conserva il TimeReference originale, non rimappato dopo i tagli.
 - Nessun installer, nessun test su macchina pulita.
 - REAPER P1 resta congelato; nessuna modifica o apertura.
+
+
+## Separazione decisione / classificazione / training
+
+I piani revisionati non usano piu' `state = confirmed/rejected` come se fosse
+una classificazione. Contengono:
+
+- `approved`: decisione editoriale;
+- `state`/`classification`: proposta del rilevatore;
+- `decision_source = review_harness`: approvazione/rifiuto automatico del test;
+- `training_eligible = false`: nessuna etichetta di training.
+
+Il rifiuto 2209 a 35,424 s e' una scelta dimostrativa: il segmento era stato
+giudicato tollerabile all'ascolto, non definitivamente falso. La stessa cautela
+vale per il 1919 a 10,036 s.
+
+## Riordino 21/10/2026
+
+Il repository attivo e' stato ripulito; legacy, build superate, vecchi ZIP e
+report sono nell'archivio esterno `da eliminare/BreathClick/2026-10-21_193323`
+con manifest e hash. Dettagli in `docs/RIORDINO_2026-10-21.md`.

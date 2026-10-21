@@ -55,6 +55,21 @@ Semantica esatta (sample rate SR):
 La GUI offre 25%, 50%, 75% e un valore libero. Le tre modalita' sono
 applicabili al singolo evento o a tutti gli eventi selezionati.
 
+### Decisione, classificazione, training
+
+Sono tre concetti separati e non vanno confusi:
+
+- `approved` = decisione editoriale dell'utente sull'intervento audio;
+- `state`/`classification` = cosa ha proposto il rilevatore;
+- `decision_source` = `user`, `review_harness` o `automatic`;
+- `training_eligible` = idoneità a un dataset di training.
+
+Il comando `review` (e i suoi A/B) è un test: imposta
+`decision_source = review_harness` e `training_eligible = false`. Non
+trasforma le approvazioni simulate in etichette umane. Il rifiuto 2209 a
+35,424 s e quello 1919 a 10,036 s sono scelte dimostrative, non verità
+definitive; il 2209 era tollerabile all'ascolto.
+
 Il piano è versionato (`schema: 2`) e contiene eventi approvati, intervalli
 originali, modalità, percentuale, fade, durata eliminata e marker/regioni
 simulati. La **TimeMap** descrive la corrispondenza originale → editato.
