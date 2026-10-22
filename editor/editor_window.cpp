@@ -564,12 +564,22 @@ void EditorWindow::createChildren() {
 
     view_.create(window_, kIdWaveform, instance_);
     createFileListPanel();
+    createRegionPanel();
+    createTooltips();
 
     // La vista notifica la finestra quando cambia qualcosa che va riflesso
     // nella barra di stato o nel titolo.
     view_.onSelectionChanged = [this]() { updateStatusBar(); updateCommandState(); };
-    view_.onRegionSelected = [this](int) { updateStatusBar(); updateCommandState(); };
-    view_.onRegionChanged = [this](int) { markDocumentChanged(false); updateStatusBar(); };
+    view_.onRegionSelected = [this](int) {
+        refreshRegionPanel(true);
+        updateStatusBar();
+        updateCommandState();
+    };
+    view_.onRegionChanged = [this](int) {
+        refreshRegionPanel(true);
+        markDocumentChanged(false);
+        updateStatusBar();
+    };
     view_.onCursorMoved = [this](int64_t frame) {
         view_.setPlayhead(frame);
         updateStatusBar();
@@ -611,8 +621,8 @@ void EditorWindow::createMenus() {
         {MF_STRING, EditorCommand::kProjectRecover, L"Riprendi autosalvataggio"},
         {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kProjectAnalyzeAll, L"Analizza tutti i file"},
-        {MF_STRING, EditorCommand::kProjectMarkReviewed, L"Segna file attivo come revisionato"},
-        {MF_STRING, EditorCommand::kProjectApproveAllFiles, L"Approva tutti gli eventi di tutti i file"},
+        {MF_STRING, EditorCommand::kProjectMarkReviewed, L"Reimposta inclusi tutti gli eventi del file"},
+        {MF_STRING, EditorCommand::kProjectApproveAllFiles, L"Includi tutti gli eventi di tutti i file"},
         {MF_STRING, EditorCommand::kProjectExportAll, L"Elabora ed esporta tutti i file..."},
         {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kProjectPreviousFile, L"File precedente\tCtrl+PagSu"},
@@ -626,7 +636,7 @@ void EditorWindow::createMenus() {
         {MF_STRING, EditorCommand::kEditDeselect, L"Deseleziona\tEsc"},
         {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kEditCut, L"Taglia (togli e richiudi)\tCtrl+X"},
-        {MF_STRING, EditorCommand::kEditDeleteSelection, L"Elimina selezione\tCanc"},
+        {MF_STRING, EditorCommand::kEditDeleteSelection, L"Escludi evento / elimina selezione audio\tCanc"},
         {MF_STRING, EditorCommand::kEditSilenceSelection, L"Silenzia selezione"},
         {MF_STRING, EditorCommand::kEditCropToSelection, L"Ritaglia sulla selezione"},
         {MF_STRING, EditorCommand::kEditInsertSilence, L"Inserisci silenzio (0,5 s)"}};
@@ -650,19 +660,23 @@ void EditorWindow::createMenus() {
 
     const MenuEntry regionEntries[] = {
         {MF_STRING, EditorCommand::kRegionAddAtSelection, L"Aggiungi regione sulla selezione"},
-        {MF_STRING, EditorCommand::kRegionConfirm, L"Conferma respiro"},
-        {MF_STRING, EditorCommand::kRegionReject, L"Rifiuta respiro"},
+        {MF_STRING, EditorCommand::kRegionConfirm, L"Includi evento"},
+        {MF_STRING, EditorCommand::kRegionReject, L"Escludi evento (resta nel progetto)"},
         {MF_STRING, EditorCommand::kRegionAudition, L"Ascolta l'evento selezionato"},
         {MF_STRING, EditorCommand::kRegionNext, L"Evento successivo"},
         {MF_STRING, EditorCommand::kRegionPrevious, L"Evento precedente"},
         {MF_STRING, EditorCommand::kRegionSelectAll, L"Seleziona tutti gli eventi"},
         {MF_STRING, EditorCommand::kRegionClearSelection, L"Deseleziona eventi"},
-        {MF_STRING, EditorCommand::kRegionApproveAll, L"Approva tutti i proposti"},
-        {MF_STRING, EditorCommand::kRegionRejectAll, L"Rifiuta tutti i proposti"},
+        {MF_STRING, EditorCommand::kRegionApproveAll, L"Includi tutti gli eventi"},
+        {MF_STRING, EditorCommand::kRegionRejectAll, L"Escludi tutti gli eventi"},
         {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kRegionModeAttenuate, L"Modalita': Attenua"},
         {MF_STRING, EditorCommand::kRegionModeCut, L"Modalita': Taglia"},
         {MF_STRING, EditorCommand::kRegionModeHalve, L"Modalita': Dimezza"},
+        {MF_SEPARATOR, 0, nullptr},
+        {MF_STRING, EditorCommand::kRegionGlobalAttenuate, L"Modalita' globale: Attenua tutti gli inclusi"},
+        {MF_STRING, EditorCommand::kRegionGlobalCut, L"Modalita' globale: Taglia tutti gli inclusi"},
+        {MF_STRING, EditorCommand::kRegionGlobalHalve, L"Modalita' globale: Dimezza tutti gli inclusi"},
         {MF_STRING, EditorCommand::kRegionKeepFraction, L"Percentuale conservata (Dimezza)..."},
         {MF_STRING, EditorCommand::kRegionKeep25, L"Dimezza: conserva 25%"},
         {MF_STRING, EditorCommand::kRegionKeep50, L"Dimezza: conserva 50%"},
@@ -671,8 +685,8 @@ void EditorWindow::createMenus() {
         {MF_STRING, EditorCommand::kRegionMargin10, L"Margine sicurezza: 10 ms"},
         {MF_STRING, EditorCommand::kRegionMargin20, L"Margine sicurezza: 20 ms"},
         {MF_SEPARATOR, 0, nullptr},
-        {MF_STRING, EditorCommand::kRegionDelete, L"Elimina regione"},
-        {MF_STRING, EditorCommand::kRegionToggleEnabled, L"Attiva / disattiva regione"},
+        {MF_STRING, EditorCommand::kRegionDelete, L"Elimina definitivamente la regione"},
+        {MF_STRING, EditorCommand::kRegionToggleEnabled, L"Includi / escludi regione"},
         {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kRegionSetBreath, L"Tipo: respiro"},
         {MF_STRING, EditorCommand::kRegionSetClick, L"Tipo: click"},
@@ -699,7 +713,9 @@ void EditorWindow::createMenus() {
         {MF_STRING, EditorCommand::kTransportStop, L"Ferma"},
         {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kGoToStart, L"Vai all'inizio\tHome"},
-        {MF_STRING, EditorCommand::kGoToEnd, L"Vai alla fine\tFine"}};
+        {MF_STRING, EditorCommand::kGoToEnd, L"Vai alla fine\tFine"},
+        {MF_STRING, EditorCommand::kGoToSelectedRegion, L"Vai al respiro selezionato\tG"},
+        {MF_STRING, EditorCommand::kViewVerticalReset, L"Ripristina ampiezza 1x"}};
 
     const MenuEntry fadeEntries[] = {
         {MF_STRING, EditorCommand::kFadeSet, L"Applica fade di ingresso e uscita (50 ms)"},
@@ -787,12 +803,19 @@ void EditorWindow::layoutChildren() {
     MoveWindow(gainSlider_, gainLeft, 18, 340, 22, TRUE);
 
     const int waveTop = kToolbarHeight;
-    const int waveHeight = std::max(40, height - kToolbarHeight - kStatusHeight);
+    const int waveHeight = std::max(40, height - kToolbarHeight - kStatusHeight - kLegendHeight);
     layoutFileListPanel();
+    layoutRegionPanel();
     RECT listRect = {};
     int listWidth = 0;
     if (fileList_ && GetWindowRect(fileList_, &listRect)) listWidth = listRect.right - listRect.left;
-    MoveWindow(view_.handle(), listWidth, waveTop, std::max(80, width - listWidth), waveHeight, TRUE);
+    int panelWidth = 0;
+    if (regionPanel_) {
+        RECT panelRect = {};
+        if (GetWindowRect(regionPanel_, &panelRect)) panelWidth = panelRect.right - panelRect.left;
+    }
+    MoveWindow(view_.handle(), listWidth, waveTop,
+               std::max(80, width - listWidth - panelWidth), waveHeight, TRUE);
     MoveWindow(statusBar_, 8, height - kStatusHeight + 2, std::max(100, width - 16), 18, TRUE);
 }
 
@@ -839,6 +862,7 @@ int EditorWindow::runMessageLoop() {
         {FVIRTKEY, 'L', EditorCommand::kRegionAudition},
         {FVIRTKEY, 'N', EditorCommand::kRegionNext},
         {FVIRTKEY, 'P', EditorCommand::kRegionPrevious},
+        {FVIRTKEY, 'G', EditorCommand::kGoToSelectedRegion},
     };
 
     HACCEL tabella = CreateAcceleratorTableW(
@@ -892,9 +916,41 @@ LRESULT EditorWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
             onCommand(static_cast<int>(LOWORD(wParam)));
             return 0;
 
+        case WM_KEYDOWN: {
+            // Fallback per quando il messaggio arriva direttamente alla
+            // finestra (per esempio dopo un clic su un pulsante): i comandi di
+            // revisione devono funzionare senza dipendere dal controllo che ha
+            // il fuoco.
+            const bool control = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+            if (!control) {
+                if (wParam == VK_DELETE && view_.selectedRegion() >= 0) {
+                    commandDeleteSelection();
+                    return 0;
+                }
+                if (wParam == 'A') { commandRegionDecision(true); return 0; }
+                if (wParam == 'R') { commandRegionDecision(false); return 0; }
+                if (wParam == 'L') { commandAuditionRegion(); return 0; }
+                if (wParam == 'N') { commandRegionStep(1); return 0; }
+                if (wParam == 'P') { commandRegionStep(-1); return 0; }
+            }
+            break;
+        }
+
         case WM_HSCROLL:
             // Il cursore del guadagno manda WM_HSCROLL al genitore, non
             // WM_COMMAND. Si traduce in un comando per avere un solo percorso.
+            if (reinterpret_cast<HWND>(lParam) == verticalZoomSlider_) {
+                static constexpr double levels[] = {1.0, 2.0, 4.0, 8.0};
+                const int position = static_cast<int>(SendMessageW(verticalZoomSlider_, TBM_GETPOS, 0, 0));
+                const int index = std::max(0, std::min(3, position));
+                view_.setVerticalZoom(levels[index]);
+                if (verticalZoomValue_) {
+                    wchar_t label[16] = {};
+                    swprintf(label, 16, L"%.0fx", levels[index]);
+                    SetWindowTextW(verticalZoomValue_, label);
+                }
+                return 0;
+            }
             if (reinterpret_cast<HWND>(lParam) == gainSlider_) {
                 const int posizione =
                     static_cast<int>(SendMessageW(gainSlider_, TBM_GETPOS, 0, 0));
@@ -1054,14 +1110,17 @@ void EditorWindow::updateStatusBar() {
     testo += "  |  " + std::to_string(respiri) + " respiri, " +
              std::to_string(click) + " click";
     if (studioMode_) {
-        int approvati = 0;
+        int inclusi = 0;
+        int esclusi = 0;
         int applicati = 0;
         for (const EditRegion& regione : document_.regions()) {
-            if (regione.approved) ++approvati;
+            if (regione.enabled && regione.approved) ++inclusi;
+            else ++esclusi;
             if (regione.applied) ++applicati;
         }
-        testo += "  |  approvati: " + std::to_string(approvati) + "/" +
-                 std::to_string(document_.regions().size());
+        testo += "  |  inclusi: " + std::to_string(inclusi) + "/" +
+                 std::to_string(document_.regions().size()) +
+                 "  |  esclusi: " + std::to_string(esclusi);
         if (applicati > 0) {
             testo += "  |  applicati: " + std::to_string(applicati);
         }
@@ -1076,7 +1135,7 @@ void EditorWindow::updateStatusBar() {
                 snprintf(percent, sizeof(percent), " %.0f%%", regione.keepFraction * 100.0);
                 testo += percent;
             }
-            testo += regione.approved ? " (approvato)" : " (da approvare)";
+            testo += (regione.enabled && regione.approved) ? " (incluso)" : " (escluso)";
         }
     }
 
@@ -1124,6 +1183,7 @@ void EditorWindow::markDocumentChanged(bool rebuildPeaks) {
     documentDirty_ = true;
     projectDirty_ = true;
     if (fileList_) refreshTrackStatus();
+    refreshRegionPanel();
     renderPending_ = true;
     view_.refreshDocument(rebuildPeaks);
     updateTitle();
@@ -1275,6 +1335,8 @@ void EditorWindow::onCommand(int commandId) {
         case EditorCommand::kProjectExportAll: commandProjectExportAll(); break;
         case EditorCommand::kProjectPreviousFile: commandProjectNextFile(-1); break;
         case EditorCommand::kProjectNextFile: commandProjectNextFile(1); break;
+        case EditorCommand::kGoToSelectedRegion: commandGoToSelectedRegion(); break;
+        case EditorCommand::kViewVerticalReset: commandVerticalZoomReset(); break;
 
         // --- tracce -------------------------------------------------------
         case EditorCommand::kTrackClose: closeActiveTrack(); break;
@@ -1339,6 +1401,10 @@ void EditorWindow::onCommand(int commandId) {
         case EditorCommand::kRegionModeAttenuate: commandRegionMode(0); break;
         case EditorCommand::kRegionModeCut: commandRegionMode(1); break;
         case EditorCommand::kRegionModeHalve: commandRegionMode(2); break;
+        case EditorCommand::kRegionGlobalAttenuate: commandRegionGlobalMode(0); break;
+        case EditorCommand::kRegionGlobalCut: commandRegionGlobalMode(1); break;
+        case EditorCommand::kRegionGlobalHalve: commandRegionGlobalMode(2); break;
+        case EditorCommand::kRegionEditBounds: commandRegionEditBounds(); break;
         case EditorCommand::kRegionKeepFraction: commandRegionKeepFraction(); break;
         case EditorCommand::kRegionKeep25: commandRegionKeepPreset(0.25); break;
         case EditorCommand::kRegionKeep50: commandRegionKeepPreset(0.50); break;
@@ -1677,6 +1743,7 @@ void EditorWindow::refreshActiveTrack() {
     updateStatusBar();
     updateCommandState();
     rebuildFileList();
+    refreshRegionPanel(true);
     renderIfNeeded(true);
 }
 
@@ -1891,6 +1958,22 @@ bool EditorWindow::openSessionFile(const std::string& path) {
     if (!document_.isLoaded() || document_.sourcePath() != session.sourcePath) {
         if (!loadFile(session.sourcePath)) return false;
     }
+    // Aprire una sessione da zero deve creare anche la riga nel progetto:
+    // altrimenti il pannello resta vuoto e l'esportazione di progetto non
+    // trova alcuna traccia.
+    if (activeTrack_ < 0) {
+        tracks_.push_back(AudioDocument{});
+        trackNames_.push_back(document_.displayName());
+        trackPaths_.push_back(document_.sourcePath());
+        trackStatus_.push_back("analizzato");
+        trackSessionRelative_.push_back({});
+        trackOutputPaths_.push_back({});
+        trackAnalyzed_.push_back(true);
+        trackReviewed_.push_back(false);
+        trackExported_.push_back(false);
+        trackErrors_.push_back({});
+        activeTrack_ = 0;
+    }
     applySessionTo(&document_, session);
     editSettings_.breathReductionDb = session.reductionDb;
     editFadeMs_ = session.fadeMs;
@@ -1997,14 +2080,17 @@ bool EditorWindow::buildEditPlan(studio::EditPlan* plan, std::string* error) {
     plan->events.clear();
     plan->markers.clear();
     for (const EditRegion& region : document_.regions()) {
-        if (!region.approved) continue;
+        // L'inclusione e' il flag di piano; non richiede una conferma
+        // individuale. Un evento escluso resta nel documento ma non entra qui.
+        if (!region.enabled || !region.approved) continue;
         studio::Event event;
         event.startSample = region.startSample;
         event.endSample = region.endSample;
         event.score = region.score;
         event.enabled = true;
         event.approved = true;
-        event.state = region.fromDetection ? "confirmed" : "manual";
+        event.state = region.trainingEligible ? "confirmed"
+                     : (region.fromDetection ? "proposed" : "manual");
         event.mode = static_cast<studio::EditMode>(
             std::max(0, std::min(2, region.editMode)));
         event.keepFraction = region.keepFraction;
@@ -2016,7 +2102,7 @@ bool EditorWindow::buildEditPlan(studio::EditPlan* plan, std::string* error) {
         plan->events.push_back(event);
     }
     if (plan->events.empty()) {
-        if (error) *error = "nessun intervento approvato";
+        if (error) *error = "nessun evento incluso";
         return false;
     }
     return true;
@@ -2030,21 +2116,49 @@ void EditorWindow::commandRegionMode(int mode) {
         return;
     }
     int changed = 0;
-    int skipped = 0;
+    int pending = 0;
     for (int index : indices) {
         if (index < 0 || index >= static_cast<int>(document_.regions().size())) continue;
         EditRegion region = document_.regions()[static_cast<size_t>(index)];
-        if (mode != 0 && !region.approved) { ++skipped; continue; }
+        // La modalita' si puo' assegnare anche a un evento escluso: viene
+        // conservata e sara' applicata quando l'evento verra' reincluso.
         region.editMode = std::max(0, std::min(2, mode));
         document_.updateRegion(index, region);
+        if (!region.enabled || !region.approved) ++pending;
         ++changed;
     }
     hasPreview_ = false;
     view_.refreshDocument(false);
+    refreshRegionPanel();
+    const char* names[] = {"Attenua", "Taglia", "Dimezza"};
+    char message[160] = {};
+    std::snprintf(message, sizeof(message),
+                  "modalita' %s su %d eventi%s",
+                  names[std::max(0, std::min(2, mode))], changed,
+                  pending > 0 ? " (esclusi dal piano; modalita conservata)" : "");
+    setStatusMessage(message);
+    markDocumentChanged(false);
+}
+
+void EditorWindow::commandRegionGlobalMode(int mode) {
+    if (!document_.isLoaded()) return;
+    defaultEditMode_ = std::max(0, std::min(2, mode));
+    int changed = 0;
+    for (size_t i = 0; i < document_.regions().size(); ++i) {
+        EditRegion region = document_.regions()[i];
+        if (!region.enabled || !region.approved) continue; // le eccezioni restano
+        region.editMode = defaultEditMode_;
+        document_.updateRegion(static_cast<int>(i), region);
+        ++changed;
+    }
+    hasPreview_ = false;
+    view_.refreshDocument(false);
+    refreshRegionPanel();
     const char* names[] = {"Attenua", "Taglia", "Dimezza"};
     char message[128] = {};
-    std::snprintf(message, sizeof(message), "modalita' %s su %d eventi (%d non approvati)",
-                  names[std::max(0, std::min(2, mode))], changed, skipped);
+    std::snprintf(message, sizeof(message),
+                  "modalita' globale %s applicata a %d eventi inclusi",
+                  names[defaultEditMode_], changed);
     setStatusMessage(message);
     markDocumentChanged(false);
 }
@@ -2208,6 +2322,11 @@ void EditorWindow::commandApplyPreview() {
     if (!pathError && sourceAbs == outputAbs) {
         MessageBoxW(window_, L"Il file di uscita non puo' essere l'originale.",
                     L"BreathClick Studio", MB_OK | MB_ICONERROR);
+        return;
+    }
+    const std::wstring summary = toWide(globalEditSummary(false));
+    if (MessageBoxW(window_, summary.c_str(), L"BreathClick Studio - riepilogo",
+                    MB_YESNO | MB_ICONQUESTION) != IDYES) {
         return;
     }
     std::string error;
@@ -2430,6 +2549,13 @@ void EditorWindow::commandRedo() {
 }
 
 void EditorWindow::commandDeleteSelection() {
+    // Canc su un evento lo ESCLUDE dal piano, senza toglierlo dal documento:
+    // deve restare visibile e riattivabile. La rimozione definitiva e' nel
+    // menu contestuale "Elimina definitivamente".
+    if (view_.selectedRegion() >= 0) {
+        commandRegionDecision(false);
+        return;
+    }
     if (!view_.hasSelection()) return;
 
     player_.stop();
@@ -2541,37 +2667,48 @@ void EditorWindow::commandShowShortcuts() {
     static const wchar_t* testo =
         L"TASTI E SCORCIATOIE\n"
         L"\n"
-        L"  SELEZIONE E MODIFICA\n"
-        L"    Trascina sull'onda ....... seleziona un intervallo\n"
-        L"    Ctrl+A ................... seleziona tutto\n"
-        L"    Esc ...................... deseleziona\n"
-        L"    Canc ..................... elimina la selezione e chiude il buco\n"
-        L"    Ctrl+X ................... taglia (uguale, ma tiene i campioni)\n"
-        L"    Ctrl+Z ................... annulla\n"
-        L"    Ctrl+Y  o Ctrl+Shift+Z ... ripristina\n"
+        L"  EVENTI E CORREZIONI\n"
+        L"    Clic su una regione ........ seleziona l'evento\n"
+        L"    Trascina il centro ......... sposta l'evento, durata invariata\n"
+        L"    Trascina un bordo .......... modifica inizio o fine\n"
+        L"    Ctrl+clic .................. selezione multipla\n"
+        L"    N / P ...................... evento successivo / precedente\n"
+        L"    A / R ...................... includi / escludi evento o gruppo\n"
+        L"    Canc ....................... esclude l'evento (non lo elimina)\n"
+        L"    L .......................... ascolta il contesto\n"
+        L"    G .......................... vai al respiro selezionato\n"
+        L"    Ctrl+Z / Ctrl+Y ............ annulla / ripristina\n"
+        L"\n"
+        L"  PANNELLO CONTESTUALE\n"
+        L"    Includi / Escludi .......... stato dell'evento nel piano\n"
+        L"    Modifica confini... ........ inizio/fine numerici\n"
+        L"    Attenua / Taglia / Dimezza . modalita' dell'evento\n"
+        L"    Regioni -> Modalita' globale applica a tutti gli inclusi\n"
+        L"\n"
+        L"  ZOOM E VISTA\n"
+        L"    Rotella o Ctrl+rotella ..... zoom orizzontale sul puntatore\n"
+        L"    +  /  - .................... zoom orizzontale\n"
+        L"    Adatta ..................... torna alla vista completa\n"
+        L"    1x / 2x / 4x / 8x .......... ampiezza verticale (solo vista)\n"
+        L"    (l'ampiezza non cambia il guadagno audio)\n"
+        L"\n"
+        L"  FILE, ANALISI E PROGETTO\n"
+        L"    Ctrl+O ..................... apri file\n"
+        L"    Ctrl+Shift+O ............... apri cartella WAV\n"
+        L"    Ctrl+R o F5 ................ analizza il file\n"
+        L"    F2 ......................... impostazioni di rilevamento\n"
+        L"    Ctrl+S ..................... salva con nome\n"
+        L"    Ctrl+E ..................... esporta audio corretto\n"
+        L"    Ctrl+Shift+S ............... salva progetto\n"
+        L"    Ctrl+PagSu / Ctrl+PagGiu ... file precedente / successivo\n"
         L"\n"
         L"  ASCOLTO\n"
-        L"    Spazio ................... avvia / ferma\n"
-        L"    Home / Fine .............. inizio / fine\n"
-        L"    Clic sul righello ........ sposta la testina\n"
+        L"    Spazio ..................... avvia / ferma\n"
+        L"    Home / Fine ................ inizio / fine\n"
+        L"    Clic sul righello .......... sposta la testina\n"
         L"\n"
-        L"  FILE E ANALISI\n"
-        L"    Ctrl+O ................... apri\n"
-        L"    Ctrl+S ................... salva con nome\n"
-        L"    Ctrl+E ................... esporta audio corretto\n"
-        L"    Ctrl+R  o F5 ............. analizza\n"
-        L"    F2 ....................... impostazioni di rilevamento\n"
-        L"    Ctrl+Shift+E ............. esporta correzioni accanto al file\n"
-        L"    Ctrl+Shift+R ............. ricarica l'elenco dei modelli\n"
-        L"    Ctrl+Shift+B ............. torna al profilo base\n"
-        L"\n"
-        L"  REGIONI\n"
-        L"    Alt+trascina ............. sposta una regione o il suo bordo\n"
-        L"    (senza Alt il trascinamento seleziona sempre)\n"
-        L"\n"
-        L"  VISTA\n"
-        L"    +  /  - .................. ingrandisci / riduci\n"
-        L"    F1 ....................... questa legenda\n";
+        L"  AIUTO\n"
+        L"    F1 ......................... questa legenda\n";
 
     MessageBoxW(window_, testo, L"BreathClick - tasti e scorciatoie",
                 MB_OK | MB_ICONINFORMATION);
@@ -2627,7 +2764,7 @@ void EditorWindow::commandRegionToggleEnabled() {
 
     view_.refreshDocument(false);
     markDocumentChanged(false);
-    setStatusMessage(attiva ? "regione disattivata" : "regione attivata");
+    setStatusMessage(attiva ? "evento escluso (resta nel progetto)" : "evento incluso");
 }
 
 void EditorWindow::commandRegionSetKind(DetectionKind kind) {
@@ -2691,14 +2828,14 @@ void EditorWindow::commandRegionDecision(bool confirm) {
         region.trainingEligible = false;
         document_.updateRegion(index, region);
         document_.recordCorrection(region.kind, region.startSample, region.endSample,
-                                   confirm, confirm ? "conferma" : "rifiuto");
+                                   confirm, confirm ? "inclusione utente" : "esclusione utente");
         ++changed;
     }
     hasPreview_ = false;
     view_.refreshDocument(false);
     char message[96] = {};
     std::snprintf(message, sizeof(message), "%d eventi %s",
-                  changed, confirm ? "confermati" : "rifiutati");
+                  changed, confirm ? "inclusi" : "esclusi (restano nel progetto)");
     setStatusMessage(message);
     markDocumentChanged(false);
 }
@@ -2727,14 +2864,14 @@ void EditorWindow::commandRegionDecisionAll(bool approve) {
         region.trainingEligible = false;
         document_.updateRegion(static_cast<int>(i), region);
         document_.recordCorrection(region.kind, region.startSample, region.endSample,
-                                   approve, approve ? "conferma gruppo" : "rifiuto gruppo");
+                                   approve, approve ? "inclusione gruppo" : "esclusione gruppo");
         ++changed;
     }
     hasPreview_ = false;
     view_.refreshDocument(false);
     char message[96] = {};
     std::snprintf(message, sizeof(message), "%d eventi %s", changed,
-                  approve ? "approvati" : "rifiutati");
+                  approve ? "inclusi" : "esclusi");
     setStatusMessage(message);
     markDocumentChanged(false);
 }
@@ -2802,9 +2939,12 @@ void EditorWindow::commandRegionAddAtSelection() {
     regione.startSample = view_.selectionStart();
     regione.endSample = view_.selectionEnd();
     regione.reductionDb = editSettings_.breathReductionDb;
-    regione.fromDetection = false;   // creata dall'utente: e' un'etichetta
-    regione.approved = false;
-    regione.enabled = false;
+    regione.fromDetection = false;   // aggiunta manuale, non label di training
+    regione.approved = true;          // inclusa subito nel piano
+    regione.enabled = true;
+    regione.decisionSource = "user";
+    regione.trainingEligible = false;
+    regione.editMode = defaultEditMode_;
     regione.fadeMs = editFadeMs_;
 
     const int indice = document_.addRegion(regione);
@@ -2821,13 +2961,25 @@ void EditorWindow::commandRegionAddAtSelection() {
 // ===========================================================================
 void EditorWindow::commandZoomIn() {
     if (!document_.isLoaded()) return;
-    view_.zoomAround(0.5, view_.hasSelection() ? view_.selectionStart() : view_.playhead());
+    int64_t anchor = view_.hasSelection() ? view_.selectionStart() : view_.playhead();
+    const int region = view_.selectedRegion();
+    if (region >= 0 && region < static_cast<int>(document_.regions().size())) {
+        const EditRegion& r = document_.regions()[static_cast<size_t>(region)];
+        anchor = (r.startSample + r.endSample) / 2;
+    }
+    view_.zoomAround(0.5, anchor);
     updateStatusBar();
 }
 
 void EditorWindow::commandZoomOut() {
     if (!document_.isLoaded()) return;
-    view_.zoomAround(2.0, view_.hasSelection() ? view_.selectionStart() : view_.playhead());
+    int64_t anchor = view_.hasSelection() ? view_.selectionStart() : view_.playhead();
+    const int region = view_.selectedRegion();
+    if (region >= 0 && region < static_cast<int>(document_.regions().size())) {
+        const EditRegion& r = document_.regions()[static_cast<size_t>(region)];
+        anchor = (r.startSample + r.endSample) / 2;
+    }
+    view_.zoomAround(2.0, anchor);
     updateStatusBar();
 }
 

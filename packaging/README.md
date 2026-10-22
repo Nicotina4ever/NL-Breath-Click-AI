@@ -42,13 +42,13 @@ SHA256SUMS.txt                 hash del pacchetto (fornito accanto allo ZIP)
 ## Flusso consigliato
 
 ```text
-Apri cartella
-  -> Analizza tutti
-  -> Revisiona con N/P/L/A/R
-  -> Scegli Attenua / Taglia / Dimezza
-  -> Anteprima
+Apri cartella (dialogo moderno di Windows)
+  -> Analizza tutti (tutti gli eventi restano inclusi)
+  -> Correggi solo le eccezioni con Canc/A, mouse, pannello contestuale
+  -> Scegli Attenua / Taglia / Dimezza, per evento o modalita' globale
+  -> Zoom orizzontale/verticale e anteprima
   -> Salva progetto
-  -> Elabora ed esporta tutti
+  -> Elabora ed esporta tutti (un solo riepilogo globale)
   -> Controlla breathclick_export_report.json
 ```
 
@@ -68,11 +68,13 @@ editoriali. L'autosalvataggio è in `%TEMP%\BreathClick` e si riprende dal menu
 
 ## Stato
 
-Versione **0.2.0-beta**: workflow multi-file, progetto, revisione di gruppo,
-Taglia/Dimezza con crossfade configurabile e batch di progetto presenti.
-Collaudo manuale su una sessione reale non ancora completato. Non è un
-installer e non è dichiarata compatibile con macchine Windows pulite senza
-collaudo.
+Versione **0.2.0-beta** (build aggiornata): workflow multi-file, progetto,
+inclusione automatica degli eventi con correzione delle sole eccezioni,
+pannello contestuale, selezione e trascinamento col mouse, zoom orizzontale e
+verticale, dialoghi cartelle moderni, riepilogo unico prima dell'esportazione,
+Taglia/Dimezza con crossfade configurabile e batch di progetto. La suite
+automatica copre GUI, mouse, scorciatoie, dialoghi, 600 eventi e 10 file reali.
+Restano da fare la prova su macchina Windows pulita e il giudizio d'ascolto.
 
 Vedere `BETA_TEST_PROTOCOL.md` per il piano di prova e i criteri di uscita.
 

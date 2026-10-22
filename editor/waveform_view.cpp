@@ -270,11 +270,27 @@ void WaveformView::zoomAround(double factor, int64_t anchorFrame) {
     if (onViewChanged) onViewChanged();
 }
 
+void WaveformView::setVerticalZoom(double zoom) {
+    verticalZoom_ = std::max(1.0, std::min(8.0, zoom));
+    invalidate();
+}
+
 void WaveformView::scrollByPixels(int pixels) {
     firstFrame_ += static_cast<int64_t>(std::llround(pixels * framesPerPixel_));
     clampView();
     invalidate();
     if (onViewChanged) onViewChanged();
+}
+
+void WaveformView::ensureFrameVisible(int64_t frame) {
+    if (!document_ || !document_->isLoaded()) return;
+    const int64_t visible = visibleFrameCount();
+    if (frame < firstFrame_ || frame >= firstFrame_ + visible) {
+        firstFrame_ = frame - visible / 2;
+        clampView();
+        invalidate();
+        if (onViewChanged) onViewChanged();
+    }
 }
 
 void WaveformView::setPlayhead(int64_t frame) {
@@ -480,7 +496,8 @@ void WaveformView::drawWaveform(HDC dc, const RECT& area) {
                 if (x < area.left - 1 || x > area.right + 1) continue;
 
                 const float value = audio.samples[static_cast<size_t>(frame * channels + channel)];
-                const float clamped = std::max(-1.0f, std::min(1.0f, value));
+                const float clamped = std::max(-1.0f, std::min(1.0f,
+                    value * static_cast<float>(verticalZoom_)));
                 const int y = laneCenter - static_cast<int>(std::lround(clamped * halfHeight));
 
                 if (!started) {
@@ -517,8 +534,10 @@ void WaveformView::drawWaveform(HDC dc, const RECT& area) {
                     }
                 }
 
-                const float lowClamped = std::max(-1.0f, std::min(1.0f, minimum));
-                const float highClamped = std::max(-1.0f, std::min(1.0f, maximum));
+                const float lowClamped = std::max(-1.0f, std::min(1.0f,
+                    minimum * static_cast<float>(verticalZoom_)));
+                const float highClamped = std::max(-1.0f, std::min(1.0f,
+                    maximum * static_cast<float>(verticalZoom_)));
                 int y1 = laneCenter - static_cast<int>(std::lround(highClamped * halfHeight));
                 int y2 = laneCenter - static_cast<int>(std::lround(lowClamped * halfHeight));
                 if (y1 > y2) std::swap(y1, y2);
@@ -589,16 +608,16 @@ void WaveformView::drawRegions(HDC dc, const RECT& area) {
 
         const bool isBreath = region.kind == DetectionKind::Breath;
         const bool selected = isRegionSelected(static_cast<int>(i));
+        const bool isIncluded = region.enabled && region.approved;
 
         COLORREF fillColor = isBreath ? EditorColors::kBreathSoft : EditorColors::kClickSoft;
         COLORREF edgeColor = isBreath ? EditorColors::kBreath : EditorColors::kClick;
         if (region.applied) {
             fillColor = RGB(38, 86, 56);
             edgeColor = RGB(86, 196, 112);
-        }
-        if (!region.enabled && !region.applied) {
+        } else if (!isIncluded) {
             fillColor = RGB(58, 62, 70);
-            edgeColor = RGB(96, 102, 112);
+            edgeColor = RGB(150, 156, 168);
         }
 
         RECT rect = {left, area.top, right, area.bottom};
@@ -606,7 +625,8 @@ void WaveformView::drawRegions(HDC dc, const RECT& area) {
         FillRect(dc, &rect, brush);
         DeleteObject(brush);
 
-        // Il bordo superiore distingue respiro (giallo) da click (rosso).
+        // Il bordo superiore distingue respiro (giallo) da click (rosso) e
+        // porta il segno di inclusione/esclusione: non solo il colore.
         RECT topBand = {left, area.top, right, area.top + (selected ? 4 : 2)};
         brush = CreateSolidBrush(edgeColor);
         FillRect(dc, &topBand, brush);
@@ -620,8 +640,21 @@ void WaveformView::drawRegions(HDC dc, const RECT& area) {
         FillRect(dc, &rightEdge, brush);
         DeleteObject(brush);
 
-        // Etichetta, ma solo se c'e' spazio per leggerla.
-        if (right - left >= 54) {
+        // Cornice bianca per la selezione: distinguibile anche senza colore.
+        if (selected) {
+            HPEN selectionPen = CreatePen(PS_SOLID, 1, RGB(245, 248, 252));
+            HPEN oldSelectionPen = static_cast<HPEN>(SelectObject(dc, selectionPen));
+            HBRUSH hollow = static_cast<HBRUSH>(GetStockObject(NULL_BRUSH));
+            HBRUSH oldBrush = static_cast<HBRUSH>(SelectObject(dc, hollow));
+            Rectangle(dc, left - 1, area.top, right + 1, area.bottom - 1);
+            SelectObject(dc, oldBrush);
+            SelectObject(dc, oldSelectionPen);
+            DeleteObject(selectionPen);
+        }
+
+        // Etichetta con stato, ma solo se c'e' spazio per leggerla. Le
+        // regioni corte restano comunque leggibili nel pannello contestuale.
+        if (right - left >= 34) {
             SetBkMode(dc, TRANSPARENT);
             SetTextColor(dc, RGB(16, 18, 22));
             SelectObject(dc, tinyFont_);
@@ -630,15 +663,16 @@ void WaveformView::drawRegions(HDC dc, const RECT& area) {
             const bool repaired = region.kind == DetectionKind::Click && region.repair;
             if (repaired) {
                 swprintf(label, 64, L"click riparato");
+            } else if (!isIncluded) {
+                swprintf(label, 64, L"X escluso");
+            } else if (region.applied) {
+                swprintf(label, 64, L"OK applicato");
+            } else if (region.trainingEligible) {
+                swprintf(label, 64, L"OK confermato");
+            } else if (!region.fromDetection) {
+                swprintf(label, 64, L"OK manuale");
             } else {
-                if (region.applied) {
-                swprintf(label, 64, L"%s applicato",
-                         isBreath ? L"respiro" : L"click");
-            } else {
-                swprintf(label, 64, L"%s %.0f dB",
-                         isBreath ? L"respiro" : L"click",
-                         static_cast<double>(region.reductionDb));
-            }
+                swprintf(label, 64, L"OK incluso");
             }
             TextOutW(dc, left + 4, area.top + 6, label, static_cast<int>(wcslen(label)));
         }
@@ -711,61 +745,60 @@ void WaveformView::beginDrag(int x, int y) {
     }
 
     const int64_t frame = frameAtX(x);
-    const int64_t tolerance = static_cast<int64_t>(std::llround(6.0 * framesPerPixel_));
     int edge = 0;
+    const int insideIndex = document_->regionIndexAt(frame);
 
-    // ---------------------------------------------------------------------
-    //  TRASCINARE SULL'ONDA SELEZIONA. SEMPRE.
-    //
-    //  Prima l'ordine era: bordo di regione -> sposta il bordo; dentro una
-    //  regione -> sposta la regione; altrimenti -> seleziona.
-    //
-    //  Sembrava ragionevole e invece rendeva impossibile selezionare: dopo
-    //  un'analisi il file e' pieno di regioni, quindi OGNI clic cadeva dentro
-    //  una regione e spostava quella invece di selezionare. L'utente ha
-    //  riferito "non si puo' selezionare nulla", ed era esattamente questo.
-    //
-    //  Ora si fa come Audition e REAPER: trascinare seleziona, e le regioni si
-    //  spostano solo tenendo premuto Alt. Il bordo resta trascinabile perche'
-    //  li' la precisione serve e il bersaglio e' stretto (6 pixel).
-    // ---------------------------------------------------------------------
-    const bool spostaRegione = (GetKeyState(VK_MENU) & 0x8000) != 0;
-
-    if (spostaRegione) {
-        const int regionIndex = document_->regionIndexNearEdge(frame, tolerance, &edge);
-        if (regionIndex >= 0) {
-            dragMode_ = DragMode::MoveEdge;
-            dragRegion_ = regionIndex;
-            dragEdge_ = edge;
-            setSelectedRegion(regionIndex);
-            if (onRegionSelected) onRegionSelected(regionIndex);
-            return;
+    // Un respiro molto corto, a zoom "adatta", occupa pochi pixel: se si
+    // riservasse la tolleranza dei bordi a tutta la regione sarebbe
+    // impossibile afferrarne il centro. La tolleranza dei bordi si usa solo
+    // quando la regione e' abbastanza larga sullo schermo.
+    int edgeIndex = -1;
+    if (insideIndex >= 0) {
+        const EditRegion& region = document_->regions()[static_cast<size_t>(insideIndex)];
+        const double widthPixels = static_cast<double>(region.endSample - region.startSample) /
+                                   std::max(0.01, framesPerPixel_);
+        if (widthPixels >= 10.0) {
+            const int64_t tolerance = static_cast<int64_t>(std::llround(4.0 * framesPerPixel_));
+            edgeIndex = document_->regionIndexNearEdge(frame, tolerance, &edge);
+            if (edgeIndex != insideIndex) edgeIndex = -1;
         }
-
-        const int insideIndex = document_->regionIndexAt(frame);
-        if (insideIndex >= 0) {
-            dragMode_ = DragMode::MoveRegion;
-            dragRegion_ = insideIndex;
-            selectedRegion_ = insideIndex;
-            dragOriginalStart_ = document_->regions()[static_cast<size_t>(insideIndex)].startSample;
-            dragOriginalEnd_ = document_->regions()[static_cast<size_t>(insideIndex)].endSample;
-            dragGrabOffset_ = frame - dragOriginalStart_;
-            if (onRegionSelected) onRegionSelected(insideIndex);
-            invalidate();
-            return;
-        }
+    } else {
+        const int64_t tolerance = static_cast<int64_t>(std::llround(4.0 * framesPerPixel_));
+        edgeIndex = document_->regionIndexNearEdge(frame, tolerance, &edge);
     }
 
-    // Con Alt premuto su una zona senza regioni si seleziona comunque: meglio
-    // un gesto che non fa nulla che uno che fa la cosa sbagliata.
-    if (GetKeyState(VK_CONTROL) & 0x8000) {
-        const int toggleIndex = document_->regionIndexAt(frame);
-        if (toggleIndex >= 0) {
-            toggleSelectedRegion(toggleIndex);
+    if (edgeIndex >= 0) {
+        dragMode_ = DragMode::MoveEdge;
+        dragRegion_ = edgeIndex;
+        dragEdge_ = edge;
+        setSelectedRegion(edgeIndex);
+        if (onRegionSelected) onRegionSelected(edgeIndex);
+        return;
+    }
+
+    // Clic o trascinamento sulla parte centrale di una regione: la seleziona
+    // subito e prepara lo spostamento. Non serve Alt: l'utente deve poter
+    // cliccare un respiro e vederlo selezionato.
+    if (insideIndex >= 0) {
+        if (GetKeyState(VK_CONTROL) & 0x8000) {
+            toggleSelectedRegion(insideIndex);
             if (onRegionSelected) onRegionSelected(selectedRegion_);
             return;
         }
+        setSelectedRegion(insideIndex);
+        dragMode_ = DragMode::MoveRegion;
+        dragRegion_ = insideIndex;
+        dragOriginalStart_ = document_->regions()[static_cast<size_t>(insideIndex)].startSample;
+        dragOriginalEnd_ = document_->regions()[static_cast<size_t>(insideIndex)].endSample;
+        dragGrabOffset_ = frame - dragOriginalStart_;
+        if (onRegionSelected) onRegionSelected(insideIndex);
+        invalidate();
+        return;
     }
+
+    // Zona libera: si seleziona l'audio. La selezione delle regioni viene
+    // azzerata per non lasciare un evento evidenziato mentre si sceglie un
+    // intervallo diverso.
     dragMode_ = DragMode::Select;
     clearRegionSelection();
     if (onRegionSelected) onRegionSelected(-1);
@@ -871,6 +904,13 @@ LRESULT WaveformView::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
             return 0;
         }
 
+        // Messaggi di sola diagnosi usati dai test GUI per conoscere la
+        // trasformazione pixel<->campione senza duplicare la formula nel test.
+        case WM_APP + 101:
+            return static_cast<LRESULT>(xAtFrame(static_cast<int64_t>(wParam)));
+        case WM_APP + 102:
+            return static_cast<LRESULT>(frameAtX(static_cast<int>(lParam)));
+
         case WM_PAINT: {
             PAINTSTRUCT paintStruct = {};
             HDC dc = BeginPaint(window_, &paintStruct);
@@ -903,10 +943,31 @@ LRESULT WaveformView::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
             // capire che si possono trascinare.
             if (document_ && document_->isLoaded() && y >= kRulerHeight) {
                 const int64_t frame = frameAtX(x);
-                const int64_t tolerance = static_cast<int64_t>(std::llround(6.0 * framesPerPixel_));
+                const int insideIndex = document_->regionIndexAt(frame);
                 int edge = 0;
-                const int index = document_->regionIndexNearEdge(frame, tolerance, &edge);
-                SetCursor(LoadCursor(nullptr, index >= 0 ? IDC_SIZEWE : IDC_IBEAM));
+                int index = -1;
+                if (insideIndex >= 0) {
+                    const EditRegion& region = document_->regions()[static_cast<size_t>(insideIndex)];
+                    const double widthPixels = static_cast<double>(region.endSample - region.startSample) /
+                                               std::max(0.01, framesPerPixel_);
+                    if (widthPixels >= 10.0) {
+                        const int64_t tolerance = static_cast<int64_t>(
+                            std::llround(4.0 * framesPerPixel_));
+                        index = document_->regionIndexNearEdge(frame, tolerance, &edge);
+                        if (index != insideIndex) index = -1;
+                    }
+                } else {
+                    const int64_t tolerance = static_cast<int64_t>(
+                        std::llround(4.0 * framesPerPixel_));
+                    index = document_->regionIndexNearEdge(frame, tolerance, &edge);
+                }
+                if (index >= 0) {
+                    SetCursor(LoadCursor(nullptr, IDC_SIZEWE));
+                } else if (insideIndex >= 0) {
+                    SetCursor(LoadCursor(nullptr, IDC_SIZEALL));
+                } else {
+                    SetCursor(LoadCursor(nullptr, IDC_IBEAM));
+                }
             } else {
                 SetCursor(LoadCursor(nullptr, IDC_ARROW));
             }

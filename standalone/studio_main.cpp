@@ -51,7 +51,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         window.setStudioMode(true);
         for (size_t i = 1; i + 1 < initialFiles.size(); ++i) window.openInitialFile(initialFiles[i]);
         if (!window.analyzeAllTracks()) return 6;
-        window.approveAllTracks();
         const std::string projectPath = initialFiles.back();
         if (!window.saveProjectPath(projectPath)) return 2;
         if (!window.openProjectPath(projectPath)) return 3;
@@ -61,6 +60,17 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     // Flusso completo headless per la prova automatica: importa, analizza
     // tutti, approva, esporta. Non sostituisce il workflow GUI, ma verifica
     // che le stesse funzioni siano collegate senza dialoghi.
+    // Esporta una sessione già revisionata senza aprire dialoghi: serve alla
+    // prova di carico con centinaia di eventi automatici inclusi.
+    if (initialFiles.size() >= 3 && initialFiles[0] == "--session-export") {
+        bc::EditorWindow window;
+        if (!window.create(instance)) return 1;
+        window.setStudioMode(true);
+        if (!window.openSessionFile(initialFiles[1])) return 7;
+        const int exported = window.exportAllTo(initialFiles[2], false);
+        return exported > 0 ? 0 : 5;
+    }
+
     if (initialFiles.size() >= 3 && initialFiles[0] == "--workflow-test") {
         bc::EditorWindow window;
         if (!window.create(instance)) return 1;
@@ -68,7 +78,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         const std::string outputDirectory = initialFiles[1];
         for (size_t i = 2; i < initialFiles.size(); ++i) window.openInitialFile(initialFiles[i]);
         if (!window.analyzeAllTracks()) return 4;
-        window.approveAllTracks();
         const int exported = window.exportAllTo(outputDirectory, false);
         return exported > 0 ? 0 : 5;
     }

@@ -21,14 +21,19 @@ sostituisce il giudizio d'ascolto.
 - [ ] Eseguire `bc_studio_cli.exe selftest`: esito OK.
 - [ ] Verificare che `bc_studio_cli.exe --help` non richieda Python o REAPER.
 - [ ] Chiudere e riavviare: nessun file residuo obbligatorio nella cartella
-      dell'applicazione (esclusi log/sessioni scelti dall'utente).
+      dell'applicazione.
 
-## 2. Caricamento e integrità
+## 2. Caricamento, cartella e integrità
 
 Per almeno tre file (mono 48 kHz, stereo 48 kHz, 16 kHz):
 
 - [ ] Caricare il WAV e verificare durata, sample rate, canali.
 - [ ] Registrare hash e dimensione dell'originale.
+- [ ] **Progetto → Apri cartella di WAV...**: il dialogo deve essere quello
+      moderno di Windows, con barra del percorso modificabile, ricerca e
+      cartelle sincronizzate. Provare un percorso con spazi e caratteri
+      Unicode.
+- [ ] Riaprire il dialogo: deve ricordare l'ultima cartella.
 - [ ] Dopo apertura, analisi ed esportazione, verificare che hash e dimensione
       dell'originale non siano cambiati.
 - [ ] Verificare che l'output sia in una cartella diversa dall'originale.
@@ -36,24 +41,56 @@ Per almeno tre file (mono 48 kHz, stereo 48 kHz, 16 kHz):
 ## 3. Analisi e falsi positivi
 
 - [ ] Analizzare un take con respiri noti.
-- [ ] Verificare `approvati: 0/N` dopo l'analisi.
+- [ ] Verificare che tutti gli eventi siano già inclusi: i contatori mostrano
+      `Inclusi N/N`, non una coda di approvazioni.
 - [ ] Ascoltare almeno 10 eventi; classificare: vero positivo, falso positivo,
       evento mancante.
-- [ ] Confermare, rifiutare e aggiungere eventi; verificare il conteggio.
-- [ ] Verificare che un evento rifiutato non entri nel piano.
+- [ ] Escludere un falso positivo con `Canc` o **Escludi**: l'evento resta
+      visibile e i contatori passano a `Inclusi N-1`, `Esclusi 1`.
+- [ ] Reincludere con `A` o **Includi**.
+- [ ] Aggiungere un respiro mancante con **Aggiungi regione sulla selezione**.
+- [ ] Verificare che un evento escluso non entri nel piano.
 - [ ] Salvare il report e annotare falsi positivi/mancati con timecode.
 
-## 4. Attenua
+## 4. Mouse, pannello e scorciatoie
 
-- [ ] Applicare Attenua a un evento confermato.
+Aprire una sessione con due regioni ampie (almeno 0,5 s) o zoomare fino a
+renderle larghe:
+
+- [ ] Clic sul centro: l'evento si seleziona subito e il pannello mostra
+      inizio, fine, durata, stato e modalità.
+- [ ] Trascinare il centro: l'intera regione si sposta, la durata resta uguale.
+- [ ] Trascinare il bordo sinistro: cambia solo l'inizio.
+- [ ] Trascinare il bordo destro: cambia solo la fine.
+- [ ] Il cursore cambia sui bordi e al centro.
+- [ ] `Canc` esclude ma non elimina; `N`/`P`/`A`/`R`/`L`/`G` funzionano con il
+      fuoco sulla forma d'onda e dopo aver cliccato un pulsante.
+- [ ] La legenda in basso è sempre visibile; **F1** apre gli aiuti completi.
+- [ ] **Modifica confini...** corregge inizio/fine numericamente.
+- [ ] Pulsanti **Includi**, **Escludi**, **Attenua**, **Taglia**, **Dimezza**
+      funzionano dal pannello.
+
+## 5. Zoom
+
+- [ ] Rotella + `Ctrl` e rotella da sola: zoom orizzontale centrato sul
+      puntatore.
+- [ ] Pulsanti `+`, `−`, **Adatta**: zoom e ritorno alla vista completa.
+- [ ] `G` porta in vista il respiro selezionato.
+- [ ] Zoom verticale `1×/2×/4×/8×`: cambia solo l'altezza del disegno, non il
+      volume ascoltato.
+- [ ] Dopo lo zoom la regione resta selezionata e si può ancora trascinare.
+
+## 6. Attenua
+
+- [ ] Applicare Attenua a un evento incluso.
 - [ ] Verificare che la durata resti invariata.
 - [ ] Misurare/valutare l'attenuazione attesa (−12 dB) e il fade.
 - [ ] Esportare e riascoltare il punto: nessun click, pompo o buco.
 - [ ] Ripetere su almeno due file diversi.
 
-## 5. Taglia
+## 7. Taglia
 
-- [ ] Applicare Taglia a un respiro confermato.
+- [ ] Applicare Taglia a un respiro incluso.
 - [ ] Verificare la riduzione di durata attesa.
 - [ ] Aprire il `.plan.json`/TimeMap e controllare la corrispondenza.
 - [ ] Riascoltare il raccordo prima/dopo: assenza di click, thump, voce
@@ -62,34 +99,54 @@ Per almeno tre file (mono 48 kHz, stereo 48 kHz, 16 kHz):
 - [ ] Provare un evento con nucleo molto piccolo: deve essere rifiutato o
       riportato, non tagliato in modo silenzioso.
 
-## 6. Dimezza
+## 8. Dimezza
 
-- [ ] Applicare Dimezza al 50% a un evento confermato.
+- [ ] Applicare Dimezza al 50% a un evento incluso.
 - [ ] Verificare che resti il 50% del **nucleo** tagliabile.
 - [ ] Misurare la durata e confrontarla con la formula della guida.
 - [ ] Riascoltare il raccordo: voce intelligibile, nessun artefatto.
 - [ ] Ripetere con 25% e 75%.
 - [ ] Verificare che i margini restino presenti.
 
-## 7. Revisione, sessione e riapertura
+## 9. Modalità globale, sessione e riapertura
 
-- [ ] Salvare una sessione con eventi approvati, rifiutati e modalità diverse.
+- [ ] Applicare la modalità globale Attenua/Taglia/Dimezza e verificare che
+      raggiunga tutti gli inclusi, lasciando intatte le eccezioni.
+- [ ] Salvare una sessione con eventi inclusi, esclusi, manuali e modalità
+      diverse.
 - [ ] Chiudere l'applicazione.
-- [ ] Riaprire la sessione: eventi, approvazioni e modalità devono coincidere.
+- [ ] Riaprire la sessione: eventi, inclusioni e modalità devono coincidere.
 - [ ] Esportare due volte e confrontare i piani (stessi timecode/decisioni).
 - [ ] Provare a riaprire una sessione con WAV spostato: messaggio esplicito,
       nessun crash.
 
-## 8. Batch revisionato
+## 10. Riepilogo ed esportazione
+
+- [ ] Prima di esportare compare **un solo** riepilogo globale con eventi
+      rilevati, inclusi, esclusi, manuali, interventi che accorciano e durata
+      tagliata stimata.
+- [ ] Annullare la conferma: non deve essere scritto alcun file.
+- [ ] Confermare: WAV, `.edit.json`, `.plan.json` e manifest nella cartella.
+- [ ] Con un progetto di almeno 10 file, **Elabora ed esporta tutti**: nessuna
+      conferma per evento, un solo riepilogo.
+- [ ] Verificare che i file senza eventi inclusi siano saltati e riportati.
+- [ ] Verificare gli hash degli originali dopo il batch.
+
+## 11. Batch revisionato CLI (compatibilità)
 
 - [ ] Preparare una cartella con 3–5 WAV e piani per almeno due.
 - [ ] Eseguire `bc_studio_cli.exe batch-review ...`.
 - [ ] Verificare `applied`/`skipped` e che i file senza piano restino
       `da_rivedere`.
-- [ ] Verificare gli hash degli originali dopo il batch.
 - [ ] Esaminare `batch_review_report.json`.
 
-## 9. Gestione errori
+## 12. Carico: centinaia di eventi
+
+- [ ] Aprire una sessione con almeno 100 eventi automatici inclusi.
+- [ ] Verificare che non venga chiesta alcuna approvazione individuale.
+- [ ] Esportare e controllare che il piano contenga tutti gli eventi inclusi.
+
+## 13. Gestione errori
 
 Provare, su copie:
 
@@ -103,7 +160,7 @@ Provare, su copie:
 Per ogni caso: messaggio comprensibile, nessun crash, nessuna perdita
 dell'originale. Annotare il comportamento atteso e quello osservato.
 
-## 10. Ascolto dei raccordi
+## 14. Ascolto dei raccordi
 
 Per almeno 5 giunzioni Taglia e 5 Dimezza:
 
@@ -114,36 +171,24 @@ Per almeno 5 giunzioni Taglia e 5 Dimezza:
 - [ ] Annotare click, thump, respiro troncato, consonante persa, pompo.
 - [ ] Ripetere su voce maschile/femminile se disponibile.
 
-## 11. Uso quotidiano
+## 15. Uso quotidiano e progetto multi-file
 
 - [ ] Trattare 3–5 take reali in sessioni separate.
 - [ ] Misurare il tempo medio per take.
-- [ ] Annotare i passaggi che richiedono più tempo o sono ambigui.
-- [ ] Salvare sessione, WAV, report e note per ogni take.
-
-## 12. Progetto multi-file (novità 0.2.0)
-
-- [ ] Aprire una cartella con almeno 10 WAV da **Progetto → Apri cartella**.
-- [ ] Controllare che il pannello elenchi tutti i file e lo stato iniziale.
-- [ ] **Progetto → Analizza tutti i file** e attendere la fine.
-- [ ] Verificare gli stati `da revisionare` e i conteggi eventi.
-- [ ] Revisionare con `N`, `P`, `L`, `A`, `R` almeno 3 file.
-- [ ] Usare **Approva tutti gli eventi di tutti i file** su un gruppo di prova
-      e verificare che il conteggio passi ad approvato.
+- [ ] Con almeno 10 WAV: **Analizza tutti**, correggere solo le eccezioni,
+      **Elabora ed esporta tutti**.
 - [ ] Mescolare Attenua, Taglia e Dimezza nello stesso progetto.
 - [ ] Ascoltare l'anteprima di un file con Taglia/Dimezza.
 - [ ] Salvare il progetto e riaprirlo: gli stati e le decisioni devono tornare.
-- [ ] Esportare tutti in una cartella nuova e controllare che ogni file abbia
-      WAV, `.edit.json`, `.plan.json` e che il manifest riporti `elaborato`.
-- [ ] Verificare che gli originali non siano cambiati.
 - [ ] Provare **Riprendi autosalvataggio** dopo una chiusura forzata.
 
-## 13. Criteri di uscita
+## 16. Criteri di uscita
 
 La beta è promuovibile solo se:
 
 - nessun originale è stato modificato (hash identici);
 - nessun crash bloccante su file validi;
+- non è richiesta alcuna approvazione individuale per gli eventi automatici;
 - Attenua/Taglia/Dimezza rispettano la semantica dichiarata;
 - la sessione si riapre con gli stessi dati;
 - i raccordi sono accettabili alla maggioranza delle giunzioni;
@@ -156,18 +201,24 @@ Classificare ogni problema:
 - **S3 minore** — messaggio poco chiaro, layout, lentezza;
 - **S4 idea** — miglioramento non necessario per la release.
 
-## 14. Checklist breve da consegnare
+## 17. Checklist breve da consegnare
 
 - [ ] ZIP verificato con SHA-256
 - [ ] Avvio GUI e CLI
 - [ ] 3 formati WAV caricati
+- [ ] Dialogo cartelle moderno provato
 - [ ] Hash originali invariati
-- [ ] Revisione falsi positivi completata
-- [ ] Attenua provato
-- [ ] Taglia provato
-- [ ] Dimezza provato
+- [ ] Eventi automatici già inclusi, eccezioni corrette con Canc/A
+- [ ] Mouse: centro, bordi, cursori, selezione
+- [ ] Scorciatoie con fuoco diverso
+- [ ] Zoom orizzontale e verticale
+- [ ] Pannello contestuale e legenda
+- [ ] Attenua, Taglia, Dimezza
+- [ ] Modalità globale
+- [ ] Riepilogo unico prima dell'esportazione
 - [ ] Sessione salvata e riaperta
-- [ ] Batch revisionato provato
+- [ ] Progetto con almeno 10 WAV esportato
+- [ ] Carico con centinaia di eventi
 - [ ] Errori principali provati
 - [ ] Raccordi ascoltati e valutati
 - [ ] Note e report archiviati

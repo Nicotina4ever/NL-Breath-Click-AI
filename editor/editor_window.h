@@ -85,6 +85,17 @@ private:
     void commandProjectExportAll();
     void commandProjectMarkReviewed();
     void commandProjectNextFile(int delta);
+    // Pannello contestuale della regione, legenda e zoom verticale.
+    void createRegionPanel();
+    void layoutRegionPanel();
+    void refreshRegionPanel(bool force = false);
+    void commandRegionEditBounds();
+    void commandVerticalZoom(int step);
+    void commandVerticalZoomReset();
+    void commandGoToSelectedRegion();
+    void updateLegend();
+    void createTooltips();
+
     void createFileListPanel();
     void layoutFileListPanel();
     void rebuildFileList();
@@ -99,6 +110,7 @@ private:
     void setTrackStatus(int index);
     std::string makeRecoveryPath() const;
     std::string makeStatusLabel(const AudioDocument& doc, bool analyzed, bool exported) const;
+    std::string globalEditSummary(bool allFiles) const;
     studio::SessionData makeSessionFor(const AudioDocument& doc) const;
     bool applySessionTo(AudioDocument* doc, const studio::SessionData& session) const;
     AudioDocument* trackDocument(int index);
@@ -108,6 +120,7 @@ private:
     void commandAttenuationSettings();
     void commandDetectorMode(const std::string& mode);
     void commandRegionMode(int mode);
+    void commandRegionGlobalMode(int mode);
     void commandRegionKeepFraction();
     void commandRegionKeepPreset(double fraction);
     void commandRegionMarginPreset(double marginMs);
@@ -255,6 +268,28 @@ private:
     // Pannello multi-file e progetto.
     HWND fileList_ = nullptr;
     bool fileListSync_ = false;
+
+    // Pannello contestuale dell'evento selezionato.
+    HWND regionPanel_ = nullptr;
+    HWND regionTitle_ = nullptr;
+    HWND regionCounters_ = nullptr;
+    HWND regionState_ = nullptr;
+    HWND regionStartValue_ = nullptr;
+    HWND regionEndValue_ = nullptr;
+    HWND regionDuration_ = nullptr;
+    HWND regionMode_ = nullptr;
+    HWND regionFade_ = nullptr;
+    HWND regionApply_ = nullptr;
+    HWND regionApprove_ = nullptr;
+    HWND regionReject_ = nullptr;
+    HWND regionModeButtons_[3] = {};
+    HWND verticalZoomSlider_ = nullptr;
+    HWND verticalZoomValue_ = nullptr;
+    HWND legend_ = nullptr;
+    HWND tooltip_ = nullptr;
+    double verticalZoom_ = 1.0;
+    bool regionPanelUpdating_ = false;
+
     std::string projectPath_;
     bool projectDirty_ = false;
 
@@ -270,6 +305,7 @@ private:
     // Crossfade predefinito della GUI per Taglia/Dimezza; CLI e piani
     // esistenti restano a 0 finche' non lo impostano esplicitamente.
     double editCrossfadeMs_ = 5.0;
+    int defaultEditMode_ = 0; // 0 Attenua, 1 Taglia, 2 Dimezza
     bool renderPending_ = false;
     bool documentDirty_ = false;
 
@@ -294,6 +330,7 @@ private:
     static constexpr int kTimerPlayhead = 1;
     static constexpr int kTimerRender = 2;
     static constexpr int kTimerAutosave = 3;
+    static constexpr int kLegendHeight = 22;
     static constexpr int kToolbarHeight = 40;
     static constexpr int kStatusHeight = 22;
 };

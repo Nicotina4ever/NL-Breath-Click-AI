@@ -4,6 +4,7 @@
 
 #include <commdlg.h>
 #include <shlobj.h>
+#include <shobjidl.h>
 #include <string>
 #include <cwchar>
 
@@ -305,18 +306,50 @@ bool showKeepFractionDialog(HWND parent, double& keepFraction) {
 }
 
 bool chooseDirectory(HWND parent, const std::wstring& title, std::string& out) {
-    BROWSEINFOW info = {};
-    info.hwndOwner = parent;
-    info.lpszTitle = title.c_str();
-    info.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
-    LPITEMIDLIST item = SHBrowseForFolderW(&info);
-    if (!item) return false;
-    wchar_t path[MAX_PATH] = {};
-    const bool ok = SHGetPathFromIDListW(item, path) != FALSE;
-    CoTaskMemFree(item);
-    if (!ok) return false;
-    out = toUtf8(path);
-    return true;
+    // Dialogo moderno di Windows: stessa navigazione di Esplora file, barra
+    // del percorso modificabile, dischi e cartelle sincronizzate.
+    static std::wstring lastFolder;
+    const HRESULT comResult = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    const bool comInitialized = SUCCEEDED(comResult);
+    IFileOpenDialog* dialog = nullptr;
+    HRESULT hr = CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER,
+                                  IID_PPV_ARGS(&dialog));
+    if (FAILED(hr) || !dialog) {
+        if (comInitialized) CoUninitialize();
+        return false;
+    }
+
+    DWORD options = 0;
+    if (SUCCEEDED(dialog->GetOptions(&options))) {
+        dialog->SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
+    }
+    if (!title.empty()) dialog->SetTitle(title.c_str());
+    if (!lastFolder.empty()) {
+        IShellItem* folder = nullptr;
+        if (SUCCEEDED(SHCreateItemFromParsingName(lastFolder.c_str(), nullptr,
+                                                  IID_PPV_ARGS(&folder))) && folder) {
+            dialog->SetFolder(folder);
+            folder->Release();
+        }
+    }
+
+    bool result = false;
+    if (dialog->Show(parent) == S_OK) {
+        IShellItem* item = nullptr;
+        if (SUCCEEDED(dialog->GetResult(&item)) && item) {
+            PWSTR path = nullptr;
+            if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path)) && path) {
+                out = toUtf8(path);
+                lastFolder = path;
+                CoTaskMemFree(path);
+                result = !out.empty();
+            }
+            item->Release();
+        }
+    }
+    dialog->Release();
+    if (comInitialized) CoUninitialize();
+    return result;
 }
 
 bool chooseFilePath(HWND parent, bool save, const wchar_t* filter,

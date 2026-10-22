@@ -44,6 +44,17 @@ enum Id : int {
     kProjectPreviousFile,
     kProjectApproveAllFiles,
 
+    // Pannello contestuale della regione.
+    kRegionApplyBounds = 2310,
+    kRegionEditBounds = 2311,
+    kRegionGlobalAttenuate = 2320,
+    kRegionGlobalCut,
+    kRegionGlobalHalve,
+
+    // Navigazione/zoom verticale.
+    kViewVerticalReset = 2330,
+    kGoToSelectedRegion,
+
     // -------------------------------------------------------------------
     //  Gli identificatori dei comandi edit hanno TUTTI il valore esplicito.
     //

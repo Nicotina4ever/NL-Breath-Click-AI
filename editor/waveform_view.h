@@ -81,6 +81,9 @@ public:
     void zoomToFit();
     void zoomAround(double factor, int64_t anchorFrame);
     void scrollByPixels(int pixels);
+    void ensureFrameVisible(int64_t frame);
+    void setVerticalZoom(double zoom);
+    double verticalZoom() const { return verticalZoom_; }
     void setPlayhead(int64_t frame);
     int64_t playhead() const { return playheadFrame_; }
 
@@ -153,6 +156,7 @@ private:
     // Vista
     int64_t firstFrame_ = 0;
     double framesPerPixel_ = 32.0;
+    double verticalZoom_ = 1.0; // solo visualizzazione, non tocca l'audio
 
     // Selezione e testina
     int64_t selectionStart_ = 0;

@@ -12,35 +12,65 @@ GUI Win32. Release candidata corrente:
 - WAV PCM16/PCM24/float, con preservazione di `fmt `, `bext`, `JUNK`; padding
   RIFF corretto e ordine chunk preservato.
 - Analisi DSP e Respiro-en CPU; provenienza per evento e report di fusione.
-- Revisione obbligatoria: eventi proposti non approvati finché l’utente non
-  decide; Taglia/Dimezza bloccate sui non approvati.
+- **Inclusione automatica**: tutti gli eventi rilevati entrano subito nel piano.
+  Non esiste una coda di approvazioni obbligatorie. L'utente corregge solo le
+  eccezioni: `Canc`/`R` escludono senza cancellare, `A`/`Includi` reinseriscono.
+- Pannello contestuale con stato, inizio/fine, durata, intervento, fade,
+  pulsanti Includi/Esclusi, correzione numerica, modalità e contatori
+  Rilevati/Inclusi/Esclusi/Manuali.
+- Mouse: clic seleziona; centro trascina la regione; bordi regolano inizio/fine;
+  cursori dedicati; regioni corte afferrabili; bordi attivi dopo zoom.
+- Zoom orizzontale (rotella/`Ctrl+rotella`, pulsanti `+`/`−`/Adatta, ancorato
+  al puntatore o alla selezione), zoom verticale `1×/2×/4×/8×` solo visivo,
+  comando **Vai al respiro selezionato**.
+- Legenda sempre visibile, tooltip e aiuto completo **F1**.
+- Dialogo cartelle moderno `IFileOpenDialog` con percorso modificabile,
+  Unicode/spazi, cartelle sincronizzate, ultima cartella ricordata.
 - Modalità Attenua, Taglia, Dimezza con percentuali 25/50/75 e margine di
-  sicurezza; TimeMap e report delle operazioni.
-- Sessioni versionate, salvataggio/riapertura, piano `.plan.json` con
-  provenienza e riferimenti relativi/fingerprint del sorgente.
-- `review` e test end-to-end 1919/2209; batch revisionato solo da piani.
-- Workflow multi-file 0.2.0: apertura cartella, lista con stati, progetto
-  `.bcnproj.json` con sessioni per file, analisi di tutti, approvazione di
-  gruppo, export di progetto atomico con manifest e autosalvataggio.
+  sicurezza; modalità globale sugli inclusi ed eccezioni per evento/gruppo;
+  TimeMap e report delle operazioni.
+- Riepilogo globale unico prima dell'esportazione, con durata tagliata stimata;
+  una sola conferma, nessuna conferma per evento.
+- Sessioni versionate, salvataggio/riapertura, piano `.plan.json`, progetto
+  `.bcnproj.json` con sessioni per file, autosalvataggio e recupero.
 - Crossfade overlap-add configurabile per Taglia/Dimezza, con contabilità
   campioni e TimeMap; marker/regioni con viste voice/project e adapter REAPER
   puro testato senza avviare la DAW.
-- Build Release e **19/19 test CTest**, inclusi progetto GUI e workflow
-  headless; pacchetto estratto e `selftest` OK.
+- Build Release e **21/21 test CTest**, inclusi:
+  - GUI interaction con mouse, bordi, `Canc`, pulsanti, modalità, zoom,
+    dialogo cartelle moderno;
+  - **600 eventi** automatici esportati senza approvazioni individuali;
+  - workflow 3 WAV e **10 WAV reali** con hash degli originali invariati;
+  - progetto GUI e roundtrip sessioni.
+- Pacchetto estratto e `selftest` verificati; ZIP con hash in `dist`.
 
 ## Separazione decisione / classificazione / training
 
-- `approved`: decisione editoriale dell’utente.
-- `state` / `classification`: proposta del rilevatore.
-- `decision_source`: `user`, `review_harness` o `automatic`.
-- `training_eligible`: falso per le sessioni dimostrative.
-Il rifiuto 1919 (~10,036 s) e 2209 (~35,424 s) è una scelta dimostrativa, non
-una verità umana verificata. Il 2209 era tollerabile all’ascolto.
+- `enabled` + `approved`: inclusione nel piano (compatibilità motore).
+- `decision_source`: `automatic`, `user` o `review_harness`.
+- `training_eligible`: **falso** per tutte le proposte automatiche e per le
+  sessioni dimostrative. Una proposta inclusa non è un'etichetta umana.
+- `state`: `proposed` per le proposte automatiche, anche se incluse; `excluded`
+  per le eccezioni escluse; `confirmed` solo per eventi esplicitamente
+  confermati come training (flusso separato, non attivo nella schermata
+  principale).
+
+## Limiti residui
+
+- Crossfade overlap-add implementato e configurabile; il giudizio d'ascolto
+  sui raccordi resta manuale.
+- La selezione esplicita del dispositivo audio di uscita non è ancora esposta:
+  si usa il dispositivo predefinito di Windows. ASIO, Apollo e REAPER non sono
+  toccati.
+- `bext` conserva il TimeReference originale, non rimappato dopo Taglia.
+- Il batch CLI storico resta per compatibilità; il flusso principale è la GUI.
+- Nessun installer, nessun test su macchina Windows pulita.
+- La fusione AI/DSP resta sperimentale.
 
 ## Build e percorsi
 
 - Sorgenti: `core/`, `standalone/`, `editor/`, `cli/`, `tests/`.
-- Documenti release: `packaging/`, `LICENSES/`, `BUILDING.md`.
+- Documenti release: `packaging/`, `LICENSES/`, `docs/`, `BUILDING.md`.
 - Modello attivo: `models/generale/`.
 - REAPER P1 congelato: `reaper/` e branch locale
   `reaper-p1-congelato-2026-10-21`; non compilato né avviato.
@@ -48,25 +78,14 @@ una verità umana verificata. Il 2209 era tollerabile all’ascolto.
 - Release: `dist/` (una sola applicazione corrente).
 - Dipendenze locali e toolchain: escluse da Git, non incluse nel pacchetto.
 
-## Limiti residui
-
-- Crossfade overlap-add implementato e configurabile; il giudizio d'ascolto
-  sui raccordi resta manuale.
-- Fusione sperimentale: sul materiale valutato coincide con AI, nessun
-  contributo esclusivo DSP.
-- `bext` conserva il TimeReference originale, non rimappato dopo Taglia.
-- Il batch GUI è integrato nel progetto; la CLI conserva i comandi batch
-  storici.
-- Nessun installer, nessun test su macchina Windows pulita.
-
 ## GitHub
 
-`origin` configurato; remoto pubblico. Lo snapshot pulito `b686266` è stato
-verificato. La release prepara un nuovo snapshot pulito della versione
-0.2.0-beta; nessun push è stato eseguito e non va pubblicata la cronologia
-locale completa.
+`origin` configurato; remoto privato. Nessun push è stato eseguito: attendere
+autorizzazione esplicita e usare uno snapshot pulito, non la cronologia locale
+completa.
 
 ## Dati protetti
 
 Intatti: `materiale_flat/`, `AI_Fiati/_lavoro/modello/`, annotazioni,
-dataset, pesi addestrati e configurazioni di sistema. Le prove usano copie.
+dataset, pesi addestrati e configurazioni di sistema. Le prove su 10 WAV reali
+hanno verificato hash identici prima/dopo.

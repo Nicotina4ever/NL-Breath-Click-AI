@@ -45,6 +45,7 @@ add_executable(bc_studio WIN32
     studio_project.cpp
     studio_project.h
     "${CMAKE_SOURCE_DIR}/editor/editor_project.cpp"
+    "${CMAKE_SOURCE_DIR}/editor/editor_region_panel.cpp"
     ${STUDIO_ENGINE_SOURCES}
     "${CMAKE_SOURCE_DIR}/editor/editor_window.cpp"
     "${CMAKE_SOURCE_DIR}/editor/waveform_view.cpp"
@@ -165,6 +166,22 @@ if(WIN32 AND EXISTS "${CMAKE_SOURCE_DIR}/editor/workflow_test.ps1")
         COMMAND powershell -NoProfile -ExecutionPolicy Bypass
                 -File "${CMAKE_SOURCE_DIR}/editor/workflow_test.ps1")
     set_tests_properties(bc_studio_workflow PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+        TIMEOUT 300)
+endif()
+if(WIN32 AND EXISTS "${CMAKE_SOURCE_DIR}/editor/gui_interaction_test.ps1")
+    add_test(NAME bc_studio_gui_interaction
+        COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+                -File "${CMAKE_SOURCE_DIR}/editor/gui_interaction_test.ps1")
+    set_tests_properties(bc_studio_gui_interaction PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+        TIMEOUT 180)
+endif()
+if(WIN32 AND EXISTS "${CMAKE_SOURCE_DIR}/editor/bulk_events_test.ps1")
+    add_test(NAME bc_studio_bulk_events
+        COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+                -File "${CMAKE_SOURCE_DIR}/editor/bulk_events_test.ps1")
+    set_tests_properties(bc_studio_bulk_events PROPERTIES
         WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
         TIMEOUT 300)
 endif()

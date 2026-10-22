@@ -15,6 +15,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <sstream>
 
 #include <commctrl.h>
@@ -182,7 +183,7 @@ void EditorWindow::createFileListPanel() {
     ListView_InsertColumn(fileList_, 2, &column);
     column.iSubItem = 3;
     column.cx = 72;
-    column.pszText = const_cast<wchar_t*>(L"Approvati");
+    column.pszText = const_cast<wchar_t*>(L"Inclusi");
     ListView_InsertColumn(fileList_, 3, &column);
 }
 
@@ -207,17 +208,63 @@ const AudioDocument* EditorWindow::trackDocument(int index) const {
     return &tracks_[static_cast<size_t>(index)];
 }
 
+std::string EditorWindow::globalEditSummary(bool allFiles) const {
+    int files = 0;
+    int total = 0;
+    int included = 0;
+    int excluded = 0;
+    int manual = 0;
+    int timeEvents = 0;
+    double removedSeconds = 0.0;
+    auto addDocument = [&](const AudioDocument& doc) {
+        ++files;
+        const double sampleRate = std::max(1, doc.sampleRate());
+        for (const EditRegion& region : doc.regions()) {
+            ++total;
+            const bool isIncluded = region.enabled && region.approved;
+            if (isIncluded) ++included;
+            else ++excluded;
+            if (!region.fromDetection) ++manual;
+            if (!isIncluded) continue;
+            if (region.editMode == 1 || region.editMode == 2) {
+                ++timeEvents;
+                double frames = static_cast<double>(region.endSample - region.startSample);
+                if (region.editMode == 2) frames *= (1.0 - region.keepFraction);
+                removedSeconds += frames / sampleRate;
+            }
+        }
+    };
+    if (allFiles) {
+        for (int i = 0; i < static_cast<int>(tracks_.size()); ++i) {
+            const AudioDocument* doc = trackDocument(i);
+            if (doc && doc->isLoaded()) addDocument(*doc);
+        }
+    } else if (document_.isLoaded()) {
+        addDocument(document_);
+    }
+
+    std::ostringstream out;
+    out << "Riepilogo prima dell'esportazione\n\n"
+        << "File: " << files << "\n"
+        << "Eventi rilevati: " << total << "\n"
+        << "Inclusi: " << included << "\n"
+        << "Esclusi: " << excluded << "\n"
+        << "Aggiunti manualmente: " << manual << "\n"
+        << "Interventi che accorciano: " << timeEvents << "\n"
+        << "Durata tagliata stimata: " << std::fixed << std::setprecision(2)
+        << removedSeconds << " s"
+        << "\n\nGli eventi automatici sono proposte incluse, non etichette di training.\n"
+        << "Procedere con l'esportazione?";
+    return out.str();
+}
+
 std::string EditorWindow::makeStatusLabel(const AudioDocument& doc, bool analyzed,
                                          bool exported) const {
     if (exported) return "elaborato";
     if (!analyzed) return "da_analizzare";
-    const auto& regions = doc.regions();
-    if (regions.empty()) return "approvato";
-    int approved = 0;
-    for (const EditRegion& region : regions) {
-        if (region.approved) ++approved;
-    }
-    return approved >= static_cast<int>(regions.size()) ? "approvato" : "da_revisionare";
+    // Dopo l'analisi le proposte sono gia' incluse: la revisione e' solo per
+    // le eccezioni, non un passaggio obbligatorio evento per evento.
+    return "analizzato";
 }
 
 void EditorWindow::setTrackStatus(int index) {
@@ -276,7 +323,7 @@ void EditorWindow::rebuildFileList() {
         if (doc) {
             events = static_cast<int>(doc->regions().size());
             for (const EditRegion& region : doc->regions()) {
-                if (region.approved) ++approved;
+                if (region.enabled && region.approved) ++approved;
             }
         }
         const std::wstring eventText = std::to_wstring(events);
@@ -320,11 +367,15 @@ studio::SessionData EditorWindow::makeSessionFor(const AudioDocument& doc) const
         event.startSample = region.startSample;
         event.endSample = region.endSample;
         event.score = region.score;
-        event.enabled = region.enabled;
-        event.approved = region.approved;
-        event.state = region.fromDetection
-                          ? (region.approved ? "confirmed" : "proposed")
-                          : "manual";
+        event.enabled = region.enabled && region.approved;
+        event.approved = event.enabled;
+        if (!event.enabled) {
+            event.state = region.decisionSource == "user" ? "excluded" : "proposed";
+        } else if (region.trainingEligible) {
+            event.state = "confirmed";
+        } else {
+            event.state = region.fromDetection ? "proposed" : "manual";
+        }
         event.mode = static_cast<studio::EditMode>(std::max(0, std::min(2, region.editMode)));
         event.keepFraction = region.keepFraction;
         event.fadeMs = region.fadeMs;
@@ -411,7 +462,7 @@ bool EditorWindow::saveProjectTo(const std::string& path, std::string* error) {
         file.events = static_cast<int>(doc->regions().size());
         file.approved = 0;
         for (const EditRegion& region : doc->regions()) {
-            if (region.approved) ++file.approved;
+            if (region.enabled && region.approved) ++file.approved;
         }
         file.analyzed = i < static_cast<int>(trackAnalyzed_.size()) &&
                         trackAnalyzed_[static_cast<size_t>(i)];
@@ -699,13 +750,20 @@ bool EditorWindow::analyzeActiveTrack(bool interactive, std::string* error) {
         region.startSample = event.startSample;
         region.endSample = event.endSample;
         region.reductionDb = editSettings_.breathReductionDb;
-        region.enabled = !studioMode_ && event.enabled;
-        region.approved = !studioMode_ && event.enabled;
+        // Le proposte automatiche entrano nel piano per impostazione
+        // predefinita: l'utente corregge solo le eccezioni. `approved` resta
+        // il flag di inclusione per compatibilita' con il motore; NON e' una
+        // conferma umana e non rende l'evento una label di training.
+        region.enabled = true;
+        region.approved = true;
         region.score = event.score;
         region.fromDetection = true;
-        region.editMode = 0;
+        region.editMode = defaultEditMode_;
         region.keepFraction = 0.5;
         region.fadeMs = editFadeMs_;
+        region.decisionSource = "automatic";
+        region.classification = event.classification.empty() ? event.source : event.classification;
+        region.trainingEligible = false;
         document_.addRegion(region);
     }
     if (activeTrack_ >= 0) {
@@ -822,6 +880,13 @@ int EditorWindow::exportAllTo(const std::string& outputDirectory, bool showSumma
         }
         return 0;
     }
+    if (showSummary) {
+        const std::wstring summary = wide(globalEditSummary(true));
+        if (MessageBoxW(window_, summary.c_str(), L"BreathClick Studio - riepilogo",
+                        MB_YESNO | MB_ICONQUESTION) != IDYES) {
+            return 0;
+        }
+    }
     const std::filesystem::path out = std::filesystem::u8path(outputDirectory);
     int exported = 0;
     int skipped = 0;
@@ -835,9 +900,9 @@ int EditorWindow::exportAllTo(const std::string& outputDirectory, bool showSumma
         std::string error;
         if (exportActiveTrackTo(target, &error)) {
             ++exported;
-        } else if (error == "nessun intervento approvato") {
+        } else if (error == "nessun evento incluso") {
             ++skipped;
-            trackStatus_[static_cast<size_t>(i)] = "approvato";
+            trackStatus_[static_cast<size_t>(i)] = "inclusi";
         } else {
             ++errors;
             trackErrors_[static_cast<size_t>(i)] = error;
@@ -883,7 +948,7 @@ void EditorWindow::commandProjectExportAll() {
         return;
     }
     std::string outputDirectory;
-    if (!chooseDirectory(window_, L"Cartella di uscita per tutti i file approvati",
+    if (!chooseDirectory(window_, L"Cartella di uscita per i file elaborati",
                         outputDirectory)) return;
     exportAllTo(outputDirectory, true);
 }
@@ -904,7 +969,7 @@ void EditorWindow::commandProjectMarkReviewed() {
     }
     markDocumentChanged(false);
     refreshTrackStatus();
-    setStatusMessage("file marcato come revisionato");
+    setStatusMessage("tutti gli eventi del file sono inclusi");
 }
 
 void EditorWindow::commandProjectNextFile(int delta) {

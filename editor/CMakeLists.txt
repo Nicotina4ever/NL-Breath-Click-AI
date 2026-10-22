@@ -7,6 +7,7 @@ set(EDITOR_SOURCES
     main.cpp
     editor_window.cpp
     editor_project.cpp
+    editor_region_panel.cpp
     waveform_view.cpp
     audio_player.cpp
     "${CMAKE_SOURCE_DIR}/standalone/studio_engine.cpp"
