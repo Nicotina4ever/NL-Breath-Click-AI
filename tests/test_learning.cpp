@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 #include <fstream>
+#include <sstream>
 #include <limits>
 
 #include "core/edit/audio_document.h"
@@ -96,6 +97,7 @@ int main() {
         positive.label = i % 3 == 0 ? bc::LearningLabel::MissedBreath
                                     : bc::LearningLabel::BreathConfirmed;
         positive.sourcePath = (i % 2 == 0) ? "A.wav" : "B.wav";
+        positive.baselineAccepted = positive.label != bc::LearningLabel::MissedBreath;
         positive.features.modelScore = 0.85f + 0.03f * i;
         positive.features.durationMs = 220.0f;
         positive.features.rmsDb = -30.0f;
@@ -135,8 +137,8 @@ int main() {
         independent.threshold != profile.threshold || independent.bias != profile.bias ||
         independent.weightRms != profile.weightRms || independent.weightScore != profile.weightScore)
         return fail("holdout used for fitting or threshold selection");
-    if (profile.validationMisses != 0 || profile.validationFalsePositives != 0 ||
-        profile.baselineFalsePositives != 4 || profile.baselineMisses != 0)
+    if (profile.validationMisses != 2 || profile.validationFalsePositives != 0 ||
+        profile.baselineFalsePositives != 4 || profile.baselineMisses != 2)
         return fail("separate miss/false-positive metrics");
     auto copies = examples;
     for (auto& example : copies) example.recordingId = "same-decoded-recording";
@@ -209,6 +211,14 @@ int main() {
     human.decisionSource = "review_harness";
     renamed.addRegion(human);
     if (bc::collectLearningExamples(renamed).size() != 1) return fail("ineligible or harness example collected");
+    const auto exported = (directory / "corrections.json").u8string();
+    if (!renamed.exportCorrections(exported, &error)) return fail("verified examples export");
+    std::ifstream exportedFile(exported);
+    std::ostringstream exportedText; exportedText << exportedFile.rdbuf();
+    const auto json = exportedText.str();
+    const auto firstExample = json.find("\"training_eligible\": true");
+    if (firstExample == std::string::npos || json.find("\"training_eligible\": true", firstExample + 1) != std::string::npos)
+        return fail("editorial/harness examples leaked into export");
 
     { std::ofstream legacy(path); legacy << "schema=1\nvalid=1\n"; }
     if (bc::loadPersonalProfile(path, loaded, &error)) return fail("legacy leakage profile accepted");

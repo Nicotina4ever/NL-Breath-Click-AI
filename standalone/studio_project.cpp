@@ -1,6 +1,7 @@
 #include "core/util/atomic_file.h"
 #include "core/util/json_validation.h"
 #include "studio_project.h"
+#include "core/detect/detector_settings_codec.h"
 
 #include <algorithm>
 #include <cctype>
@@ -146,7 +147,10 @@ std::string relativeIfPossible(const std::filesystem::path& base,
 
 
 void writeSettings(std::ostream& out, const Settings& settings) {
-    out << "  \"settings\": {\n"
+    out << "  \"settings\": {\n";
+    if (settings.dspSettings) out << "    \"dsp_settings\": \""
+        << escape(serializeDetectorSettings(*settings.dspSettings)) << "\",\n";
+    out
         << "    \"reduction_db\": " << settings.reductionDb << ",\n"
         << "    \"fade_ms\": " << settings.fadeMs << ",\n"
         << "    \"pre_pad_ms\": " << settings.prePadMs << ",\n"
@@ -163,8 +167,14 @@ void writeSettings(std::ostream& out, const Settings& settings) {
         << "  },\n";
 }
 
-void readSettings(const std::string& json, Settings* settings) {
-    if (!settings) return;
+bool readSettings(const std::string& json, Settings* settings, std::string* error) {
+    if (!settings) return false;
+    std::string preset;
+    if (readString(json, "dsp_settings", preset)) {
+        DetectorSettings detector;
+        if (!parseDetectorSettings(preset, detector, error)) return false;
+        settings->dspSettings = detector;
+    }
     double number = 0.0;
     if (readNumber(json, "reduction_db", number)) settings->reductionDb = static_cast<float>(number);
     if (readNumber(json, "fade_ms", number)) settings->fadeMs = number;
@@ -179,6 +189,7 @@ void readSettings(const std::string& json, Settings* settings) {
     readBool(json, "detect_clicks", settings->detectClicks);
     readBool(json, "use_respiro_en", settings->useRespiroEn);
     readString(json, "detector", settings->detector);
+    return true;
 }
 
 } // namespace
@@ -237,6 +248,10 @@ bool saveProjectFile(const std::string& path, const ProjectData& project,
     }
     out << "  ]\n}\n";
     (void)projectPath;
+    if (!validJsonDocument(out.str())) {
+        if (error) *error = "dati di salvataggio non validi";
+        return false;
+    }
     return writeTextAtomic(path, out.str(), error);
 }
 
@@ -265,7 +280,7 @@ bool loadProjectFile(const std::string& path, ProjectData* output,
     project->name.clear();
     project->files.clear();
     readString(json, "project", project->name);
-    readSettings(json, &project->settings);
+    if (!readSettings(json, &project->settings, error)) return false;
     const std::filesystem::path projectPath = std::filesystem::u8path(path);
     const std::filesystem::path projectDir = projectPath.parent_path();
 

@@ -58,3 +58,25 @@ validazione degli input e prove finali da checkout/pacchetto separato.
 
 La versione finale 1.0 non e' dichiarata. Nessun miglioramento di accuratezza
 e' stato misurato su dati validati; ONNX e dati di training intatti.
+
+## Completamento funzionale verificato
+
+Release + **28/28 CTest desktop in 74,86 s**, log `build/workflow-ctest.log`.
+Impostazioni DSP condivise fra preset, progetto, sessione e motore; equivalenza
+di proposte e confini fra analisi core e Studio su quattro assetti differenti.
+Click distinti dai respiri, riparazione/attenuazione per regione passate al piano;
+guadagno e fade del documento conservati e applicati allo stesso audio esportato.
+Piani/report scritti atomicamente, sorgenti protette anche tramite alias di percorso.
+Con Attenua i metadati dipendenti dai campioni restano quando la timeline e' invariata.
+
+Calibratore: validazione misura il filtro realmente applicabile alle proposte;
+nessun recupero fittizio dei respiri mancati. Miss e falsi positivi separati.
+Solo label umane verificate anche nell'export correzioni; esclusioni editoriali
+e harness esclusi. Profili preesistenti con validazione contaminata rifiutati
+senza modificarli. Nessun fine-tuning ONNX.
+
+Comandi multi-regione atomici nella cronologia; il journal segue Undo/Redo;
+gruppi di operazioni audio e cancellazione della transazione ripristinano i
+campioni. Il drag riusa lo snapshot di cronologia e rinvia render/autosave;
+autosave ripetuto solo quando ci sono modifiche nuove. Conflitti preservati
+e conteggi conservati nella barra di stato. Prossimo: build separata e RC.

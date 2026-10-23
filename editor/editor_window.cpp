@@ -625,6 +625,8 @@ bool showSettingsDialog(HWND parent, DetectorSettings& settings,
     SendMessageW(state.pauseGate, BM_SETCHECK,
                  settings.requirePauseForBreath ? BST_CHECKED : BST_UNCHECKED, 0);
     cursorY += 34;
+    addLabel(L"OK/Applica aggiornano progetto e predefiniti globali.\nI preset sono file separati; riaprire un progetto ripristina i suoi valori.",
+             18, cursorY, 430, 55);
 
     state.previewCanvas = CreateWindowExW(
         WS_EX_CLIENTEDGE, L"STATIC", L"",
@@ -1388,7 +1390,7 @@ LRESULT EditorWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
                 return 0;
             }
             if (wParam == kTimerAutosave) {
-                if (projectDirty_ && !tracks_.empty()) saveRecovery();
+                if (recoveryPending_ && !tracks_.empty() && !view_.isDraggingRegion()) saveRecovery();
                 return 0;
             }
             return 0;
@@ -1593,6 +1595,7 @@ void EditorWindow::markDocumentChanged(bool rebuildPeaks) {
     hasPreview_ = false;
     documentDirty_ = true;
     projectDirty_ = true;
+    recoveryPending_ = true;
     renderPending_ = true;
     // Durante un drag di regione la vista viene ridisegnata a ogni movimento,
     // ma non si ricostruiscono pannello, titolo, lista file e stato comandi:
@@ -1614,6 +1617,7 @@ void EditorWindow::markDocumentChanged(bool rebuildPeaks) {
 void EditorWindow::renderIfNeeded(bool force) {
     if (!document_.isLoaded()) return;
     if (!renderPending_ && !force) return;
+    if (view_.isDraggingRegion()) return;
 
     // Sostituire il buffer mentre si suona provocherebbe un salto: si aspetta
     // che la riproduzione finisca o venga fermata.
@@ -2122,6 +2126,7 @@ void EditorWindow::addTrackAndLoad(const std::string& path) {
     trackErrors_.push_back({});
     activeTrack_ = static_cast<int>(tracks_.size()) - 1;
     projectDirty_ = true;
+    recoveryPending_ = true;
 
     document_ = std::move(nuovo);
     view_.setDocument(&document_);
@@ -2463,6 +2468,19 @@ bool EditorWindow::openSessionFile(const std::string& path) {
                     L"BreathClick Studio", MB_OK | MB_ICONERROR);
         return false;
     }
+    AudioFileInfo sourceInfo;
+    if (!probeAudio(session.sourcePath, sourceInfo, &error)) {
+        MessageBoxW(window_, toWide("Audio della sessione non leggibile: " + error).c_str(),
+                    L"Sessione", MB_OK | MB_ICONERROR);
+        return false;
+    }
+    for (const auto& region : session.regions) {
+        if (region.endSample > sourceInfo.frames) {
+            MessageBoxW(window_, L"La sessione contiene regioni fuori dall'audio. Il lavoro corrente resta aperto.",
+                        L"Sessione", MB_OK | MB_ICONERROR);
+            return false;
+        }
+    }
     if (!document_.isLoaded() || document_.sourcePath() != session.sourcePath) {
         if (!loadFile(session.sourcePath)) return false;
     }
@@ -2483,6 +2501,7 @@ bool EditorWindow::openSessionFile(const std::string& path) {
         activeTrack_ = 0;
     }
     applySessionTo(&document_, session);
+    if (session.detectorSettings) detectorSettings_ = *session.detectorSettings;
     editSettings_.breathReductionDb = session.reductionDb;
     editFadeMs_ = session.fadeMs;
     editSettings_.attackMs = static_cast<float>(session.fadeMs);
@@ -2508,15 +2527,7 @@ void EditorWindow::commandBatchFolder() {
     if (!chooseDirectory(window_, L"Cartella con registrazioni WAV/MP3/FLAC da elaborare", directory)) {
         return;
     }
-    studio::Settings settings;
-    settings.reductionDb = editSettings_.breathReductionDb;
-    settings.fadeMs = editFadeMs_;
-    settings.prePadMs = editSettings_.prePadMs;
-    settings.postPadMs = editSettings_.postPadMs;
-    settings.sensitivity = detectorSettings_.breathSensitivity;
-    settings.threshold = detectorSettings_.breathThreshold;
-    settings.detector = studioDetector_;
-    settings.aiThreshold = aiThreshold_;
+    const auto settings = makeStudioSettings();
     runBatchWindow(window_, directory, settings);
     setStatusMessage("batch completato; cartella breathclick_out nella cartella scelta");
 }
@@ -2557,11 +2568,13 @@ void EditorWindow::commandAttenuationSettings() {
     editFadeMs_ = fade;
     editCrossfadeMs_ = crossfade;
 
+    document_.beginUndoGroup("Attenuazione globale");
     for (size_t i = 0; i < document_.regions().size(); ++i) {
         EditRegion region = document_.regions()[i];
         region.reductionDb = reduction;
         document_.updateRegion(static_cast<int>(i), region);
     }
+    document_.endUndoGroup();
     markDocumentChanged(false);
     char message[128] = {};
     snprintf(message, sizeof(message), "attenuazione %.1f dB, fade %.0f ms", reduction, fade);
@@ -2580,6 +2593,9 @@ bool EditorWindow::buildEditPlan(studio::EditPlan* plan, std::string* error) {
     plan->sourcePath = document_.sourcePath();
     plan->sampleRate = document_.sampleRate();
     plan->channels = document_.channels();
+    plan->masterGainDb = document_.masterGainDb();
+    plan->fade = document_.fade();
+    plan->settings = makeStudioSettings();
     plan->settings.reductionDb = editSettings_.breathReductionDb;
     plan->settings.fadeMs = editFadeMs_;
     plan->settings.crossfadeMs = editCrossfadeMs_;
@@ -2595,6 +2611,9 @@ bool EditorWindow::buildEditPlan(studio::EditPlan* plan, std::string* error) {
         event.startSample = region.startSample;
         event.endSample = region.endSample;
         event.score = region.score;
+        event.kind = region.kind;
+        event.reductionDb = region.reductionDb;
+        event.repair = region.repair;
         event.enabled = true;
         event.approved = true;
         event.state = region.trainingEligible ? "confirmed"
@@ -2609,10 +2628,6 @@ bool EditorWindow::buildEditPlan(studio::EditPlan* plan, std::string* error) {
         event.trainingEligible = region.trainingEligible;
         plan->events.push_back(event);
     }
-    if (plan->events.empty()) {
-        if (error) *error = "nessun evento incluso";
-        return false;
-    }
     return true;
 }
 
@@ -2625,6 +2640,7 @@ void EditorWindow::commandRegionMode(int mode) {
     }
     int changed = 0;
     int pending = 0;
+    document_.beginUndoGroup("Modalita regioni");
     for (int index : indices) {
         if (index < 0 || index >= static_cast<int>(document_.regions().size())) continue;
         EditRegion region = document_.regions()[static_cast<size_t>(index)];
@@ -2635,6 +2651,7 @@ void EditorWindow::commandRegionMode(int mode) {
         if (!region.enabled || !region.approved) ++pending;
         ++changed;
     }
+    document_.endUndoGroup();
     hasPreview_ = false;
     view_.refreshDocument(false);
     refreshRegionPanel();
@@ -2652,6 +2669,7 @@ void EditorWindow::commandRegionGlobalMode(int mode) {
     if (!document_.isLoaded()) return;
     defaultEditMode_ = std::max(0, std::min(2, mode));
     int changed = 0;
+    document_.beginUndoGroup("Modalita globale");
     for (size_t i = 0; i < document_.regions().size(); ++i) {
         EditRegion region = document_.regions()[i];
         if (!region.enabled || !region.approved) continue; // le eccezioni restano
@@ -2659,6 +2677,7 @@ void EditorWindow::commandRegionGlobalMode(int mode) {
         document_.updateRegion(static_cast<int>(i), region);
         ++changed;
     }
+    document_.endUndoGroup();
     hasPreview_ = false;
     view_.refreshDocument(false);
     refreshRegionPanel();
@@ -2682,12 +2701,14 @@ void EditorWindow::commandRegionKeepFraction() {
     if (anchor < 0 || anchor >= static_cast<int>(document_.regions().size())) return;
     double fraction = document_.regions()[static_cast<size_t>(anchor)].keepFraction;
     if (!showKeepFractionDialog(window_, fraction)) return;
+    document_.beginUndoGroup("Frazione conservata");
     for (int index : indices) {
         if (index < 0 || index >= static_cast<int>(document_.regions().size())) continue;
         EditRegion region = document_.regions()[static_cast<size_t>(index)];
         region.keepFraction = fraction;
         document_.updateRegion(index, region);
     }
+    document_.endUndoGroup();
     hasPreview_ = false;
     view_.refreshDocument(false);
     char message[96] = {};
@@ -2703,12 +2724,14 @@ void EditorWindow::commandRegionKeepPreset(double fraction) {
         setStatusMessage("selezionare almeno un evento");
         return;
     }
+    document_.beginUndoGroup("Frazione conservata");
     for (int index : indices) {
         if (index < 0 || index >= static_cast<int>(document_.regions().size())) continue;
         EditRegion region = document_.regions()[static_cast<size_t>(index)];
         region.keepFraction = fraction;
         document_.updateRegion(index, region);
     }
+    document_.endUndoGroup();
     hasPreview_ = false;
     view_.refreshDocument(false);
     char message[96] = {};
@@ -2724,12 +2747,14 @@ void EditorWindow::commandRegionMarginPreset(double marginMs) {
         setStatusMessage("selezionare almeno un evento");
         return;
     }
+    document_.beginUndoGroup("Margine regioni");
     for (int index : indices) {
         if (index < 0 || index >= static_cast<int>(document_.regions().size())) continue;
         EditRegion region = document_.regions()[static_cast<size_t>(index)];
         region.safetyMarginMs = marginMs;
         document_.updateRegion(index, region);
     }
+    document_.endUndoGroup();
     hasPreview_ = false;
     view_.refreshDocument(false);
     char message[96] = {};
@@ -3005,8 +3030,8 @@ void EditorWindow::commandExportDataset() {
 
     char messaggio[512];
     snprintf(messaggio, sizeof(messaggio),
-             "esportate %d correzioni per l'addestramento in %s",
-             static_cast<int>(document_.corrections().size()), percorso.c_str());
+             "esportati %d esempi verificati per l'apprendimento in %s",
+             static_cast<int>(collectLearningExamples(document_).size()), percorso.c_str());
     setStatusMessage(messaggio);
 }
 
@@ -3321,8 +3346,8 @@ void EditorWindow::commandRegionDelete() {
     const int indice = view_.selectedRegion();
     if (indice < 0) return;
 
-    // Cancellare un rilevamento e' un'informazione per l'addestramento: dice
-    // che il modello ha sbagliato. Si registra prima di rimuovere.
+    document_.beginUndoGroup("Elimina regione");
+    // Journal editoriale: la cancellazione non certifica una label di training.
     const std::vector<EditRegion>& regioni = document_.regions();
     if (indice < static_cast<int>(regioni.size())) {
         const EditRegion& r = regioni[static_cast<size_t>(indice)];
@@ -3330,7 +3355,8 @@ void EditorWindow::commandRegionDelete() {
                                    "cancellazione");
     }
 
-    if (!document_.removeRegion(indice)) return;
+    if (!document_.removeRegion(indice)) { document_.endUndoGroup(); return; }
+    document_.endUndoGroup();
 
     view_.setSelectedRegion(-1);
     view_.refreshDocument(false);
@@ -3407,6 +3433,7 @@ void EditorWindow::commandRegionDecision(bool confirm) {
         return;
     }
     int changed = 0;
+    document_.beginUndoGroup("Inclusione regioni");
     for (int index : indices) {
         if (index < 0 || index >= static_cast<int>(document_.regions().size())) continue;
         EditRegion region = document_.regions()[static_cast<size_t>(index)];
@@ -3419,6 +3446,7 @@ void EditorWindow::commandRegionDecision(bool confirm) {
                                    confirm, confirm ? "inclusione utente" : "esclusione utente");
         ++changed;
     }
+    document_.endUndoGroup();
     hasPreview_ = false;
     view_.refreshDocument(false);
     char message[96] = {};
@@ -3443,6 +3471,7 @@ void EditorWindow::commandRegionClearSelection() {
 void EditorWindow::commandRegionDecisionAll(bool approve) {
     if (!document_.isLoaded()) return;
     int changed = 0;
+    document_.beginUndoGroup("Inclusione globale");
     for (size_t i = 0; i < document_.regions().size(); ++i) {
         EditRegion region = document_.regions()[i];
         if (region.approved == approve) continue;
@@ -3455,6 +3484,7 @@ void EditorWindow::commandRegionDecisionAll(bool approve) {
                                    approve, approve ? "inclusione gruppo" : "esclusione gruppo");
         ++changed;
     }
+    document_.endUndoGroup();
     hasPreview_ = false;
     view_.refreshDocument(false);
     char message[96] = {};
@@ -3610,15 +3640,19 @@ void EditorWindow::commandTrainPersonalProfile() {
     }
     personalProfile_ = trained;
     personalProfileActive_ = false;
-    wchar_t message[320] = {};
-    swprintf(message, 320,
+    wchar_t message[768] = {};
+    swprintf(message, 768,
              L"Profilo personale creato e validato.\n\n"
              L"Positivi: %d, negativi: %d, esempi di validazione: %d\n"
              L"Accuratezza bilanciata sul file separato: %.2f (proposte generali %.2f)\n\n"
+             L"Mancati: %d (generale %d), falsi positivi: %d (generale %d).\n"
+             L"Il calibratore filtra le proposte; i respiri mancati restano da aggiungere.\n\n"
              L"Il profilo NON modifica i pesi Respiro-en. Attivalo dal menu "
              L"Apprendimento per applicarlo alle prossime analisi.",
              trained.positives, trained.negatives, trained.validationExamples,
-             trained.validationBalancedAccuracy, trained.baselineBalancedAccuracy);
+             trained.validationBalancedAccuracy, trained.baselineBalancedAccuracy,
+             trained.validationMisses, trained.baselineMisses,
+             trained.validationFalsePositives, trained.baselineFalsePositives);
     MessageBoxW(window_, message, L"Profilo personale creato",
                 MB_OK | MB_ICONINFORMATION);
     setStatusMessage("profilo personale creato; attivalo dal menu Apprendimento");

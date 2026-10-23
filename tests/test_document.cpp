@@ -827,6 +827,23 @@ void testDenseHistoryAndReanalysis() {
     const auto result = overlap.reconcileRegions(detections, settings);
     check(result.ambiguous > 0 && overlap.regions().size() == 2,
           "molti-a-uno conserva entrambe le regioni e segnala conflitto");
+
+    AudioDocument grouped;
+    grouped.adopt(audio, "grouped.wav");
+    grouped.beginUndoGroup("operazioni audio");
+    grouped.silenceRange(100, 300);
+    grouped.deleteRange(500, 900);
+    grouped.recordCorrection(DetectionKind::Breath, 100, 300, false, "journal");
+    grouped.endUndoGroup();
+    const auto changed = grouped.audio().samples;
+    check(grouped.undo() && grouped.audio().samples == audio.samples && grouped.corrections().empty(),
+          "Undo di gruppo ripristina campioni e registro correzioni");
+    check(grouped.redo() && grouped.audio().samples == changed && grouped.corrections().size() == 1,
+          "Redo di gruppo ripristina campioni e registro correzioni");
+    grouped.beginUndoGroup("annulla transazione");
+    grouped.deleteRange(10, 200);
+    grouped.cancelUndoGroup();
+    check(grouped.audio().samples == changed, "cancellazione gruppo ripristina anche i campioni");
 }
 
 } // namespace

@@ -15,6 +15,9 @@
 #include <set>
 
 #include "core/detect/offline_analyzer.h"
+#include "core/detect/detector_settings_codec.h"
+#include "core/util/atomic_file.h"
+#include "core/util/json_validation.h"
 #include "respiro_onnx.h"
 #include "core/edit/region_editor.h"
 #include "core/edit/audio_io.h"
@@ -275,16 +278,16 @@ bool analyzeFile(const std::string& path, const Settings& settings,
         return std::make_pair(start, end);
     };
 
-    std::vector<Event> dspEvents;
+    std::vector<Event> dspEvents, clickEvents;
     if (detectorMode == "dsp" || detectorMode == "fusion") {
         DetectorSettings detector;
-        detector.detectBreath = true;
-        detector.detectClicks = settings.detectClicks;
-        detector.breathSensitivity = settings.sensitivity;
-        detector.breathThreshold = settings.threshold;
-        detector.useBreathModel = false;
-        detector.usaReteNeurale = false;
-        detector.proposteLarghe = false;
+        if (settings.dspSettings) detector = *settings.dspSettings;
+        else {
+            detector.detectBreath = true;
+            detector.detectClicks = settings.detectClicks;
+            detector.breathSensitivity = settings.sensitivity;
+            detector.breathThreshold = settings.threshold;
+        }
 
         OfflineAnalyzer analyzer;
         const AnalysisResult result = analyzer.analyze(
@@ -294,16 +297,19 @@ bool analyzeFile(const std::string& path, const Settings& settings,
             return false;
         }
         for (const Detection& detection : result.detections) {
-            if (detection.kind != DetectionKind::Breath) continue;
+
             int64_t start = static_cast<int64_t>(std::llround(
                 static_cast<double>(detection.startSample) - preFrames));
             int64_t end = static_cast<int64_t>(std::llround(
                 static_cast<double>(detection.endSample) + postFrames));
             auto bounds = clampEvent(start, end);
-            if (bounds.second - bounds.first < static_cast<int64_t>(buffer.sampleRate * 0.02)) {
+            if (bounds.second - bounds.first < (detection.kind == DetectionKind::Click ? 1 :
+                static_cast<int64_t>(buffer.sampleRate * 0.02))) {
                 continue;
             }
             Event event;
+            event.kind = detection.kind;
+            event.repair = detection.kind == DetectionKind::Click;
             event.startSample = bounds.first;
             event.endSample = bounds.second;
             event.score = detection.peakScore;
@@ -311,7 +317,8 @@ bool analyzeFile(const std::string& path, const Settings& settings,
             event.state = "proposed";
             event.source = "dsp";
             event.dspScore = detection.peakScore;
-            dspEvents.push_back(event);
+            if (event.kind == DetectionKind::Click) clickEvents.push_back(event);
+            else dspEvents.push_back(event);
         }
     }
 
@@ -429,6 +436,7 @@ bool analyzeFile(const std::string& path, const Settings& settings,
             event.reason = detectorMode == "ai" ? "proposta Respiro-en" : "proposta DSP";
         }
     }
+    analysis->events.insert(analysis->events.end(), clickEvents.begin(), clickEvents.end());
     std::sort(analysis->events.begin(), analysis->events.end(),
               [](const Event& a, const Event& b) { return a.startSample < b.startSample; });
 
@@ -436,7 +444,7 @@ bool analyzeFile(const std::string& path, const Settings& settings,
         auto bounds = clampEvent(event.startSample, event.endSample);
         event.startSample = bounds.first;
         event.endSample = bounds.second;
-        if (event.endSample - event.startSample <
+        if (event.kind == DetectionKind::Breath && event.endSample - event.startSample <
             static_cast<int64_t>(buffer.sampleRate * 0.02)) {
             event.startSample = event.endSample; // verra' filtrato sotto
         }
@@ -585,6 +593,26 @@ bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
         return false;
     }
 
+    if (!std::isfinite(plan.settings.reductionDb) || plan.settings.reductionDb > 0 ||
+        !std::isfinite(plan.settings.fadeMs) || plan.settings.fadeMs < 0 || plan.settings.fadeMs > 60000 ||
+        !std::isfinite(plan.settings.crossfadeMs) || plan.settings.crossfadeMs < 0 || plan.settings.crossfadeMs > 60000) {
+        if (error) *error = "parametri del piano non validi";
+        return false;
+    }
+    for (const auto& event : plan.events) {
+        if (!std::isfinite(event.keepFraction) || !std::isfinite(event.fadeMs) || event.fadeMs < 0 ||
+            event.fadeMs > 60000 || !std::isfinite(event.safetyMarginMs) || event.safetyMarginMs < 0 ||
+            (event.reductionDb && (!std::isfinite(*event.reductionDb) || *event.reductionDb > 0))) {
+            if (error) *error = "parametri evento non validi";
+            return false;
+        }
+    }
+    if (!std::isfinite(plan.masterGainDb) || plan.masterGainDb > 0 ||
+        !std::isfinite(plan.fade.inSeconds) || plan.fade.inSeconds < 0 || plan.fade.inSeconds > 3600 ||
+        !std::isfinite(plan.fade.outSeconds) || plan.fade.outSeconds < 0 || plan.fade.outSeconds > 3600) {
+        if (error) *error = "guadagno o fade del documento non validi";
+        return false;
+    }
     result->audio = original;
     result->map.originalFrames = original.frameCount();
     result->markers = plan.markers;
@@ -773,7 +801,20 @@ bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
             ++result->rejectedEvents;
             continue;
         }
-        applyEventGain(result->audio, mapped, plan.settings.reductionDb);
+        const float reduction = event.reductionDb.value_or(plan.settings.reductionDb);
+        if (event.kind == DetectionKind::Click && event.repair) {
+            RegionOperation operation;
+            operation.kind = DetectionKind::Click;
+            operation.startSample = mapped.startSample;
+            operation.endSample = mapped.endSample;
+            operation.reductionDb = reduction;
+            operation.repair = true;
+            EditSettings edit;
+            edit.prePadMs = edit.postPadMs = 0;
+            edit.attackMs = edit.releaseMs = static_cast<float>(event.fadeMs);
+            RegionEditor::applyOperations(result->audio.samples, original.channels,
+                original.sampleRate, {operation}, edit);
+        } else applyEventGain(result->audio, mapped, reduction);
         EditOperationResult operation;
         operation.event = event;
         operation.applied = true;
@@ -799,6 +840,8 @@ bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
         if (removal.valid) ++result->appliedEvents;
         else ++result->rejectedEvents;
     }
+
+    applyDocumentEnvelope(result->audio, plan.fade, plan.masterGainDb);
 
     for (const TimelineMarker& marker : plan.markers) {
         bool removed = false;
@@ -1308,6 +1351,11 @@ bool writeWavWithMetadata(const std::string& sourcePath,
                           WavFormat format,
                           std::string* error,
                           WavWriteReport* report) {
+    if (sameFilePath(sourcePath, outputPath)) {
+        if (error) *error = "l'esportazione non puo' sovrascrivere l'audio originale";
+        return false;
+    }
+
     const int bits = format == WavFormat::Pcm16 ? 16 : (format == WavFormat::Pcm24 ? 24 : 32);
     const bool isFloat = format == WavFormat::Float32;
     const int channels = std::max(1, audio.channels);
@@ -1444,7 +1492,10 @@ bool writeWavWithMetadata(const std::string& sourcePath,
             }
         } else {
             std::string reason;
-            if (timingSensitiveChunk(chunk.id, &reason)) {
+            WavInfo sourceInfo;
+            const bool sameTimeline = probeWav(sourcePath, sourceInfo, nullptr) &&
+                sourceInfo.frames == frames && sourceInfo.sampleRate == sampleRate;
+            if (!sameTimeline && timingSensitiveChunk(chunk.id, &reason)) {
                 if (report) {
                     WavChunkInfo info;
                     info.id = id;
@@ -1496,6 +1547,11 @@ bool writeWavWithMetadataAtomic(const std::string& sourcePath,
                                 WavFormat format,
                                 std::string* error,
                                 WavWriteReport* report) {
+    if (sameFilePath(sourcePath, outputPath)) {
+        if (error) *error = "l'esportazione non puo' sovrascrivere l'audio originale";
+        return false;
+    }
+
     const std::filesystem::path target = std::filesystem::u8path(outputPath);
     std::filesystem::path temp = target;
     temp += ".part";
@@ -1524,11 +1580,12 @@ bool writeWavWithMetadataAtomic(const std::string& sourcePath,
 
 bool writeEditPlanJson(const std::string& path, const EditPlan& plan,
                        std::string* error) {
-    std::ofstream out(std::filesystem::u8path(path), std::ios::binary);
-    if (!out) {
-        if (error) *error = "impossibile scrivere il piano";
+    if (sameFilePath(path, plan.sourcePath)) {
+        if (error) *error = "il report o piano non puo' sovrascrivere l'audio originale";
         return false;
     }
+    std::ostringstream out;
+    out << std::setprecision(17);
     std::string sourceRelative;
     std::string sourceSha;
     std::error_code relativeError;
@@ -1545,6 +1602,13 @@ bool writeEditPlanJson(const std::string& path, const EditPlan& plan,
         << "  \"source\": \"" << jsonEscape(plan.sourcePath) << "\",\n"
         << "  \"source_relative\": \"" << jsonEscape(sourceRelative) << "\",\n"
         << "  \"source_sha256\": \"" << jsonEscape(sourceSha) << "\",\n"
+        << "  \"master_gain_db\": " << plan.masterGainDb << ",\n"
+        << "  \"fade_in_seconds\": " << plan.fade.inSeconds << ",\n"
+        << "  \"fade_out_seconds\": " << plan.fade.outSeconds << ",\n"
+        << "  \"fade_in_shape\": " << static_cast<int>(plan.fade.inShape) << ",\n"
+        << "  \"fade_out_shape\": " << static_cast<int>(plan.fade.outShape) << ",\n"
+        << "  \"fade_in_enabled\": " << (plan.fade.inEnabled ? "true" : "false") << ",\n"
+        << "  \"fade_out_enabled\": " << (plan.fade.outEnabled ? "true" : "false") << ",\n"
         << "  \"sample_rate\": " << plan.sampleRate << ",\n"
         << "  \"channels\": " << plan.channels << ",\n"
         << "  \"reduction_db\": " << plan.settings.reductionDb << ",\n"
@@ -1555,7 +1619,10 @@ bool writeEditPlanJson(const std::string& path, const EditPlan& plan,
         << "  \"events\": [\n";
     for (size_t i = 0; i < plan.events.size(); ++i) {
         const Event& event = plan.events[i];
-        out << "    {\"start\": " << event.startSample
+        out << "    {\"kind\": " << static_cast<int>(event.kind);
+        if (event.reductionDb) out << ", \"event_reduction_db\": " << *event.reductionDb;
+        out << ", \"repair\": " << (event.repair ? "true" : "false")
+            << ", \"start\": " << event.startSample
             << ", \"end\": " << event.endSample
             << ", \"score\": " << event.score
             << ", \"enabled\": " << (event.enabled ? "true" : "false")
@@ -1587,17 +1654,22 @@ bool writeEditPlanJson(const std::string& path, const EditPlan& plan,
         out << "\n";
     }
     out << "  ]\n}\n";
-    return true;
+    if (!validJsonDocument(out.str())) {
+        if (error) *error = "dati del report o piano non validi";
+        return false;
+    }
+    return writeTextAtomic(path, out.str(), error);
 }
 
 bool writeEditReportJson(const std::string& path, const EditPlan& plan,
                          const EditResult& result, const std::string& outputPath,
                          std::string* error) {
-    std::ofstream out(std::filesystem::u8path(path), std::ios::binary);
-    if (!out) {
-        if (error) *error = "impossibile scrivere il report del piano";
+    if (sameFilePath(path, plan.sourcePath)) {
+        if (error) *error = "il report o piano non puo' sovrascrivere l'audio originale";
         return false;
     }
+    std::ostringstream out;
+    out << std::setprecision(17);
     const double sr = std::max(1, plan.sampleRate);
     std::string sourceRelative;
     std::string sourceSha;
@@ -1682,12 +1754,18 @@ bool writeEditReportJson(const std::string& path, const EditPlan& plan,
     writeMarkers("voice_markers", result.voiceMappedMarkers, false);
     writeMarkers("project_markers", result.projectMappedMarkers, true);
     out << "}\n";
-    return true;
+    if (!validJsonDocument(out.str())) {
+        if (error) *error = "dati del report o piano non validi";
+        return false;
+    }
+    return writeTextAtomic(path, out.str(), error);
 }
 
-bool loadEditPlanJson(const std::string& path, EditPlan* plan,
+bool loadEditPlanJson(const std::string& path, EditPlan* output,
                       std::string* error) {
-    if (!plan) return false;
+    if (!output) return false;
+    EditPlan pending;
+    auto* plan = &pending;
     std::ifstream in(std::filesystem::u8path(path), std::ios::binary);
     if (!in) {
         if (error) *error = "piano non apribile";
@@ -1696,6 +1774,7 @@ bool loadEditPlanJson(const std::string& path, EditPlan* plan,
     std::ostringstream buffer;
     buffer << in.rdbuf();
     const std::string json = buffer.str();
+    if (!validJsonDocument(json)) { if (error) *error = "piano JSON incompleto o non valido"; return false; }
     plan->schema = 2;
     if (!readObjectString(json, "source", plan->sourcePath)) {
         if (error) *error = "piano senza campo source";
@@ -1712,9 +1791,20 @@ bool loadEditPlanJson(const std::string& path, EditPlan* plan,
     readObjectString(json, "marker_scope", plan->markerScope);
     readObjectString(json, "detector", plan->settings.detector);
 
+    if (readObjectNumber(json, "master_gain_db", number)) plan->masterGainDb = static_cast<float>(number);
+    if (readObjectNumber(json, "fade_in_seconds", number)) plan->fade.inSeconds = number;
+    if (readObjectNumber(json, "fade_out_seconds", number)) plan->fade.outSeconds = number;
+    if (readObjectNumber(json, "fade_in_shape", number)) plan->fade.inShape = static_cast<FadeShape>(static_cast<int>(number));
+    if (readObjectNumber(json, "fade_out_shape", number)) plan->fade.outShape = static_cast<FadeShape>(static_cast<int>(number));
+    readObjectBool(json, "fade_in_enabled", plan->fade.inEnabled);
+    readObjectBool(json, "fade_out_enabled", plan->fade.outEnabled);
+
     plan->events.clear();
     for (const std::string& object : objectArray(json, "events")) {
         Event event;
+        if (readObjectNumber(object, "kind", number)) event.kind = number == 1 ? DetectionKind::Click : DetectionKind::Breath;
+        if (readObjectNumber(object, "event_reduction_db", number)) event.reductionDb = static_cast<float>(number);
+        readObjectBool(object, "repair", event.repair);
         if (readObjectNumber(object, "start", number)) event.startSample = static_cast<int64_t>(number);
         if (readObjectNumber(object, "end", number)) event.endSample = static_cast<int64_t>(number);
         if (readObjectNumber(object, "score", number)) event.score = static_cast<float>(number);
@@ -1745,6 +1835,8 @@ bool loadEditPlanJson(const std::string& path, EditPlan* plan,
         readObjectString(object, "name", marker.name);
         plan->markers.push_back(marker);
     }
+    *output = std::move(pending);
+    if (error) error->clear();
     return true;
 }
 
@@ -1861,11 +1953,12 @@ bool processFolderReviewed(const std::string& inputDirectory,
 
 bool writeAnalysisJson(const std::string& path, const Analysis& analysis,
                        std::string* error) {
-    std::ofstream out(std::filesystem::u8path(path), std::ios::binary);
-    if (!out) {
-        if (error) *error = "impossibile scrivere il report";
+    if (sameFilePath(path, analysis.inputPath)) {
+        if (error) *error = "il report o piano non puo' sovrascrivere l'audio originale";
         return false;
     }
+    std::ostringstream out;
+    out << std::setprecision(17);
     out << "{\n  \"schema\": 1,\n"
         << "  \"file\": \"" << jsonEscape(analysis.inputPath) << "\",\n"
         << "  \"sha256\": \"" << analysis.inputSha256 << "\",\n"
@@ -1909,16 +2002,21 @@ bool writeAnalysisJson(const std::string& path, const Analysis& analysis,
         out << "\n";
     }
     out << "  ]\n}\n";
-    return true;
+    if (!validJsonDocument(out.str())) {
+        if (error) *error = "dati del report o piano non validi";
+        return false;
+    }
+    return writeTextAtomic(path, out.str(), error);
 }
 
 bool writeReportJson(const std::string& path, const Report& report,
                      std::string* error) {
-    std::ofstream out(std::filesystem::u8path(path), std::ios::binary);
-    if (!out) {
-        if (error) *error = "impossibile scrivere il report";
+    if (sameFilePath(path, report.analysis.inputPath)) {
+        if (error) *error = "il report o piano non puo' sovrascrivere l'audio originale";
         return false;
     }
+    std::ostringstream out;
+    out << std::setprecision(17);
     out << "{\n  \"schema\": 1,\n"
         << "  \"input\": \"" << jsonEscape(report.analysis.inputPath) << "\",\n"
         << "  \"input_sha256\": \"" << report.analysis.inputSha256 << "\",\n"
@@ -1949,16 +2047,21 @@ bool writeReportJson(const std::string& path, const Report& report,
         out << "\n";
     }
     out << "  ]\n}\n";
-    return true;
+    if (!validJsonDocument(out.str())) {
+        if (error) *error = "dati del report o piano non validi";
+        return false;
+    }
+    return writeTextAtomic(path, out.str(), error);
 }
 
 bool writeReportText(const std::string& path, const Report& report,
                      std::string* error) {
-    std::ofstream out(std::filesystem::u8path(path), std::ios::binary);
-    if (!out) {
-        if (error) *error = "impossibile scrivere il report testuale";
+    if (sameFilePath(path, report.analysis.inputPath)) {
+        if (error) *error = "il report o piano non puo' sovrascrivere l'audio originale";
         return false;
     }
+    std::ostringstream out;
+    out << std::setprecision(17);
     out << "BreathClick Studio - report di elaborazione\n";
     out << "input: " << report.analysis.inputPath << "\n";
     out << "output: " << report.outputPath << "\n";
@@ -1981,7 +2084,7 @@ bool writeReportText(const std::string& path, const Report& report,
             << " s, RMS " << m.rmsBeforeDb << " -> " << m.rmsAfterDb
             << " dB (" << m.deltaDb << " dB)\n";
     }
-    return true;
+    return writeTextAtomic(path, out.str(), error);
 }
 
 } // namespace studio

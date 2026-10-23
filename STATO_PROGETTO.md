@@ -28,6 +28,10 @@
   Checkpoint di calibratore, persistenza atomica e riconciliazione dopo verifica.
   Prossimo: applicare tutte le impostazioni al motore e completare sessioni,
   poi checkout separato, packaging e collaudo RC. Nessuna designazione 1.0.
+- Macro-traguardi funzionali completati e verificati: 28/28 CTest desktop
+  in 74,86 s (`build/workflow-ctest.log`), incluso motore con impostazioni
+  complete, persistenza, audio per regione/gain/fade, Undo/Redo e riconciliazione.
+  In corso: build riproducibile, packaging e release candidate distinta.
 
 Documento di handoff per Codex. La fonte completa e' `docs/HANDOFF_CODEX.md`;
 i criteri 1.0 sono in `docs/ACCEPTANCE_V1.md`. Aggiornare questo file quando

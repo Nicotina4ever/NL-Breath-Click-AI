@@ -17,6 +17,7 @@ set(CORE_SOURCES
     src/dsp/click_detector.cpp
     # rilevamento
     src/detect/offline_analyzer.cpp
+    src/detect/detector_settings_codec.cpp
     src/detect/segment_features.cpp
     src/detect/candidates.cpp
     src/model/model_profile.cpp

@@ -131,6 +131,7 @@ private:
     std::string makeStatusLabel(const AudioDocument& doc, bool analyzed, bool exported) const;
     std::string globalEditSummary(bool allFiles) const;
     studio::SessionData makeSessionFor(const AudioDocument& doc) const;
+    studio::Settings makeStudioSettings() const;
     bool applySessionTo(AudioDocument* doc, const studio::SessionData& session) const;
     AudioDocument* trackDocument(int index);
     const AudioDocument* trackDocument(int index) const;
@@ -337,6 +338,7 @@ private:
     int defaultEditMode_ = 0; // 0 Attenua, 1 Taglia, 2 Dimezza
     bool renderPending_ = false;
     bool documentDirty_ = false;
+    bool recoveryPending_ = false;
 
     DetectorSettings detectorSettings_;
     EditSettings editSettings_;

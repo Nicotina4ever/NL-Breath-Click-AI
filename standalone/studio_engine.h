@@ -3,8 +3,11 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include <optional>
 
 #include "core/edit/wav_io.h"
+#include "core/detect/detection.h"
+#include "core/edit/audio_document.h"
 
 namespace bc {
 namespace studio {
@@ -17,6 +20,7 @@ struct Settings {
     float sensitivity = 0.8f;
     float threshold = 0.02f;
     bool detectClicks = false;
+    std::optional<DetectorSettings> dspSettings;
     bool useRespiroEn = false;
     float aiThreshold = 0.064f;
     // In fusione un candidato solo-DSP viene tenuto solo se Respiro-en ha
@@ -42,6 +46,9 @@ bool editModeFromName(const std::string& name, EditMode* mode);
 //  * `approved` e' l'approvazione editoriale dell'intervento.
 // Un evento puo' essere un respiro vero ma non approvato, o viceversa.
 struct Event {
+    DetectionKind kind = DetectionKind::Breath;
+    std::optional<float> reductionDb;
+    bool repair = false;
     int64_t startSample = 0;   // campioni, inizio audio
     int64_t endSample = 0;     // esclusivo
     float score = 0.0f;        // confidenza del rilevatore
@@ -138,6 +145,8 @@ struct EditPlan {
     int sampleRate = 0;
     int channels = 0;
     Settings settings;
+    float masterGainDb = 0;
+    FadeSettings fade;
     std::vector<Event> events;
     std::vector<TimelineMarker> markers;
     // "voice" compatta la timeline del parlato; "project" lascia i marker

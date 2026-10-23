@@ -20,6 +20,7 @@ struct SessionData {
     float masterGainDb = 0.0f;
     float reductionDb = -12.0f;
     double fadeMs = 15.0;
+    std::optional<DetectorSettings> detectorSettings;
     std::vector<Event> events;   // stato editoriale + modalita' per il piano
 };
 

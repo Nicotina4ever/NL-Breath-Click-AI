@@ -1,3 +1,4 @@
+#include "core/util/atomic_file.h"
 // ============================================================================
 //  editor_project.cpp — ambiente multi-file e progetto BreathClick Studio
 //
@@ -154,6 +155,10 @@ std::string uniqueOutputPath(const std::filesystem::path& directory,
 bool writeExportAtomic(const std::string& sourcePath, const std::string& outputPath,
                        const AudioBuffer& audio, const ExportOptions& options,
                        const AudioFileInfo& sourceInfo, std::string* error) {
+    if (sameFilePath(sourcePath, outputPath)) {
+        if (error) *error = "l'esportazione non puo' sovrascrivere l'audio originale";
+        return false;
+    }
     const std::filesystem::path target = std::filesystem::u8path(outputPath);
     std::filesystem::path temp = target;
     temp += ".part-" + std::to_string(static_cast<unsigned long long>(
@@ -424,9 +429,26 @@ void EditorWindow::onFileListSelectionChanged() {
     }
 }
 
+studio::Settings EditorWindow::makeStudioSettings() const {
+    studio::Settings settings;
+    settings.reductionDb = editSettings_.breathReductionDb;
+    settings.fadeMs = editFadeMs_;
+    settings.crossfadeMs = editCrossfadeMs_;
+    settings.prePadMs = editSettings_.prePadMs;
+    settings.postPadMs = editSettings_.postPadMs;
+    settings.sensitivity = detectorSettings_.breathSensitivity;
+    settings.threshold = detectorSettings_.breathThreshold;
+    settings.detectClicks = detectorSettings_.detectClicks;
+    settings.dspSettings = detectorSettings_;
+    settings.detector = studioDetector_;
+    settings.aiThreshold = aiThreshold_;
+    return settings;
+}
+
 studio::SessionData EditorWindow::makeSessionFor(const AudioDocument& doc) const {
     studio::SessionData session;
     session.sourcePath = doc.sourcePath();
+    session.detectorSettings = detectorSettings_;
     session.regions = doc.regions();
     session.corrections = doc.corrections();
     session.fade = doc.fade();
@@ -438,6 +460,9 @@ studio::SessionData EditorWindow::makeSessionFor(const AudioDocument& doc) const
         event.startSample = region.startSample;
         event.endSample = region.endSample;
         event.score = region.score;
+        event.kind = region.kind;
+        event.reductionDb = region.reductionDb;
+        event.repair = region.repair;
         event.enabled = region.enabled && region.approved;
         event.approved = event.enabled;
         if (!event.enabled) {
@@ -461,10 +486,15 @@ studio::SessionData EditorWindow::makeSessionFor(const AudioDocument& doc) const
 
 bool EditorWindow::applySessionTo(AudioDocument* doc,
                                   const studio::SessionData& session) const {
-    if (!doc) return false;
+    if (!doc || !sameFilePath(doc->sourcePath(), session.sourcePath)) return false;
+    for (const auto& region : session.regions) {
+        if (region.startSample < 0 || region.endSample > doc->frameCount() || region.endSample <= region.startSample)
+            return false;
+    }
     doc->clearRegions();
     doc->clearCorrections();
     for (const EditRegion& region : session.regions) doc->addRegion(region);
+    doc->clearCorrections();
     for (const Correction& correction : session.corrections) {
         doc->recordCorrection(correction.kind, correction.startSample,
                               correction.endSample, correction.positive,
@@ -487,6 +517,8 @@ bool EditorWindow::applySessionTo(AudioDocument* doc,
             region.decisionSource = event.decisionSource;
             region.classification = event.classification;
             region.trainingEligible = event.trainingEligible;
+            if (event.reductionDb) region.reductionDb = *event.reductionDb;
+            region.repair = event.repair;
             doc->updateRegion(static_cast<int>(i), region, false);
             break;
         }
@@ -511,15 +543,7 @@ bool EditorWindow::saveProjectTo(const std::string& path, std::string* error) {
     }
     studio::ProjectData project;
     project.name = std::filesystem::u8path(path).stem().u8string();
-    project.settings.reductionDb = editSettings_.breathReductionDb;
-    project.settings.fadeMs = editFadeMs_;
-    project.settings.crossfadeMs = editCrossfadeMs_;
-    project.settings.prePadMs = editSettings_.prePadMs;
-    project.settings.postPadMs = editSettings_.postPadMs;
-    project.settings.sensitivity = detectorSettings_.breathSensitivity;
-    project.settings.threshold = detectorSettings_.breathThreshold;
-    project.settings.detector = studioDetector_;
-    project.settings.aiThreshold = aiThreshold_;
+    project.settings = makeStudioSettings();
 
     // Immutable session generation: an error on any member or on the final
     // project write leaves the previously saved project AND sessions intact.
@@ -614,7 +638,10 @@ bool EditorWindow::loadProjectFrom(const std::string& path, std::string* error) 
                 if (error) *error = "progetto non aperto; sessione non leggibile: " + sessionError;
                 return false;
             }
-            applySessionTo(&doc, session);
+            if (!applySessionTo(&doc, session)) {
+                if (error) *error = "sessione non compatibile con l'audio del progetto";
+                return false;
+            }
         } else if (!entry.sessionRelative.empty()) {
             if (error) *error = "progetto non aperto; sessione mancante: " + sessionPath.u8string();
             return false;
@@ -660,6 +687,7 @@ bool EditorWindow::loadProjectFrom(const std::string& path, std::string* error) 
     editSettings_.releaseMs = static_cast<float>(project.settings.fadeMs);
     editSettings_.prePadMs = static_cast<float>(project.settings.prePadMs);
     editSettings_.postPadMs = static_cast<float>(project.settings.postPadMs);
+    detectorSettings_ = project.settings.dspSettings.value_or(DetectorSettings{});
     detectorSettings_.breathSensitivity = project.settings.sensitivity;
     detectorSettings_.breathThreshold = project.settings.threshold;
     studioDetector_ = project.settings.detector.empty() ? "dsp" : project.settings.detector;
@@ -676,7 +704,12 @@ void EditorWindow::saveRecovery() {
     if (tracks_.empty()) return;
     const std::string recovery = makeRecoveryPath();
     const std::string savedProject = projectPath_;
-    if (!saveProjectTo(recovery, nullptr)) return;
+    std::string error;
+    if (!saveProjectTo(recovery, &error)) {
+        setStatusMessage("autosalvataggio non riuscito: " + error);
+        return;
+    }
+    recoveryPending_ = false;
     if (savedProject.empty()) projectPath_.clear();
     else projectPath_ = savedProject;
 }
@@ -734,6 +767,7 @@ void EditorWindow::commandOpenFolder() {
         }
     }
     projectDirty_ = true;
+    recoveryPending_ = true;
     refreshTrackStatus();
     setStatusMessage("cartella aperta: " + std::to_string(files.size()) + " file");
 }
@@ -795,6 +829,7 @@ void EditorWindow::commandRecoverProject() {
     }
     projectPath_.clear();
     projectDirty_ = true;
+    recoveryPending_ = true;
     setStatusMessage("lavoro ripristinato dall'autosalvataggio");
 }
 
@@ -810,15 +845,7 @@ bool EditorWindow::analyzeActiveTrack(bool interactive, std::string* error) {
         return false;
     }
     player_.stop();
-    studio::Settings settings;
-    settings.reductionDb = editSettings_.breathReductionDb;
-    settings.fadeMs = editFadeMs_;
-    settings.prePadMs = editSettings_.prePadMs;
-    settings.postPadMs = editSettings_.postPadMs;
-    settings.sensitivity = detectorSettings_.breathSensitivity;
-    settings.threshold = detectorSettings_.breathThreshold;
-    settings.detector = studioDetector_;
-    settings.aiThreshold = aiThreshold_;
+    const studio::Settings settings = makeStudioSettings();
 
     studio::Analysis analysis;
     std::string analysisError;
@@ -844,7 +871,7 @@ bool EditorWindow::analyzeActiveTrack(bool interactive, std::string* error) {
     detections.reserve(analysis.events.size());
     int profileRejected = 0;
     for (const studio::Event& event : analysis.events) {
-        if (personalProfileActive_ && personalProfile_.valid) {
+        if (event.kind == DetectionKind::Breath && personalProfileActive_ && personalProfile_.valid) {
             const LearningFeatures features = extractLearningFeatures(
                 document_.audio(), event.startSample, event.endSample, event.score);
             if (!personalProfile_.accepts(features)) {
@@ -853,7 +880,7 @@ bool EditorWindow::analyzeActiveTrack(bool interactive, std::string* error) {
             }
         }
         Detection detection;
-        detection.kind = DetectionKind::Breath;
+        detection.kind = event.kind;
         detection.startSample = event.startSample;
         detection.endSample = event.endSample;
         detection.peakScore = event.score;
@@ -1060,6 +1087,7 @@ void EditorWindow::commandProjectExportAll() {
 
 void EditorWindow::commandProjectMarkReviewed() {
     if (!document_.isLoaded()) return;
+    document_.beginUndoGroup("Inclusione file");
     for (size_t i = 0; i < document_.regions().size(); ++i) {
         EditRegion region = document_.regions()[i];
         region.approved = true;
@@ -1068,6 +1096,7 @@ void EditorWindow::commandProjectMarkReviewed() {
         region.trainingEligible = false;
         document_.updateRegion(static_cast<int>(i), region);
     }
+    document_.endUndoGroup();
     if (activeTrack_ >= 0) {
         trackReviewed_[static_cast<size_t>(activeTrack_)] = true;
         setTrackStatus(activeTrack_);

@@ -1,9 +1,11 @@
+#include "core/util/atomic_file.h"
 #include "core/edit/audio_document.h"
 
 #include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <iomanip>
+#include <sstream>
 #include <string>
 
 namespace bc {
@@ -93,6 +95,10 @@ bool AudioDocument::save(const std::string& path,
         return false;
     }
 
+    if (!sourcePath_.empty() && sameFilePath(sourcePath_, path)) {
+        if (error) *error = "l'esportazione non puo' sovrascrivere l'audio originale";
+        return false;
+    }
     const AudioBuffer result = render(settings);
     return writeWav(path, result, format, error);
 }
@@ -121,7 +127,9 @@ size_t AudioDocument::historyBytes() const {
 AudioDocument::UndoRecord AudioDocument::captureState(const std::string& label) const {
     UndoRecord record;
     record.label = label;
+    if (undoGroupActive_) return record;
     record.regions = regions_;
+    record.corrections = corrections_;
     record.fade = fade_;
     record.masterGainDb = masterGainDb_;
     return record;
@@ -129,6 +137,7 @@ AudioDocument::UndoRecord AudioDocument::captureState(const std::string& label) 
 
 void AudioDocument::pushUndo(UndoRecord record) {
     if (undoGroupActive_) {
+        for (auto& step : record.steps) undoGroupBase_.steps.push_back(std::move(step));
         if (!undoGroupChanged_) {
             redoStack_.clear();
             undoGroupChanged_ = true;
@@ -234,6 +243,7 @@ bool AudioDocument::applyHistoryStep(std::vector<UndoRecord>& from,
     UndoRecord reverse;
     reverse.label = record.label;
     reverse.regions = regions_;
+    reverse.corrections = corrections_;
     reverse.fade = fade_;
     reverse.masterGainDb = masterGainDb_;
     reverse.steps.reserve(record.steps.size());
@@ -247,6 +257,7 @@ bool AudioDocument::applyHistoryStep(std::vector<UndoRecord>& from,
     }
 
     regions_ = record.regions;
+    corrections_ = record.corrections;
     fade_ = record.fade;
     masterGainDb_ = record.masterGainDb;
 
@@ -285,7 +296,10 @@ void AudioDocument::endUndoGroup() {
 
 void AudioDocument::cancelUndoGroup() {
     if (!undoGroupActive_) return;
+    for (auto it = undoGroupBase_.steps.rbegin(); it != undoGroupBase_.steps.rend(); ++it)
+        applyInverseStep(*it);
     regions_ = undoGroupBase_.regions;
+    corrections_ = undoGroupBase_.corrections;
     fade_ = undoGroupBase_.fade;
     masterGainDb_ = undoGroupBase_.masterGainDb;
     undoGroupActive_ = false;
@@ -634,11 +648,6 @@ bool AudioDocument::applyGainToRange(int64_t startFrame, int64_t endFrame, float
 //  Regioni
 // ===========================================================================
 int AudioDocument::addRegion(EditRegion region) {
-    if (!region.fromDetection) {
-        // L'utente ha aggiunto a mano: "qui c'e' un evento".
-        recordCorrection(region.kind, region.startSample, region.endSample,
-                        true, "aggiunta");
-    }
     if (!loaded_) return -1;
     if (region.endSample <= region.startSample) return -1;
 
@@ -647,6 +656,8 @@ int AudioDocument::addRegion(EditRegion region) {
     if (region.endSample <= region.startSample) return -1;
 
     UndoRecord record = captureState("Aggiungi regione");
+    if (!region.fromDetection)
+        recordCorrection(region.kind, region.startSample, region.endSample, true, "aggiunta editoriale");
     regions_.push_back(region);
     pushUndo(std::move(record));
     return static_cast<int>(regions_.size()) - 1;
@@ -936,6 +947,24 @@ std::vector<float> AudioDocument::gainCurve(const EditSettings& settings) const 
     return curve;
 }
 
+void applyDocumentEnvelope(AudioBuffer& audio, const FadeSettings& fade, float masterGainDb) {
+    const int64_t frames = audio.frameCount();
+    const int64_t fadeIn = fade.inEnabled ? std::min(frames, static_cast<int64_t>(
+        std::llround(fade.inSeconds * audio.sampleRate))) : 0;
+    const int64_t fadeOut = fade.outEnabled ? std::min(frames, static_cast<int64_t>(
+        std::llround(fade.outSeconds * audio.sampleRate))) : 0;
+    const float master = dbToGain(std::min(0.0f, masterGainDb));
+    if (fadeIn <= 0 && fadeOut <= 0 && master == 1) return;
+    for (int64_t i = 0; i < frames; ++i) {
+        float gain = 1;
+        if (i < fadeIn) gain *= fadeShapeValue(fade.inShape, float(i) / float(fadeIn));
+        if (fadeOut > 0 && i >= frames - fadeOut)
+            gain *= fadeShapeValue(fade.outShape, float(frames - i) / float(fadeOut));
+        gain *= master;
+        for (int c = 0; c < audio.channels; ++c) audio.samples[size_t(i * audio.channels + c)] *= gain;
+    }
+}
+
 AudioBuffer AudioDocument::render(const EditSettings& settings) const {
     AudioBuffer output = buffer_;
 
@@ -1012,41 +1041,37 @@ void AudioDocument::recordCorrection(DetectionKind kind, int64_t start, int64_t 
 }
 
 bool AudioDocument::exportCorrections(const std::string& path, std::string* error) const {
-    std::ofstream file(path, std::ios::binary);
-    if (!file) {
-        if (error) *error = "impossibile creare " + path;
+    if (sameFilePath(sourcePath_, path)) {
+        if (error) *error = "le correzioni non possono sovrascrivere l'audio originale";
         return false;
     }
-
-    // JSON scritto a mano: una dipendenza in meno e il formato resta leggibile
-    // dagli script di addestramento senza librerie.
-    file << "{\n";
-    file << "  \"file\": \"" << displayName_ << "\",\n";
-    file << "  \"sample_rate\": " << buffer_.sampleRate << ",\n";
-    file << "  \"correzioni\": [\n";
-
-    for (size_t i = 0; i < corrections_.size(); ++i) {
-        const Correction& c = corrections_[i];
-        file << "    {"
-             << "\"tipo\": \"" << (c.kind == DetectionKind::Breath ? "respiro" : "click") << "\", "
-             << "\"positivo\": " << (c.positive ? "true" : "false") << ", "
-             << "\"motivo\": \"" << c.source << "\", "
-             << "\"inizio_s\": " << std::fixed << std::setprecision(6)
-             << (buffer_.sampleRate > 0
-                     ? static_cast<double>(c.startSample) / buffer_.sampleRate : 0.0)
-             << ", "
-             << "\"fine_s\": "
-             << (buffer_.sampleRate > 0
-                     ? static_cast<double>(c.endSample) / buffer_.sampleRate : 0.0)
-             << "}";
-        if (i + 1 < corrections_.size()) file << ",";
-        file << "\n";
+    auto escape = [](const std::string& value) {
+        std::string out;
+        const char* hex = "0123456789abcdef";
+        for (unsigned char c : value) {
+            if (c == '"' || c == '\\') { out += '\\'; out += char(c); }
+            else if (c < 32) { out += "\\u00"; out += hex[c >> 4]; out += hex[c & 15]; }
+            else out += char(c);
+        }
+        return out;
+    };
+    std::ostringstream file;
+    file << "{\n  \"schema\": 2,\n  \"file\": \"" << escape(displayName_)
+         << "\",\n  \"sample_rate\": " << buffer_.sampleRate << ",\n  \"correzioni\": [\n";
+    bool first = true;
+    for (const auto& region : regions_) {
+        const bool positive = region.learningLabel == "breath_confirmed" || region.learningLabel == "missed_breath";
+        if (!region.trainingEligible || region.decisionSource != "user" || region.kind != DetectionKind::Breath ||
+            (!positive && region.learningLabel != "false_positive")) continue;
+        if (!first) file << ",\n";
+        first = false;
+        file << "    {\"tipo\": \"respiro\", \"positivo\": " << (positive ? "true" : "false")
+             << ", \"training_eligible\": true, \"motivo\": \"training: " << region.learningLabel
+             << "\", \"inizio_s\": " << std::setprecision(17)
+             << double(region.startSample) / std::max(1, buffer_.sampleRate)
+             << ", \"fine_s\": " << double(region.endSample) / std::max(1, buffer_.sampleRate) << "}";
     }
-
-    file << "  ]\n";
-    file << "}\n";
-
-    if (error) error->clear();
-    return true;
+    file << "\n  ]\n}\n";
+    return writeTextAtomic(path, file.str(), error);
 }
 } // namespace bc

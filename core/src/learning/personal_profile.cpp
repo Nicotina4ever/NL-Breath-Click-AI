@@ -358,8 +358,10 @@ bool trainPersonalProfile(const std::vector<LearningExample>& input,
         Metrics metric;
         for (const auto& example : data) {
             const bool positive = example.label != LearningLabel::FalsePositive;
-            const bool predicted = general ? example.baselineAccepted :
-                predictProba(candidate, example.features) >= threshold;
+            // Runtime filters existing proposals; it cannot generate a missed
+            // breath. Validation must measure that same operating behavior.
+            const bool predicted = example.baselineAccepted && (general ||
+                predictProba(candidate, example.features) >= threshold);
             if (positive && predicted) ++metric.tp;
             else if (positive) ++metric.fn;
             else if (!predicted) ++metric.tn;
@@ -472,10 +474,17 @@ bool loadPersonalProfile(const std::string& path, PersonalProfile& profile,
         if (key == "source") sources.push_back(value);
         else values[key] = value;
     }
+    bool invalidNumber = false;
     auto number = [&](const char* key, float fallback) {
         const auto it = values.find(key);
         if (it == values.end()) return fallback;
-        try { return std::stof(it->second); } catch (...) { return fallback; }
+        try {
+            size_t consumed = 0;
+            const float value = std::stof(it->second, &consumed);
+            if (consumed == it->second.size() && std::isfinite(value) && std::abs(value) <= 10000000) return value;
+        } catch (...) {}
+        invalidNumber = true;
+        return fallback;
     };
     if (values["schema"] != "2") {
         if (error) *error = "profilo precedente da ricalibrare: validazione non indipendente";
@@ -503,7 +512,12 @@ bool loadPersonalProfile(const std::string& path, PersonalProfile& profile,
     const auto created = values.find("createdAt");
     if (created != values.end()) loaded.createdAt = created->second;
     loaded.sources = std::move(sources);
-    if (!loaded.valid || !std::isfinite(loaded.bias) || !std::isfinite(loaded.weightScore) ||
+    if (invalidNumber || !loaded.valid || loaded.positives < 6 || loaded.negatives < 6 ||
+        loaded.sources.size() < 2 || loaded.validationBalancedAccuracy < .65 ||
+        loaded.validationBalancedAccuracy > 1 || loaded.baselineBalancedAccuracy < 0 ||
+        loaded.baselineBalancedAccuracy > 1 || loaded.validationMisses < 0 || loaded.validationFalsePositives < 0 ||
+        loaded.baselineMisses < 0 || loaded.baselineFalsePositives < 0 ||
+        !std::isfinite(loaded.bias) || !std::isfinite(loaded.weightScore) ||
         !std::isfinite(loaded.weightDuration) || !std::isfinite(loaded.weightRms) ||
         !std::isfinite(loaded.weightZcr) || !std::isfinite(loaded.weightMean) ||
         !std::isfinite(loaded.threshold) || loaded.threshold <= 0 || loaded.threshold >= 1 ||

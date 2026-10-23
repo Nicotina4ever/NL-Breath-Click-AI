@@ -115,6 +115,8 @@ struct FadeSettings {
     FadeShape outShape = FadeShape::Cosine;
 };
 
+void applyDocumentEnvelope(AudioBuffer& audio, const FadeSettings& fade, float masterGainDb);
+
 // ---------------------------------------------------------------------------
 //  Documento
 // ---------------------------------------------------------------------------
@@ -181,8 +183,8 @@ public:
     const std::vector<Correction>& corrections() const { return corrections_; }
     void clearCorrections() { corrections_.clear(); }
 
-    // Scrive le correzioni in un file JSON leggibile dagli script di
-    // addestramento. Le feature non servono qui: si ricalcolano dal file audio.
+    // Export per apprendimento: solo regioni con label umana verificata e
+    // trainingEligible. Il journal editoriale non costituisce verita' di training.
     bool exportCorrections(const std::string& path, std::string* error) const;
     bool updateRegion(int index, const EditRegion& region, bool userEdit = true);
     bool removeRegion(int index);
@@ -294,6 +296,7 @@ private:
     struct UndoRecord {
         std::string label;
         std::vector<EditRegion> regions;
+        std::vector<Correction> corrections;
         FadeSettings fade;
         float masterGainDb = 0.0f;
         std::vector<InverseStep> steps;

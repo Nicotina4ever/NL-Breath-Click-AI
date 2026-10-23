@@ -1,9 +1,12 @@
 #include "studio_session.h"
+#include "core/detect/detector_settings_codec.h"
 #include "core/util/atomic_file.h"
 #include "core/util/json_validation.h"
 #include <iomanip>
 
 #include <cctype>
+#include <cmath>
+#include <limits>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -70,7 +73,9 @@ bool readNumber(const std::string& json, const std::string& key, double& out) {
     p = skipSpace(p + 1);
     char* end = nullptr;
     out = std::strtod(p, &end);
-    return end != p;
+    const double limit = (key == "kind" || key == "edit_mode" || key == "fade_in_shape" || key == "fade_out_shape")
+        ? double(std::numeric_limits<int>::max()) : 1.0e12;
+    return end != p && std::isfinite(out) && std::abs(out) <= limit;
 }
 
 bool readBool(const std::string& json, const std::string& key, bool& out) {
@@ -142,10 +147,19 @@ bool saveSession(const std::string& path, const SessionData& session,
         sha256File(session.sourcePath, sourceSha, &hashError);
         if (!hashError.empty()) sourceSha.clear();
     }
-    out << "{\n  \"schema\": 2,\n"
+    out << "{\n  \"schema\": 2,\n";
+    if (session.detectorSettings) out << "  \"dsp_settings\": \""
+        << escape(serializeDetectorSettings(*session.detectorSettings)) << "\",\n";
+    out
         << "  \"source\": \"" << escape(session.sourcePath) << "\",\n"
         << "  \"source_relative\": \"" << escape(sourceRelative) << "\",\n"
         << "  \"source_sha256\": \"" << escape(sourceSha) << "\",\n"
+        << "  \"fade_in_seconds\": " << session.fade.inSeconds << ",\n"
+        << "  \"fade_out_seconds\": " << session.fade.outSeconds << ",\n"
+        << "  \"fade_in_shape\": " << static_cast<int>(session.fade.inShape) << ",\n"
+        << "  \"fade_out_shape\": " << static_cast<int>(session.fade.outShape) << ",\n"
+        << "  \"fade_in_enabled\": " << (session.fade.inEnabled ? "true" : "false") << ",\n"
+        << "  \"fade_out_enabled\": " << (session.fade.outEnabled ? "true" : "false") << ",\n"
         << "  \"reduction_db\": " << session.reductionDb << ",\n"
         << "  \"fade_ms\": " << session.fadeMs << ",\n"
         << "  \"master_gain_db\": " << session.masterGainDb << ",\n"
@@ -187,7 +201,10 @@ bool saveSession(const std::string& path, const SessionData& session,
     out << "  ],\n  \"events\": [\n";
     for (size_t i = 0; i < session.events.size(); ++i) {
         const Event& event = session.events[i];
-        out << "    {\"start\": " << event.startSample
+        out << "    {\"kind\": " << static_cast<int>(event.kind);
+        if (event.reductionDb) out << ", \"event_reduction_db\": " << *event.reductionDb;
+        out << ", \"repair\": " << (event.repair ? "true" : "false")
+            << ", \"start\": " << event.startSample
             << ", \"end\": " << event.endSample
             << ", \"score\": " << event.score
             << ", \"enabled\": " << (event.enabled ? "true" : "false")
@@ -209,6 +226,10 @@ bool saveSession(const std::string& path, const SessionData& session,
         out << "\n";
     }
     out << "  ]\n}\n";
+    if (!validJsonDocument(out.str())) {
+        if (error) *error = "dati di salvataggio non validi";
+        return false;
+    }
     return writeTextAtomic(path, out.str(), error);
 }
 
@@ -236,14 +257,19 @@ bool loadSession(const std::string& path, SessionData* output,
     }
 
     session->schema = 2;
+    std::string preset;
+    if (readString(json, "dsp_settings", preset)) {
+        DetectorSettings detector;
+        if (!parseDetectorSettings(preset, detector, error)) return false;
+        session->detectorSettings = detector;
+    }
     if (!readString(json, "source", session->sourcePath)) {
         if (error) *error = "sessione senza campo source";
         return false;
     }
     readString(json, "source_relative", session->sourceRelative);
     readString(json, "source_sha256", session->sourceSha256);
-    if (!session->sourceRelative.empty() && !std::filesystem::exists(
-            std::filesystem::u8path(session->sourcePath))) {
+    if (!session->sourceRelative.empty()) {
         std::error_code resolveError;
         const auto candidate = std::filesystem::u8path(path).parent_path() /
             std::filesystem::u8path(session->sourceRelative);
@@ -263,6 +289,13 @@ bool loadSession(const std::string& path, SessionData* output,
     if (readNumber(json, "fade_ms", number)) session->fadeMs = number;
     if (readNumber(json, "master_gain_db", number)) session->masterGainDb = static_cast<float>(number);
 
+    if (readNumber(json, "fade_in_seconds", number)) session->fade.inSeconds = number;
+    if (readNumber(json, "fade_out_seconds", number)) session->fade.outSeconds = number;
+    if (readNumber(json, "fade_in_shape", number)) session->fade.inShape = static_cast<FadeShape>(static_cast<int>(number));
+    if (readNumber(json, "fade_out_shape", number)) session->fade.outShape = static_cast<FadeShape>(static_cast<int>(number));
+    readBool(json, "fade_in_enabled", session->fade.inEnabled);
+    readBool(json, "fade_out_enabled", session->fade.outEnabled);
+
     session->regions.clear();
     for (const std::string& object : objectsInArray(json, "regions")) {
         EditRegion region;
@@ -270,8 +303,10 @@ bool loadSession(const std::string& path, SessionData* output,
         double value = 0.0;
         if (readNumber(object, "kind", value)) kind = static_cast<int>(value);
         region.kind = kind == 1 ? DetectionKind::Click : DetectionKind::Breath;
-        if (readNumber(object, "start", value)) region.startSample = static_cast<int64_t>(value);
-        if (readNumber(object, "end", value)) region.endSample = static_cast<int64_t>(value);
+        if (!readNumber(object, "start", value) || value < 0) { if (error) *error = "inizio regione non valido"; return false; }
+        region.startSample = static_cast<int64_t>(value);
+        if (!readNumber(object, "end", value) || value <= region.startSample) { if (error) *error = "fine regione non valida"; return false; }
+        region.endSample = static_cast<int64_t>(value);
         if (readNumber(object, "reduction_db", value)) region.reductionDb = static_cast<float>(value);
         readBool(object, "enabled", region.enabled);
         readBool(object, "repair", region.repair);
@@ -293,6 +328,9 @@ bool loadSession(const std::string& path, SessionData* output,
     for (const std::string& object : objectsInArray(json, "events")) {
         Event event;
         double value = 0.0;
+        if (readNumber(object, "kind", value)) event.kind = value == 1 ? DetectionKind::Click : DetectionKind::Breath;
+        if (readNumber(object, "event_reduction_db", value)) event.reductionDb = static_cast<float>(value);
+        readBool(object, "repair", event.repair);
         if (readNumber(object, "start", value)) event.startSample = static_cast<int64_t>(value);
         if (readNumber(object, "end", value)) event.endSample = static_cast<int64_t>(value);
         if (readNumber(object, "score", value)) event.score = static_cast<float>(value);
@@ -326,6 +364,22 @@ bool loadSession(const std::string& path, SessionData* output,
         readBool(object, "positive", correction.positive);
         readString(object, "source", correction.source);
         session->corrections.push_back(correction);
+    }
+    if (!std::isfinite(session->reductionDb) || session->reductionDb > 0 ||
+        !std::isfinite(session->masterGainDb) || session->masterGainDb > 0 ||
+        !std::isfinite(session->fadeMs) || session->fadeMs < 0 || session->fadeMs > 60000 ||
+        session->fade.inSeconds < 0 || session->fade.inSeconds > 3600 ||
+        session->fade.outSeconds < 0 || session->fade.outSeconds > 3600) {
+        if (error) *error = "parametri sessione non validi";
+        return false;
+    }
+    for (const auto& region : session->regions) {
+        if (region.reductionDb > 0 || region.fadeMs < 0 || region.fadeMs > 60000 ||
+            region.keepFraction < 0 || region.keepFraction > 1 ||
+            region.safetyMarginMs < 0 || region.safetyMarginMs > 60000 || region.editMode < 0 || region.editMode > 2) {
+            if (error) *error = "parametri regione non validi";
+            return false;
+        }
     }
     *output = std::move(pending);
     if (error) error->clear();
