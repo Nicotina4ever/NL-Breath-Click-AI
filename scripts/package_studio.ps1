@@ -5,6 +5,7 @@ param(
     [string]$BuildDirectory = '',
     [string]$DependencyRoot = '',
     [string]$ModelDirectory = '',
+    [string]$SourceCommit = '',
     [string]$RuntimeDirectory = ''
 )
 $ErrorActionPreference = 'Stop'
@@ -49,17 +50,32 @@ foreach ($entry in $files.GetEnumerator()) {
 # Runtime is copied from the installed VS redistributable, never from PATH.
 if (-not $RuntimeDirectory) {
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-    $install = (& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath) | Select-Object -First 1
-    $redist = Get-ChildItem -LiteralPath (Join-Path $install 'VC\Redist\MSVC') -Directory | Sort-Object Name -Descending | Select-Object -First 1
-    $RuntimeDirectory = Join-Path $redist.FullName 'x64\Microsoft.VC143.CRT'
+    $installs = @(& $vswhere -all -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath)
+    foreach ($install in $installs) {
+        $redistRoot = Join-Path $install 'VC\Redist\MSVC'
+        if (-not (Test-Path -LiteralPath $redistRoot)) { continue }
+        $versions = Get-ChildItem -LiteralPath $redistRoot -Directory |
+            Where-Object { $_.Name -match '^\d+\.\d+\.\d+' } | Sort-Object Name -Descending
+        foreach ($redist in $versions) {
+            $candidate = Join-Path $redist.FullName 'x64\Microsoft.VC143.CRT'
+            if (Test-Path -LiteralPath (Join-Path $candidate 'msvcp140.dll')) {
+                $RuntimeDirectory = $candidate
+                break
+            }
+        }
+        if ($RuntimeDirectory) { break }
+    }
+    if (-not $RuntimeDirectory) { throw 'VC++ redistributable not found; provide -RuntimeDirectory' }
 }
 $dlls = @(Get-ChildItem -LiteralPath $RuntimeDirectory -Filter '*.dll')
 if ($dlls.Count -eq 0) { throw 'VC++ redistributable not found; provide -RuntimeDirectory' }
 $dlls | Copy-Item -Destination $stage
 Set-Content -LiteralPath (Join-Path $stage 'VERSION.txt') -Value "BreathClick Studio $Version - release candidate" -Encoding UTF8
-$revision = (& git -C $root rev-parse HEAD).Trim()
+$revision = if ($SourceCommit) { $SourceCommit } else { (& git -C $root rev-parse HEAD).Trim() }
 $buildInfo = [ordered]@{ version = $Version; source_commit = $revision; configuration = 'Release';
-    platform = 'Windows x64'; onnx_runtime = (Get-Item -LiteralPath (Join-Path $build 'onnxruntime.dll')).VersionInfo.FileVersion }
+    platform = 'Windows x64'; onnx_runtime = (Get-Item -LiteralPath (Join-Path $build 'onnxruntime.dll')).VersionInfo.FileVersion;
+    vc_runtime = (Get-Item -LiteralPath (Join-Path $RuntimeDirectory 'msvcp140.dll')).VersionInfo.FileVersion;
+    packaging_script_sha256 = (Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash.ToLowerInvariant() }
 $buildInfo | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $stage 'BUILD_INFO.json') -Encoding UTF8
 $manifest = foreach ($file in Get-ChildItem -LiteralPath $stage -File -Recurse | Sort-Object FullName) {
     [ordered]@{ path = $file.FullName.Substring($stage.Length + 1).Replace('\','/'); bytes = $file.Length;

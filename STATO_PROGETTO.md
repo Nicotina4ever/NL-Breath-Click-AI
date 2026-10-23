@@ -32,6 +32,16 @@ Non ripetere la presa in carico iniziale: completata dal checkpoint
   import Python incorporato; corretto e ripetuto nell'intera suite verde.
 - `scripts/verify_dependencies.ps1`: **111 file SHA-256 conformi**, nessun download.
 - Build separata e nuova verifica ZIP: prossime verifiche, non ancora dichiarate.
+- Da `6d70e46`: build separata riuscita e **29/29 in 75,31 s**, fixture private
+  assenti (`build/clean-ctest.log`). Primo ZIP: audio e codec opzionale passati,
+  prova progetto fallita su percorsi profondi dell'estrazione. NON consegnare
+  il primo ZIP come verificato. In correzione: percorsi nativi estesi per i
+  salvataggi atomici/sessioni e nomi snapshot compatti; nuovo test >260 caratteri
+  passato. Ripetere suite, commit, build separata e ZIP. Log `build/verify-rc.log`.
+- Correzioni finali verificate: **29/29 in 73,70 s**, log
+  `build/transport-ctest.log`; percorsi lunghi e coordinate A/B/stop/follow
+  allineate alla TimeMap. Ora rigenerare archivio sorgente e ZIP da questo
+  checkpoint e ripetere l'intera verifica del pacchetto estratto.
 
 ## Comportamento verificato
 

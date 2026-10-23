@@ -263,7 +263,7 @@ bool loadProjectFile(const std::string& path, ProjectData* output,
         if (error) *error = "progetto nullo";
         return false;
     }
-    std::ifstream in(std::filesystem::u8path(path), std::ios::binary);
+    std::ifstream in(nativeFilePath(std::filesystem::u8path(path)), std::ios::binary);
     if (!in) {
         if (error) *error = "progetto non apribile";
         return false;

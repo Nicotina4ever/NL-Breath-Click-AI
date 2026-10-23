@@ -1376,7 +1376,7 @@ LRESULT EditorWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
         case WM_TIMER:
             if (wParam == kTimerPlayhead) {
                 if (player_.isPlaying()) {
-                    const int64_t position = player_.position();
+                    const int64_t position = playerPositionInDocument();
                     view_.setPlayhead(position);
                     if (followPlayhead_) {
                         followAutoScroll_ = true;
@@ -1637,6 +1637,7 @@ void EditorWindow::renderIfNeeded(bool force) {
         player_.setAudio(std::shared_ptr<const std::vector<float>>(rendered,
                                                                   &rendered->samples),
                          frames);
+        playerUsesPreview_ = false;
     }
 
     renderedAudio_ = std::shared_ptr<const std::vector<float>>(rendered, &rendered->samples);
@@ -3809,6 +3810,11 @@ void EditorWindow::commandPlaySelection() {
         commandPlay();
         return;
     }
+    if (studioMode_) {
+        commandStop();
+        commandPlayMode(hasPreview_ ? abOriginal_ : true);
+        return;
+    }
 
     renderIfNeeded(true);
     if (!ensurePlayerOpen()) return;
@@ -3820,7 +3826,9 @@ void EditorWindow::commandPlaySelection() {
 
 void EditorWindow::commandPlayMode(bool original) {
     if (!document_.isLoaded()) return;
-    if (player_.isPlaying()) commandStop();
+    const bool wasPlaying = player_.isPlaying();
+    const int64_t heardFrame = playerPositionInDocument();
+    if (wasPlaying) commandStop();
 
     if (original) {
         if (!originalAudio_ || originalAudio_->size() != document_.audio().samples.size()) {
@@ -3829,6 +3837,7 @@ void EditorWindow::commandPlayMode(bool original) {
         }
         if (!ensurePlayerOpen()) return;
         player_.setAudio(originalAudio_, document_.frameCount());
+        playerUsesPreview_ = false;
         abOriginal_ = true;
         setStatusMessage("ascolto ORIGINALE");
     } else if (studioMode_) {
@@ -3838,6 +3847,7 @@ void EditorWindow::commandPlayMode(bool original) {
         }
         if (!ensurePlayerOpen()) return;
         player_.setAudio(previewAudio_, preview_.audio.frameCount());
+        playerUsesPreview_ = true;
         abOriginal_ = false;
         setStatusMessage("ascolto ELABORATO (anteprima)");
     } else {
@@ -3846,15 +3856,22 @@ void EditorWindow::commandPlayMode(bool original) {
         abOriginal_ = false;
         setStatusMessage("ascolto ELABORATO");
     }
-    int64_t startFrame = view_.hasSelection() ? view_.selectionStart() : view_.playhead();
+    int64_t startFrame = wasPlaying ? heardFrame :
+        (view_.hasSelection() ? view_.selectionStart() : view_.playhead());
     if (!original && studioMode_ && hasPreview_) {
-        startFrame = std::min<int64_t>(startFrame, preview_.audio.frameCount());
+        startFrame = preview_.map.mapOriginal(startFrame);
     }
     player_.play(startFrame);
     updateCommandState();
 }
 
+int64_t EditorWindow::playerPositionInDocument() const {
+    const int64_t frame = player_.position();
+    return playerUsesPreview_ ? preview_.map.mapEdited(frame) : frame;
+}
+
 void EditorWindow::commandStop() {
+    if (player_.isPlaying()) view_.setPlayhead(playerPositionInDocument());
     player_.stop();
     updateCommandState();
 }

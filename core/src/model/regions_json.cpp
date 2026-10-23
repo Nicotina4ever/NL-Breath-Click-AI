@@ -1,6 +1,7 @@
 #include "core/model/regions_json.h"
 
-#include <algorithm>`n#include <cctype>
+#include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>

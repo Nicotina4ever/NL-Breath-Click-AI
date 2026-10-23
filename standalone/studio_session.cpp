@@ -238,7 +238,7 @@ bool loadSession(const std::string& path, SessionData* output,
     if (!output) return false;
     SessionData pending;
     auto* session = &pending;
-    std::ifstream in(std::filesystem::u8path(path), std::ios::binary);
+    std::ifstream in(nativeFilePath(std::filesystem::u8path(path)), std::ios::binary);
     if (!in) {
         if (error) *error = "sessione non apribile";
         return false;
@@ -271,9 +271,9 @@ bool loadSession(const std::string& path, SessionData* output,
     readString(json, "source_sha256", session->sourceSha256);
     if (!session->sourceRelative.empty()) {
         std::error_code resolveError;
-        const auto candidate = std::filesystem::u8path(path).parent_path() /
-            std::filesystem::u8path(session->sourceRelative);
-        if (std::filesystem::exists(candidate, resolveError)) {
+        const auto candidate = (std::filesystem::u8path(path).parent_path() /
+            std::filesystem::u8path(session->sourceRelative)).lexically_normal();
+        if (std::filesystem::exists(nativeFilePath(candidate), resolveError)) {
             session->sourcePath = candidate.u8string();
         }
     }

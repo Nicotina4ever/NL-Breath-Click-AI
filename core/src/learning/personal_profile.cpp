@@ -457,7 +457,7 @@ bool savePersonalProfile(const std::string& path, const PersonalProfile& profile
 
 bool loadPersonalProfile(const std::string& path, PersonalProfile& profile,
                          std::string* error) {
-    std::ifstream in(std::filesystem::u8path(path), std::ios::binary);
+    std::ifstream in(nativeFilePath(std::filesystem::u8path(path)), std::ios::binary);
     if (!in) {
         if (error) *error = "profilo personale non trovato";
         return false;

@@ -15,7 +15,7 @@
 namespace {
 int fail(const char* message) { std::cerr << "FAIL: " << message << '\n'; return 1; }
 std::string read(const std::filesystem::path& path) {
-    std::ifstream in(path, std::ios::binary); std::ostringstream out; out << in.rdbuf(); return out.str();
+    std::ifstream in(bc::nativeFilePath(path), std::ios::binary); std::ostringstream out; out << in.rdbuf(); return out.str();
 }
 }
 int main() {
@@ -32,6 +32,11 @@ int main() {
     if (wrote || error.empty() || read(file) != "previous") return fail("previous save lost on replacement failure");
     if (!bc::writeTextAtomic(file.u8string(), "replacement", &error) || read(file) != "replacement")
         return fail("atomic retry");
+    const auto longDirectory = root / std::string(90, 'a') / std::string(90, 'b') / std::string(90, 'c');
+    std::filesystem::create_directories(bc::nativeFilePath(longDirectory));
+    const auto longTarget = longDirectory / "long_state.json";
+    if (!bc::writeTextAtomic(longTarget.u8string(), "long path", &error) || read(longTarget) != "long path")
+        return fail("atomic save beyond MAX_PATH");
     for (const char* text : {"{", "{\"source\":\"x\"", "{\"x\":1,}", "{\"x\":1,\"x\":2}",
                             "[1,]", "{\"x\":NaN}", "{\"x\":1e999}", "{\"x\":01}", "{}garbage"}) {
         if (bc::validJsonDocument(text)) return fail("invalid JSON accepted");
@@ -63,6 +68,10 @@ int main() {
         return fail("session overwrote original");
     if (!loaded.fade.inEnabled || loaded.fade.inSeconds != .123 || !loaded.fade.outEnabled ||
         loaded.fade.outShape != bc::FadeShape::Linear) return fail("session lost fade envelope");
+    const auto longSession = (longDirectory / "session.bcnstudio.json").u8string();
+    if (!bc::studio::saveSession(longSession, session, &error) ||
+        !bc::studio::loadSession(longSession, &loaded, &error) || loaded.regions.size() != 1)
+        return fail("long session save/reload");
     const auto valid = read(path);
     std::ofstream(path) << valid.substr(0, valid.size() / 2);
     if (bc::studio::loadSession(path.u8string(), &loaded, &error) || loaded.regions.size() != 1)
@@ -116,7 +125,7 @@ int main() {
     plan.settings.reductionDb = -30;
     bc::studio::Event event;
     event.startSample = 100; event.endSample = 2000; event.approved = true;
-    event.fadeMs = 0; event.reductionDb = -6;
+    event.fadeMs = 0; event.reductionDb = -6.0f;
     plan.events.push_back(event);
     const auto planPath = (root / "edit.plan.json").u8string();
     if (!bc::studio::writeEditPlanJson(planPath, plan, &error) ||
@@ -139,6 +148,15 @@ int main() {
     const auto rendered = reference.render(bc::EditSettings{});
     for (size_t i = 0; i < rendered.samples.size(); ++i)
         if (std::abs(rendered.samples[i] - edited.audio.samples[i]) > 1e-7) return fail("preview/export global gain and fade mismatch");
+    plan.masterGainDb = 0; plan.fade = bc::FadeSettings{};
+    event.mode = bc::studio::EditMode::Cut; event.startSample = 1000; event.endSample = 2000;
+    plan.events = {event};
+    event.mode = bc::studio::EditMode::Halve; event.startSample = 3000; event.endSample = 5000;
+    event.keepFraction = .5; plan.events.push_back(event);
+    if (!bc::studio::applyEditPlan(buffer, plan, &edited, &error) ||
+        edited.map.mapOriginal(6000) != 4000 || edited.map.mapEdited(4000) != 6000 ||
+        edited.map.mapEdited(edited.map.mapOriginal(1500)) != 2000)
+        return fail("A/B and follow coordinates after Cut/Halve");
     std::cout << "PERSISTENCE TESTS OK: atomic failure/retry, strict JSON, source integrity, session labels\n";
     return 0;
 }

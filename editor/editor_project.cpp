@@ -550,8 +550,7 @@ bool EditorWindow::saveProjectTo(const std::string& path, std::string* error) {
     const auto generation = std::to_string(GetCurrentProcessId()) + "_" +
         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
     const auto projectFs = std::filesystem::u8path(path);
-    const auto sessionRoot = projectFs.parent_path() / ".breathclick_sessions" /
-        projectFs.filename() / generation;
+    const auto sessionRoot = projectFs.parent_path() / ".breathclick_sessions" / generation;
 
     for (int i = 0; i < static_cast<int>(tracks_.size()); ++i) {
         const AudioDocument* doc = trackDocument(i);
@@ -575,11 +574,10 @@ bool EditorWindow::saveProjectTo(const std::string& path, std::string* error) {
         file.error = i < static_cast<int>(trackErrors_.size())
                          ? trackErrors_[static_cast<size_t>(i)]
                          : std::string();
-        const std::string sessionPath = (sessionRoot / std::filesystem::u8path(
-            studio::projectSessionPath(path, static_cast<size_t>(i), file.sourcePath)).filename()).u8string();
+        const std::string sessionPath = (sessionRoot / (std::to_string(i + 1) + ".bcnstudio.json")).u8string();
         std::error_code sessionDirError;
         std::filesystem::create_directories(
-            std::filesystem::u8path(sessionPath).parent_path(), sessionDirError);
+            nativeFilePath(std::filesystem::u8path(sessionPath).parent_path()), sessionDirError);
         std::string sessionError;
         if (!studio::saveSession(sessionPath, makeSessionFor(*doc), &sessionError)) {
             if (error) *error = "sessione non salvata: " + sessionError;
@@ -633,7 +631,7 @@ bool EditorWindow::loadProjectFrom(const std::string& path, std::string* error) 
         }
         studio::SessionData session;
         std::string sessionError;
-        if (std::filesystem::exists(sessionPath)) {
+        if (std::filesystem::exists(nativeFilePath(sessionPath))) {
             if (!studio::loadSession(sessionPath.u8string(), &session, &sessionError)) {
                 if (error) *error = "progetto non aperto; sessione non leggibile: " + sessionError;
                 return false;

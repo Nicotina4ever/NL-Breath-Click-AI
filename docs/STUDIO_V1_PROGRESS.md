@@ -95,3 +95,27 @@ moduli del Python incorporato, corretto prima della suite finale.
 Prossimo: commit RC, archivio sorgente separato, build/test con dipendenze
 condivise in sola lettura e fixture vuote, poi package/verify con PATH e AppData
 isolati. `BUILDING.md` contiene i comandi; `COLLAUDO_RC.md` solo prove umane.
+
+Commit `6d70e46`: archivio sorgente distinto, build Release nuova e 29/29 test
+in 75,31 s, usando fixture sintetiche sostitutive. Windows 11 Enterprise
+10.0.26300, Core Ultra 5 245K (14 core), monitor 2560x1440, DPI 96;
+MSVC 19.44.35229.0 / SDK 10.0.26100 / CMake 3.28.6. Ridisegno 600 regioni
+5,18 ms; 100 cambi 304 ms. Non e' Windows pulito senza Visual Studio.
+
+Verifica del primo ZIP: workflow CLI/audio e assenza LAME passati, poi errore
+di salvataggio progetto nei percorsi profondi della cartella di estrazione.
+Correzione in corso: path estesi Windows nelle scritture atomiche e letture
+di sessione/progetto, snapshot con nomi compatti, test oltre MAX_PATH passato.
+Corrette anche due warning della build pulita (include concatenati e literal
+int assegnato a optional<float> nella fixture). Necessaria nuova verifica
+completa prima di consegnare il pacchetto.
+
+Percorsi lunghi: prova >260 caratteri passata, anche save/reload sessione.
+Suite dopo il fix: 29/29 in 74,46 s. Ulteriore verifica del trasporto ha trovato
+coordinate originali usate per l'audio accorciato: A/B, avvio su selezione,
+stop e follow ora passano attraverso la TimeMap. Provata la corrispondenza
+dopo Taglia+Dimezza e il salto di un intervallo rimosso; audio reale resta
+nel collaudo umano. In corso suite finale, poi nuovo archivio sorgente e ZIP.
+
+Suite finale delle correzioni: **29/29 in 73,70 s**, nessun salto; log
+`build/transport-ctest.log`. Nuova build separata/ZIP ancora da verificare.

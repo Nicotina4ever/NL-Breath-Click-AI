@@ -16,6 +16,8 @@ resta subordinata ai collaudi reali di `ACCEPTANCE_V1.md`.
   JSON incompleti, sorgenti cambiate e sessioni incompatibili rifiutati.
 - Una sola operazione Undo per drag/comandi multipli; ripristino anche del
   journal. Riconciliazione conserva modifiche, esclusioni e conflitti.
+- Avvio/ascolto A/B e testina usano la TimeMap dopo Taglia/Dimezza; i salvataggi
+  atomici e le sessioni supportano percorsi Windows oltre MAX_PATH.
 - Calibratore con sole label umane abilitate, split per impronta PCM,
   deduplicazione, soglia scelta sul training e validazione separata. Miss e
   falsi positivi misurano il filtro realmente applicato. I profili dello

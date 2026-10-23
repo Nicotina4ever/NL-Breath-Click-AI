@@ -10,9 +10,25 @@
 #endif
 
 namespace bc {
-bool sameFilePath(const std::string& first, const std::string& second) {
+std::filesystem::path nativeFilePath(const std::filesystem::path& path) {
+#ifdef _WIN32
     std::error_code ec;
-    const auto a = std::filesystem::u8path(first), b = std::filesystem::u8path(second);
+    const auto absolute = std::filesystem::absolute(path, ec);
+    if (ec) return path;
+    const auto text = absolute.lexically_normal().wstring();
+    if (text.rfind(L"\\\\?\\", 0) == 0) return absolute;
+    if (text.rfind(L"\\\\", 0) == 0) return std::filesystem::path(L"\\\\?\\UNC\\" + text.substr(2));
+    return std::filesystem::path(L"\\\\?\\" + text);
+#else
+    return path;
+#endif
+}
+
+bool sameFilePath(const std::string& first, const std::string& second) {
+    if (first.empty() || second.empty()) return false;
+    std::error_code ec;
+    const auto a = nativeFilePath(std::filesystem::u8path(first));
+    const auto b = nativeFilePath(std::filesystem::u8path(second));
     if (std::filesystem::equivalent(a, b, ec) && !ec) return true;
     auto left = std::filesystem::weakly_canonical(a, ec).generic_u8string();
     if (ec) return false;
@@ -28,10 +44,11 @@ bool sameFilePath(const std::string& first, const std::string& second) {
 
 bool writeTextAtomic(const std::string& path, const std::string& content, std::string* error) {
     static std::atomic<unsigned long long> serial{0};
-    const auto target = std::filesystem::u8path(path);
-    auto temp = target;
-    temp += ".tmp." + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) +
-            "." + std::to_string(++serial);
+    if (path.empty()) { if (error) *error = "percorso di salvataggio vuoto"; return false; }
+    const auto target = nativeFilePath(std::filesystem::u8path(path));
+    const auto temp = target.parent_path() / (".bc_tmp_" +
+        std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) +
+        "_" + std::to_string(++serial));
     auto failed = [&](const std::string& why) {
         if (error) *error = why + ": " + target.u8string() + " (temporaneo: " + temp.u8string() + ")";
         return false;

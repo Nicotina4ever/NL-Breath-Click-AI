@@ -110,7 +110,7 @@ std::string detectorSettingsDirectory() {
 bool loadDetectorSettings(DetectorSettings& settings, std::string* error) {
     const auto path = std::filesystem::u8path(detectorSettingsDirectory()) /
                       "detector_settings.ini";
-    std::ifstream input(path, std::ios::binary);
+    std::ifstream input(nativeFilePath(path), std::ios::binary);
     if (!input) {
         if (error) error->clear();
         return false;
@@ -135,7 +135,7 @@ bool saveDetectorPreset(const std::string& path, const DetectorSettings& setting
 
 bool loadDetectorPreset(const std::string& path, DetectorSettings& settings,
                         std::string* error) {
-    std::ifstream input(std::filesystem::u8path(path), std::ios::binary);
+    std::ifstream input(nativeFilePath(std::filesystem::u8path(path)), std::ios::binary);
     if (!input) {
         if (error) *error = "impossibile aprire il preset";
         return false;

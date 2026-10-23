@@ -433,6 +433,7 @@ void EditorWindow::commandToggleFollowPlayhead() {
 
 void EditorWindow::commandGoToPlayhead() {
     if (!document_.isLoaded()) return;
+    if (player_.isPlaying()) view_.setPlayhead(playerPositionInDocument());
     followAutoScroll_ = true;
     view_.ensureFrameVisible(view_.playhead());
     followAutoScroll_ = false;
