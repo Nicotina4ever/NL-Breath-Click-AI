@@ -1,3 +1,5 @@
+#include "core/util/atomic_file.h"
+#include "core/util/json_validation.h"
 #include "studio_project.h"
 
 #include <algorithm>
@@ -142,46 +144,6 @@ std::string relativeIfPossible(const std::filesystem::path& base,
     return text;
 }
 
-bool atomicWrite(const std::string& path, const std::string& content,
-                 std::string* error) {
-    const std::filesystem::path target = std::filesystem::u8path(path);
-    const std::filesystem::path parent = target.parent_path();
-    std::error_code ec;
-    if (!parent.empty()) std::filesystem::create_directories(parent, ec);
-    const std::filesystem::path temp =
-        target.parent_path() / (target.filename().u8string() + ".tmp");
-    {
-        std::ofstream out(temp, std::ios::binary | std::ios::trunc);
-        if (!out) {
-            if (error) *error = "impossibile scrivere il file temporaneo del progetto";
-            return false;
-        }
-        out.write(content.data(), static_cast<std::streamsize>(content.size()));
-        out.flush();
-        if (!out) {
-            if (error) *error = "scrittura del progetto non riuscita";
-            return false;
-        }
-    }
-#ifdef _WIN32
-    const std::wstring wtemp = temp.wstring();
-    const std::wstring wtarget = target.wstring();
-    if (!MoveFileExW(wtemp.c_str(), wtarget.c_str(),
-                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-        std::filesystem::remove(temp, ec);
-        if (error) *error = "impossibile sostituire il file di progetto";
-        return false;
-    }
-#else
-    std::filesystem::rename(temp, target, ec);
-    if (ec) {
-        std::filesystem::remove(temp, ec);
-        if (error) *error = "impossibile sostituire il file di progetto";
-        return false;
-    }
-#endif
-    return true;
-}
 
 void writeSettings(std::ostream& out, const Settings& settings) {
     out << "  \"settings\": {\n"
@@ -241,6 +203,12 @@ std::string makeProjectSessionRelative(const std::string& projectPath,
 
 bool saveProjectFile(const std::string& path, const ProjectData& project,
                      std::string* error) {
+    for (const auto& file : project.files) {
+        if (sameFilePath(path, file.sourcePath)) {
+            if (error) *error = "il progetto non puo' sovrascrivere l'audio sorgente";
+            return false;
+        }
+    }
     if (path.empty()) {
         if (error) *error = "percorso di progetto vuoto";
         return false;
@@ -269,12 +237,14 @@ bool saveProjectFile(const std::string& path, const ProjectData& project,
     }
     out << "  ]\n}\n";
     (void)projectPath;
-    return atomicWrite(path, out.str(), error);
+    return writeTextAtomic(path, out.str(), error);
 }
 
-bool loadProjectFile(const std::string& path, ProjectData* project,
+bool loadProjectFile(const std::string& path, ProjectData* output,
                      std::string* error) {
-    if (!project) {
+    ProjectData pending;
+    auto* project = &pending;
+    if (!output) {
         if (error) *error = "progetto nullo";
         return false;
     }
@@ -286,7 +256,8 @@ bool loadProjectFile(const std::string& path, ProjectData* project,
     std::ostringstream buffer;
     buffer << in.rdbuf();
     const std::string json = buffer.str();
-    if (json.find("\"schema\"") == std::string::npos) {
+    double schema = 0;
+    if (!validJsonDocument(json) || !readNumber(json, "schema", schema) || schema != 1) {
         if (error) *error = "progetto non valido";
         return false;
     }
@@ -325,6 +296,8 @@ bool loadProjectFile(const std::string& path, ProjectData* project,
         return false;
     }
     project->name = projectPath.stem().u8string();
+    *output = std::move(pending);
+    if (error) error->clear();
     return true;
 }
 

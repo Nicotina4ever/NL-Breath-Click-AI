@@ -310,12 +310,19 @@ void setSlidersFromSettings(SettingsDialogState& state, const DetectorSettings& 
     invalidatePreview(state);
 }
 
-void commitSettings(SettingsDialogState& state) {
-    if (!state.settings) return;
-    *state.settings = readControls(state);
-    saveDetectorSettings(*state.settings, nullptr);
+bool commitSettings(SettingsDialogState& state) {
+    if (!state.settings) return false;
+    const auto candidate = readControls(state);
+    std::string error;
+    if (!saveDetectorSettings(candidate, &error)) {
+        MessageBoxW(GetParent(state.previewCanvas), toWide(error).c_str(),
+                    L"Impostazioni non salvate", MB_OK | MB_ICONERROR);
+        return false;
+    }
+    *state.settings = candidate;
     state.committed = true;
     invalidatePreview(state);
+    return true;
 }
 
 std::string presetDirectory() {
@@ -357,7 +364,7 @@ LRESULT CALLBACK settingsProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPa
             if (!state) return 0;
             const int id = LOWORD(wParam);
             if (id == kIdSetOk || id == kIdSetApply) {
-                commitSettings(*state);
+                if (!commitSettings(*state)) return 0;
                 if (id == kIdSetOk) {
                     state->accepted = true;
                     DestroyWindow(hwnd);
@@ -2922,7 +2929,7 @@ void EditorWindow::commandDetectionSettings() {
     }
     if (showSettingsDialog(window_, copia, preview.document ? &preview : nullptr)) {
         detectorSettings_ = copia;
-        saveDetectorSettings(detectorSettings_, nullptr);
+        markDocumentChanged(false);
         setStatusMessage("impostazioni di rilevamento confermate e salvate");
     }
 }
@@ -3581,6 +3588,7 @@ void EditorWindow::commandLearningLabel(LearningLabel label) {
 void EditorWindow::commandTrainPersonalProfile() {
     std::vector<LearningExample> examples = collectLearningExamples(document_);
     for (int i = 0; i < static_cast<int>(tracks_.size()); ++i) {
+        if (i == activeTrack_) continue;
         const AudioDocument* track = trackDocument(i);
         if (!track || !track->isLoaded()) continue;
         std::vector<LearningExample> more = collectLearningExamples(*track);
@@ -3606,7 +3614,7 @@ void EditorWindow::commandTrainPersonalProfile() {
     swprintf(message, 320,
              L"Profilo personale creato e validato.\n\n"
              L"Positivi: %d, negativi: %d, esempi di validazione: %d\n"
-             L"Accuratezza bilanciata: %.2f (generale %.2f)\n\n"
+             L"Accuratezza bilanciata sul file separato: %.2f (proposte generali %.2f)\n\n"
              L"Il profilo NON modifica i pesi Respiro-en. Attivalo dal menu "
              L"Apprendimento per applicarlo alle prossime analisi.",
              trained.positives, trained.negatives, trained.validationExamples,

@@ -1,4 +1,7 @@
 #include "studio_session.h"
+#include "core/util/atomic_file.h"
+#include "core/util/json_validation.h"
+#include <iomanip>
 
 #include <cctype>
 #include <cstdlib>
@@ -121,11 +124,12 @@ std::vector<std::string> objectsInArray(const std::string& json, const std::stri
 
 bool saveSession(const std::string& path, const SessionData& session,
                  std::string* error) {
-    std::ofstream out(path, std::ios::binary);
-    if (!out) {
-        if (error) *error = "impossibile scrivere la sessione";
+    if (sameFilePath(path, session.sourcePath)) {
+        if (error) *error = "la sessione non puo' sovrascrivere l'audio sorgente";
         return false;
     }
+    std::ostringstream out;
+    out << std::setprecision(17);
     std::string sourceRelative;
     std::string sourceSha;
     std::error_code relativeError;
@@ -205,13 +209,15 @@ bool saveSession(const std::string& path, const SessionData& session,
         out << "\n";
     }
     out << "  ]\n}\n";
-    return true;
+    return writeTextAtomic(path, out.str(), error);
 }
 
-bool loadSession(const std::string& path, SessionData* session,
+bool loadSession(const std::string& path, SessionData* output,
                  std::string* error) {
-    if (!session) return false;
-    std::ifstream in(path, std::ios::binary);
+    if (!output) return false;
+    SessionData pending;
+    auto* session = &pending;
+    std::ifstream in(std::filesystem::u8path(path), std::ios::binary);
     if (!in) {
         if (error) *error = "sessione non apribile";
         return false;
@@ -219,6 +225,15 @@ bool loadSession(const std::string& path, SessionData* session,
     std::ostringstream buffer;
     buffer << in.rdbuf();
     const std::string json = buffer.str();
+    if (!validJsonDocument(json)) {
+        if (error) *error = "sessione JSON incompleta o non valida";
+        return false;
+    }
+    double schema = 0;
+    if (!readNumber(json, "schema", schema) || (schema != 1 && schema != 2)) {
+        if (error) *error = "schema sessione non supportato";
+        return false;
+    }
 
     session->schema = 2;
     if (!readString(json, "source", session->sourcePath)) {
@@ -237,6 +252,13 @@ bool loadSession(const std::string& path, SessionData* session,
         }
     }
     double number = 0.0;
+    if (!session->sourceSha256.empty() && std::filesystem::exists(std::filesystem::u8path(session->sourcePath))) {
+        std::string actual, hashError;
+        if (!sha256File(session->sourcePath, actual, &hashError) || actual != session->sourceSha256) {
+            if (error) *error = "audio sorgente cambiato: la sessione non viene applicata";
+            return false;
+        }
+    }
     if (readNumber(json, "reduction_db", number)) session->reductionDb = static_cast<float>(number);
     if (readNumber(json, "fade_ms", number)) session->fadeMs = number;
     if (readNumber(json, "master_gain_db", number)) session->masterGainDb = static_cast<float>(number);
@@ -305,6 +327,8 @@ bool loadSession(const std::string& path, SessionData* session,
         readString(object, "source", correction.source);
         session->corrections.push_back(correction);
     }
+    *output = std::move(pending);
+    if (error) error->clear();
     return true;
 }
 

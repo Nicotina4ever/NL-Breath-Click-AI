@@ -487,7 +487,7 @@ bool EditorWindow::applySessionTo(AudioDocument* doc,
             region.decisionSource = event.decisionSource;
             region.classification = event.classification;
             region.trainingEligible = event.trainingEligible;
-            doc->updateRegion(static_cast<int>(i), region);
+            doc->updateRegion(static_cast<int>(i), region, false);
             break;
         }
     }
@@ -521,6 +521,14 @@ bool EditorWindow::saveProjectTo(const std::string& path, std::string* error) {
     project.settings.detector = studioDetector_;
     project.settings.aiThreshold = aiThreshold_;
 
+    // Immutable session generation: an error on any member or on the final
+    // project write leaves the previously saved project AND sessions intact.
+    const auto generation = std::to_string(GetCurrentProcessId()) + "_" +
+        std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+    const auto projectFs = std::filesystem::u8path(path);
+    const auto sessionRoot = projectFs.parent_path() / ".breathclick_sessions" /
+        projectFs.filename() / generation;
+
     for (int i = 0; i < static_cast<int>(tracks_.size()); ++i) {
         const AudioDocument* doc = trackDocument(i);
         if (!doc || !doc->isLoaded()) continue;
@@ -543,8 +551,8 @@ bool EditorWindow::saveProjectTo(const std::string& path, std::string* error) {
         file.error = i < static_cast<int>(trackErrors_.size())
                          ? trackErrors_[static_cast<size_t>(i)]
                          : std::string();
-        const std::string sessionPath = studio::projectSessionPath(path, static_cast<size_t>(i),
-                                                                   file.sourcePath);
+        const std::string sessionPath = (sessionRoot / std::filesystem::u8path(
+            studio::projectSessionPath(path, static_cast<size_t>(i), file.sourcePath)).filename()).u8string();
         std::error_code sessionDirError;
         std::filesystem::create_directories(
             std::filesystem::u8path(sessionPath).parent_path(), sessionDirError);
@@ -572,18 +580,16 @@ bool EditorWindow::loadProjectFrom(const std::string& path, std::string* error) 
     studio::ProjectData project;
     if (!studio::loadProjectFile(path, &project, error)) return false;
 
-    tracks_.clear();
-    trackNames_.clear();
-    trackPaths_.clear();
-    trackStatus_.clear();
-    trackSessionRelative_.clear();
-    trackOutputPaths_.clear();
-    trackAnalyzed_.clear();
-    trackReviewed_.clear();
-    trackExported_.clear();
-    trackErrors_.clear();
-    document_ = AudioDocument{};
-    activeTrack_ = -1;
+    decltype(tracks_) pending_tracks_;
+    decltype(trackNames_) pending_trackNames_;
+    decltype(trackPaths_) pending_trackPaths_;
+    decltype(trackStatus_) pending_trackStatus_;
+    decltype(trackSessionRelative_) pending_trackSessionRelative_;
+    decltype(trackOutputPaths_) pending_trackOutputPaths_;
+    decltype(trackAnalyzed_) pending_trackAnalyzed_;
+    decltype(trackReviewed_) pending_trackReviewed_;
+    decltype(trackExported_) pending_trackExported_;
+    decltype(trackErrors_) pending_trackErrors_;
 
     const std::filesystem::path projectDir = std::filesystem::u8path(path).parent_path();
     for (size_t i = 0; i < project.files.size(); ++i) {
@@ -591,8 +597,8 @@ bool EditorWindow::loadProjectFrom(const std::string& path, std::string* error) 
         AudioDocument doc;
         std::string loadError;
         if (!doc.load(entry.sourcePath, &loadError)) {
-            // Il file mancante non deve impedire di riaprire il resto.
-            continue;
+            if (error) *error = "progetto non aperto; audio non leggibile: " + entry.sourcePath + ": " + loadError;
+            return false;
         }
         std::filesystem::path sessionPath;
         if (!entry.sessionRelative.empty()) {
@@ -603,29 +609,45 @@ bool EditorWindow::loadProjectFrom(const std::string& path, std::string* error) 
         }
         studio::SessionData session;
         std::string sessionError;
-        if (std::filesystem::exists(sessionPath) &&
-            studio::loadSession(sessionPath.u8string(), &session, &sessionError)) {
+        if (std::filesystem::exists(sessionPath)) {
+            if (!studio::loadSession(sessionPath.u8string(), &session, &sessionError)) {
+                if (error) *error = "progetto non aperto; sessione non leggibile: " + sessionError;
+                return false;
+            }
             applySessionTo(&doc, session);
+        } else if (!entry.sessionRelative.empty()) {
+            if (error) *error = "progetto non aperto; sessione mancante: " + sessionPath.u8string();
+            return false;
         }
         const std::string name = doc.displayName();
-        tracks_.push_back(std::move(doc));
-        trackNames_.push_back(name);
-        trackPaths_.push_back(entry.sourcePath);
-        trackStatus_.push_back(entry.status.empty() ? "da_analizzare" : entry.status);
-        trackSessionRelative_.push_back(entry.sessionRelative);
-        trackOutputPaths_.push_back(entry.outputRelative.empty()
+        pending_tracks_.push_back(std::move(doc));
+        pending_trackNames_.push_back(name);
+        pending_trackPaths_.push_back(entry.sourcePath);
+        pending_trackStatus_.push_back(entry.status.empty() ? "da_analizzare" : entry.status);
+        pending_trackSessionRelative_.push_back(entry.sessionRelative);
+        pending_trackOutputPaths_.push_back(entry.outputRelative.empty()
                                         ? std::string()
                                         : (projectDir / std::filesystem::u8path(entry.outputRelative)).u8string());
-        trackAnalyzed_.push_back(entry.analyzed);
-        trackReviewed_.push_back(entry.reviewed);
-        trackExported_.push_back(entry.exported);
-        trackErrors_.push_back(entry.error);
+        pending_trackAnalyzed_.push_back(entry.analyzed);
+        pending_trackReviewed_.push_back(entry.reviewed);
+        pending_trackExported_.push_back(entry.exported);
+        pending_trackErrors_.push_back(entry.error);
     }
-    if (tracks_.empty()) {
+    if (pending_tracks_.empty()) {
         if (error) *error = "nessun file del progetto e' leggibile";
         return false;
     }
 
+    tracks_ = std::move(pending_tracks_);
+    trackNames_ = std::move(pending_trackNames_);
+    trackPaths_ = std::move(pending_trackPaths_);
+    trackStatus_ = std::move(pending_trackStatus_);
+    trackSessionRelative_ = std::move(pending_trackSessionRelative_);
+    trackOutputPaths_ = std::move(pending_trackOutputPaths_);
+    trackAnalyzed_ = std::move(pending_trackAnalyzed_);
+    trackReviewed_ = std::move(pending_trackReviewed_);
+    trackExported_ = std::move(pending_trackExported_);
+    trackErrors_ = std::move(pending_trackErrors_);
     activeTrack_ = 0;
     document_ = std::move(tracks_[0]);
     tracks_[0] = AudioDocument{};
@@ -860,6 +882,10 @@ bool EditorWindow::analyzeActiveTrack(bool interactive, std::string* error) {
     view_.refreshDocument(false);
     analysisSummary_ = "analisi " + studioDetector_ + ": " +
                        std::to_string(analysis.events.size()) + " eventi";
+    if (reconciled.ambiguous > 0)
+        analysisSummary_ += "; " + std::to_string(reconciled.ambiguous) + " conflitti conservati";
+    if (profileRejected > 0)
+        analysisSummary_ += "; " + std::to_string(profileRejected) + " proposte filtrate dal profilo";
     statusMessage_ = analysisSummary_;
     markDocumentChanged(false);
     refreshTrackStatus();

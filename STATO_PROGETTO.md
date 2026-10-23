@@ -22,6 +22,12 @@
   cache feature, confronto circoscritto e ascolto Prima/Dopo DSP. Release e
   27/27 CTest desktop passati (72,64 s); 100 cambi GUI 310 ms, 600 regioni
   6,23 ms/ridisegno. Dettagli/prossime azioni: `docs/STUDIO_V1_PROGRESS.md`.
+- Ripresa: `8c7a7bd` gia' committato; modifiche successive recuperate, build
+  Release e **28/28 CTest desktop** superati in 83,62 s, nessuno saltato.
+  Log `build/checkpoint-ctest.log`; `git diff --check` senza errori.
+  Checkpoint di calibratore, persistenza atomica e riconciliazione dopo verifica.
+  Prossimo: applicare tutte le impostazioni al motore e completare sessioni,
+  poi checkout separato, packaging e collaudo RC. Nessuna designazione 1.0.
 
 Documento di handoff per Codex. La fonte completa e' `docs/HANDOFF_CODEX.md`;
 i criteri 1.0 sono in `docs/ACCEPTANCE_V1.md`. Aggiornare questo file quando

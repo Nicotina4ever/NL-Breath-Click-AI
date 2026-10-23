@@ -8,6 +8,14 @@
 #include <map>
 #include <numeric>
 #include <sstream>
+#include <iomanip>
+#include <set>
+#include <cctype>
+#include "core/util/atomic_file.h"
+#ifdef _WIN32
+#include <windows.h>
+#include <bcrypt.h>
+#endif
 
 namespace bc {
 namespace {
@@ -44,6 +52,56 @@ std::string timestamp() {
     return buffer;
 }
 
+// The identity is based on decoded PCM, so renaming/copying a recording or
+// changing its container metadata cannot move it across the holdout boundary.
+std::string recordingIdentity(const AudioBuffer& audio) {
+#ifdef _WIN32
+    BCRYPT_ALG_HANDLE algorithm = nullptr;
+    BCRYPT_HASH_HANDLE hash = nullptr;
+    if (BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, nullptr, 0) < 0) return {};
+    bool ok = BCryptCreateHash(algorithm, &hash, nullptr, 0, nullptr, 0, 0) >= 0;
+    int format[] = {audio.sampleRate, audio.channels};
+    if (ok) ok = BCryptHashData(hash, reinterpret_cast<PUCHAR>(format), sizeof(format), 0) >= 0;
+    const auto* bytes = reinterpret_cast<const unsigned char*>(audio.samples.data());
+    size_t remaining = audio.samples.size() * sizeof(float);
+    while (ok && remaining) {
+        const ULONG chunk = static_cast<ULONG>(std::min<size_t>(remaining, 1 << 20));
+        ok = BCryptHashData(hash, const_cast<PUCHAR>(bytes), chunk, 0) >= 0;
+        bytes += chunk; remaining -= chunk;
+    }
+    unsigned char digest[32] = {};
+    if (ok) ok = BCryptFinishHash(hash, digest, sizeof(digest), 0) >= 0;
+    if (hash) BCryptDestroyHash(hash);
+    BCryptCloseAlgorithmProvider(algorithm, 0);
+    if (!ok) return {};
+    std::ostringstream out;
+    for (auto byte : digest) out << std::hex << std::setw(2) << std::setfill('0') << int(byte);
+    return out.str();
+#else
+    return {};
+#endif
+}
+
+std::string sourceKey(const LearningExample& example) {
+    if (!example.recordingId.empty()) return example.recordingId;
+    std::error_code ec;
+    auto path = std::filesystem::weakly_canonical(std::filesystem::u8path(example.sourcePath), ec);
+    std::string key = (ec ? std::filesystem::u8path(example.sourcePath).lexically_normal() : path).generic_u8string();
+#ifdef _WIN32
+    std::transform(key.begin(), key.end(), key.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+#endif
+    return key;
+}
+
+bool verified(const LearningExample& example) {
+    const auto& f = example.features;
+    return !example.sourcePath.empty() &&
+        (example.label == LearningLabel::BreathConfirmed || example.label == LearningLabel::MissedBreath ||
+         example.label == LearningLabel::FalsePositive) && std::isfinite(f.modelScore) &&
+        std::isfinite(f.durationMs) && std::isfinite(f.rmsDb) &&
+        std::isfinite(f.zeroCrossRate) && std::isfinite(f.meanAbs);
+}
+
 struct Split {
     std::vector<LearningExample> train;
     std::vector<LearningExample> validation;
@@ -58,7 +116,7 @@ bool splitExamples(const std::vector<LearningExample>& examples, Split& split) {
             example.label != LearningLabel::FalsePositive) {
             continue;
         }
-        sources.push_back(example.sourcePath);
+        sources.push_back(sourceKey(example));
     }
     std::sort(sources.begin(), sources.end());
     sources.erase(std::unique(sources.begin(), sources.end()), sources.end());
@@ -73,7 +131,7 @@ bool splitExamples(const std::vector<LearningExample>& examples, Split& split) {
                 example.label != LearningLabel::FalsePositive) {
                 continue;
             }
-            if (example.sourcePath == candidate) attempt.validation.push_back(example);
+            if (sourceKey(example) == candidate) attempt.validation.push_back(example);
             else attempt.train.push_back(example);
         }
         const int trainPos = static_cast<int>(std::count_if(
@@ -171,7 +229,11 @@ LearningFeatures extractLearningFeatures(const AudioBuffer& audio,
 std::vector<LearningExample> collectLearningExamples(const AudioDocument& document) {
     std::vector<LearningExample> examples;
     const AudioBuffer& audio = document.audio();
+    const std::string identity = recordingIdentity(audio);
+    if (identity.empty()) return examples; // Cannot guarantee independent recordings.
     for (const EditRegion& region : document.regions()) {
+        if (!region.trainingEligible || region.decisionSource != "user" ||
+            region.kind != DetectionKind::Breath) continue;
         const LearningLabel label = learningLabelFromName(region.learningLabel);
         if (label == LearningLabel::Unverified || label == LearningLabel::EditorialExclusion) {
             continue;
@@ -179,6 +241,10 @@ std::vector<LearningExample> collectLearningExamples(const AudioDocument& docume
         LearningExample example;
         example.label = label;
         example.sourcePath = document.sourcePath();
+        example.recordingId = identity;
+        example.startFrame = region.startSample;
+        example.endFrame = region.endSample;
+        example.baselineAccepted = region.fromDetection;
         example.features = extractLearningFeatures(audio, region.startSample,
                                                    region.endSample, region.score);
         examples.push_back(example);
@@ -186,9 +252,28 @@ std::vector<LearningExample> collectLearningExamples(const AudioDocument& docume
     return examples;
 }
 
-bool trainPersonalProfile(const std::vector<LearningExample>& examples,
+bool trainPersonalProfile(const std::vector<LearningExample>& input,
                           PersonalProfile& profile, std::string* error) {
     profile = PersonalProfile{};
+    std::vector<LearningExample> examples;
+    std::map<std::string, LearningLabel> seen;
+    for (const auto& example : input) {
+        if (!verified(example)) continue;
+        if (example.endFrame > example.startFrame) {
+            const std::string key = sourceKey(example) + ":" + std::to_string(example.startFrame) +
+                                    ":" + std::to_string(example.endFrame);
+            auto found = seen.find(key);
+            if (found != seen.end()) {
+                if (found->second != example.label) {
+                    if (error) *error = "etichette discordanti per lo stesso intervallo della registrazione";
+                    return false;
+                }
+                continue;
+            }
+            seen.emplace(key, example.label);
+        }
+        examples.push_back(example);
+    }
     const int positives = static_cast<int>(std::count_if(
         examples.begin(), examples.end(), [](const LearningExample& e) {
             return e.label == LearningLabel::BreathConfirmed ||
@@ -263,49 +348,56 @@ bool trainPersonalProfile(const std::vector<LearningExample>& examples,
     candidate.weightMean = w4;
     candidate.valid = true;
 
-    auto eval = [&](float threshold) {
+    struct Metrics {
         int tp = 0, tn = 0, fp = 0, fn = 0;
-        for (const LearningExample& example : split.validation) {
-            const bool positive = example.label == LearningLabel::BreathConfirmed ||
-                                  example.label == LearningLabel::MissedBreath;
-            const float p = predictProba(candidate, example.features);
-            const bool predicted = p >= threshold;
-            if (positive && predicted) ++tp;
-            else if (positive) ++fn;
-            else if (!predicted) ++tn;
-            else ++fp;
+        double accuracy() const {
+            return .5 * (double(tp) / std::max(1, tp + fn) + double(tn) / std::max(1, tn + fp));
         }
-        const double sensitivity = (tp + fn) > 0 ? static_cast<double>(tp) / (tp + fn) : 0.0;
-        const double specificity = (tn + fp) > 0 ? static_cast<double>(tn) / (tn + fp) : 0.0;
-        return 0.5 * (sensitivity + specificity);
+    };
+    auto eval = [&](const std::vector<LearningExample>& data, float threshold, bool general = false) {
+        Metrics metric;
+        for (const auto& example : data) {
+            const bool positive = example.label != LearningLabel::FalsePositive;
+            const bool predicted = general ? example.baselineAccepted :
+                predictProba(candidate, example.features) >= threshold;
+            if (positive && predicted) ++metric.tp;
+            else if (positive) ++metric.fn;
+            else if (!predicted) ++metric.tn;
+            else ++metric.fp;
+        }
+        return metric;
     };
 
-    const double baseline = eval(0.5);
-    float bestThreshold = 0.5f;
-    double bestAccuracy = baseline;
+    // Select the operating threshold using training recordings ONLY. Holdout
+    // labels are read once below to accept/reject the fixed candidate.
+    float bestThreshold = .5f;
+    double trainAccuracy = eval(split.train, bestThreshold).accuracy();
     for (int step = 20; step <= 80; ++step) {
-        const float threshold = static_cast<float>(step) / 100.0f;
-        const double accuracy = eval(threshold);
-        if (accuracy > bestAccuracy || (std::abs(accuracy - bestAccuracy) < 1e-9 &&
-                                        std::abs(threshold - 0.5f) < std::abs(bestThreshold - 0.5f))) {
-            bestAccuracy = accuracy;
+        const float threshold = float(step) / 100;
+        const double accuracy = eval(split.train, threshold).accuracy();
+        if (accuracy > trainAccuracy || (std::abs(accuracy - trainAccuracy) < 1e-9 &&
+            std::abs(threshold - .5f) < std::abs(bestThreshold - .5f))) {
+            trainAccuracy = accuracy;
             bestThreshold = threshold;
         }
     }
-    const double improvement = bestAccuracy - baseline;
-    // Un profilo gia' molto accurato non deve essere rifiutato solo perche' il
-    // baseline è altrettanto alto: in quel caso non peggiora nulla.
-    const bool improvementOk = improvement >= 0.03 ||
-        (bestAccuracy >= 0.90 && baseline >= 0.85);
-    if (bestAccuracy < 0.65 || !improvementOk) {
-        if (error) {
-            *error = "profilo non attivato: la validazione indipendente non supera "
-                     "il modello generale (accuratezza bilanciata " +
-                     std::to_string(bestAccuracy) + ", miglioramento " +
-                     std::to_string(improvement) + ")";
-        }
+    const auto validation = eval(split.validation, bestThreshold);
+    const auto general = eval(split.validation, .5f, true);
+    const double bestAccuracy = validation.accuracy();
+    const double baseline = general.accuracy();
+    if (bestAccuracy < .65 || bestAccuracy < baseline ||
+        validation.fn > general.fn || validation.fp > general.fp) {
+        if (error) *error = "profilo rifiutato sulla registrazione separata: miss " +
+            std::to_string(validation.fn) + " (generale " + std::to_string(general.fn) +
+            "), falsi positivi " + std::to_string(validation.fp) + " (generale " +
+            std::to_string(general.fp) + ")";
         return false;
     }
+    candidate.validationMisses = validation.fn;
+    candidate.validationFalsePositives = validation.fp;
+    candidate.baselineMisses = general.fn;
+    candidate.baselineFalsePositives = general.fp;
+    candidate.validationSource = split.validationSource;
 
     candidate.threshold = bestThreshold;
     candidate.positives = positives;
@@ -316,7 +408,7 @@ bool trainPersonalProfile(const std::vector<LearningExample>& examples,
     candidate.createdAt = timestamp();
     std::vector<std::string> sources;
     for (const LearningExample& example : examples) {
-        sources.push_back(example.sourcePath);
+        sources.push_back(sourceKey(example));
     }
     std::sort(sources.begin(), sources.end());
     sources.erase(std::unique(sources.begin(), sources.end()), sources.end());
@@ -333,12 +425,9 @@ bool savePersonalProfile(const std::string& path, const PersonalProfile& profile
     if (!fsPath.parent_path().empty()) {
         std::filesystem::create_directories(fsPath.parent_path(), directoryError);
     }
-    std::ofstream out(fsPath, std::ios::binary | std::ios::trunc);
-    if (!out) {
-        if (error) *error = "impossibile scrivere il profilo personale";
-        return false;
-    }
-    out << "schema=1\n"
+    std::ostringstream out;
+    out << std::setprecision(9);
+    out << "schema=2\n"
         << "valid=" << (profile.valid ? 1 : 0) << "\n"
         << "bias=" << profile.bias << "\n"
         << "weightScore=" << profile.weightScore << "\n"
@@ -352,12 +441,16 @@ bool savePersonalProfile(const std::string& path, const PersonalProfile& profile
         << "validationExamples=" << profile.validationExamples << "\n"
         << "validationBalancedAccuracy=" << profile.validationBalancedAccuracy << "\n"
         << "baselineBalancedAccuracy=" << profile.baselineBalancedAccuracy << "\n"
+        << "validationMisses=" << profile.validationMisses << "\n"
+        << "validationFalsePositives=" << profile.validationFalsePositives << "\n"
+        << "baselineMisses=" << profile.baselineMisses << "\n"
+        << "baselineFalsePositives=" << profile.baselineFalsePositives << "\n"
+        << "validationSource=" << profile.validationSource << "\n"
         << "createdAt=" << profile.createdAt << "\n";
     for (const std::string& source : profile.sources) {
         out << "source=" << source << "\n";
     }
-    if (error) error->clear();
-    return true;
+    return writeTextAtomic(path, out.str(), error);
 }
 
 bool loadPersonalProfile(const std::string& path, PersonalProfile& profile,
@@ -384,7 +477,16 @@ bool loadPersonalProfile(const std::string& path, PersonalProfile& profile,
         if (it == values.end()) return fallback;
         try { return std::stof(it->second); } catch (...) { return fallback; }
     };
+    if (values["schema"] != "2") {
+        if (error) *error = "profilo precedente da ricalibrare: validazione non indipendente";
+        return false;
+    }
     PersonalProfile loaded;
+    loaded.validationSource = values["validationSource"];
+    loaded.validationMisses = static_cast<int>(number("validationMisses", 0));
+    loaded.validationFalsePositives = static_cast<int>(number("validationFalsePositives", 0));
+    loaded.baselineMisses = static_cast<int>(number("baselineMisses", 0));
+    loaded.baselineFalsePositives = static_cast<int>(number("baselineFalsePositives", 0));
     loaded.valid = number("valid", 0.0f) != 0.0f;
     loaded.bias = number("bias", 0.0f);
     loaded.weightScore = number("weightScore", 0.0f);
@@ -401,7 +503,11 @@ bool loadPersonalProfile(const std::string& path, PersonalProfile& profile,
     const auto created = values.find("createdAt");
     if (created != values.end()) loaded.createdAt = created->second;
     loaded.sources = std::move(sources);
-    if (!loaded.valid) {
+    if (!loaded.valid || !std::isfinite(loaded.bias) || !std::isfinite(loaded.weightScore) ||
+        !std::isfinite(loaded.weightDuration) || !std::isfinite(loaded.weightRms) ||
+        !std::isfinite(loaded.weightZcr) || !std::isfinite(loaded.weightMean) ||
+        !std::isfinite(loaded.threshold) || loaded.threshold <= 0 || loaded.threshold >= 1 ||
+        loaded.validationExamples < 4 || loaded.validationSource.empty()) {
         if (error) *error = "il file non contiene un profilo valido";
         return false;
     }

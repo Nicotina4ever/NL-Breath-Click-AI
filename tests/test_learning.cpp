@@ -3,6 +3,8 @@
 #include <filesystem>
 #include <string>
 #include <vector>
+#include <fstream>
+#include <limits>
 
 #include "core/edit/audio_document.h"
 #include "core/learning/personal_profile.h"
@@ -123,6 +125,39 @@ int main() {
     if (!profile.accepts(examples.front().features)) return fail("profile positive");
     if (profile.accepts(examples.back().features)) return fail("profile negative");
 
+    // Holdout feature changes must never fit weights or select the threshold.
+    auto perturbed = examples;
+    for (auto& example : perturbed) {
+        if (example.sourcePath == "A.wav") example.features.rmsDb += 1.0f;
+    }
+    bc::PersonalProfile independent;
+    if (!bc::trainPersonalProfile(perturbed, independent, &error) ||
+        independent.threshold != profile.threshold || independent.bias != profile.bias ||
+        independent.weightRms != profile.weightRms || independent.weightScore != profile.weightScore)
+        return fail("holdout used for fitting or threshold selection");
+    if (profile.validationMisses != 0 || profile.validationFalsePositives != 0 ||
+        profile.baselineFalsePositives != 4 || profile.baselineMisses != 0)
+        return fail("separate miss/false-positive metrics");
+    auto copies = examples;
+    for (auto& example : copies) example.recordingId = "same-decoded-recording";
+    if (bc::trainPersonalProfile(copies, independent, &error)) return fail("copies leaked across split");
+    auto oneFile = examples;
+    for (auto& example : oneFile) example.sourcePath = "same.wav";
+    if (bc::trainPersonalProfile(oneFile, independent, &error)) return fail("single recording accepted");
+    if (bc::trainPersonalProfile({}, independent, &error)) return fail("empty training accepted");
+    auto duplicated = examples;
+    for (size_t i = 0; i < duplicated.size(); ++i) {
+        duplicated[i].startFrame = int64_t(i) * 1000;
+        duplicated[i].endFrame = duplicated[i].startFrame + 500;
+    }
+    const auto originals = duplicated;
+    duplicated.insert(duplicated.end(), originals.begin(), originals.end());
+    if (!bc::trainPersonalProfile(duplicated, independent, &error) ||
+        independent.positives != 8 || independent.negatives != 8)
+        return fail("duplicate examples counted twice");
+    duplicated.back().label = bc::LearningLabel::BreathConfirmed;
+    if (bc::trainPersonalProfile(duplicated, independent, &error)) return fail("contradictory duplicate accepted");
+
     const auto directory = std::filesystem::temp_directory_path() / "bc_learning_tests";
     std::error_code ec;
     std::filesystem::create_directories(directory, ec);
@@ -143,6 +178,8 @@ int main() {
         region.startSample = 1000;
         region.endSample = 2000;
         region.learningLabel = label;
+        region.trainingEligible = true;
+        region.decisionSource = "user";
         region.fromDetection = false;
         labelled.addRegion(region);
     };
@@ -159,6 +196,22 @@ int main() {
         if (example.label == bc::LearningLabel::FalsePositive) ++negativeLabels;
     }
     if (positiveLabels != 1 || negativeLabels != 1) return fail("explicit labels mapping");
+    if (labelledExamples[0].recordingId.empty()) return fail("missing recording fingerprint");
+    bc::AudioDocument renamed;
+    if (!renamed.adopt(audio, "renamed.wav")) return fail("renamed adopt");
+    auto human = labelled.regions().front();
+    renamed.addRegion(human);
+    if (bc::collectLearningExamples(renamed).front().recordingId != labelledExamples[0].recordingId)
+        return fail("recording copy identity");
+    human.trainingEligible = false;
+    renamed.addRegion(human);
+    human.trainingEligible = true;
+    human.decisionSource = "review_harness";
+    renamed.addRegion(human);
+    if (bc::collectLearningExamples(renamed).size() != 1) return fail("ineligible or harness example collected");
+
+    { std::ofstream legacy(path); legacy << "schema=1\nvalid=1\n"; }
+    if (bc::loadPersonalProfile(path, loaded, &error)) return fail("legacy leakage profile accepted");
     if (std::string(bc::learningLabelName(bc::LearningLabel::EditorialExclusion)) !=
         "editorial_exclusion") {
         return fail("editorial label name");

@@ -652,7 +652,7 @@ int AudioDocument::addRegion(EditRegion region) {
     return static_cast<int>(regions_.size()) - 1;
 }
 
-bool AudioDocument::updateRegion(int index, const EditRegion& region) {
+bool AudioDocument::updateRegion(int index, const EditRegion& region, bool userEdit) {
     if (index < 0 || index >= static_cast<int>(regions_.size())) return false;
 
     UndoRecord record = captureState("Modifica regione");
@@ -661,6 +661,10 @@ bool AudioDocument::updateRegion(int index, const EditRegion& region) {
     updated.startSample = std::max<int64_t>(0, std::min(updated.startSample, frameCount_));
     updated.endSample = std::max<int64_t>(updated.startSample, std::min(updated.endSample, frameCount_));
     if (updated.endSample <= updated.startSample) return false;
+
+    // Explicit editing must survive subsequent analysis even when it remains
+    // included and originated in the automatic detector.
+    if (userEdit) updated.decisionSource = "user";
 
     regions_[static_cast<size_t>(index)] = updated;
     pushUndo(std::move(record));
@@ -781,14 +785,18 @@ AudioDocument::ReconcileResult AudioDocument::reconcileRegions(
 
     for (const EditRegion& region : previous) {
         std::vector<size_t> matches;
+        bool sharedMatch = false;
         for (size_t i = 0; i < detections.size(); ++i) {
-            if (!newUsed[i] && overlapping(region, i)) matches.push_back(i);
+            if (overlapping(region, i)) {
+                if (newUsed[i]) sharedMatch = true;
+                else matches.push_back(i);
+            }
         }
         const bool preserve = !region.fromDetection ||
                               region.decisionSource == "user" ||
                               !region.approved || !region.enabled ||
                               region.applied || region.trainingEligible;
-        if (matches.size() > 1) {
+        if (matches.size() > 1 || sharedMatch) {
             // Non si sceglie a caso: si conserva la correzione e si segnala.
             ++result.ambiguous;
             next.push_back(region);

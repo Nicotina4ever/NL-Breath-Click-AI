@@ -457,7 +457,7 @@ int sessionSelftest() {
     const std::string path = (temp / "test.bcnstudio.json").u8string();
 
     bc::studio::SessionData source;
-    source.sourcePath = "C:\audio\take.wav";
+    source.sourcePath = R"(C:\audio\take.wav)";
     bc::EditRegion region;
     region.kind = bc::DetectionKind::Breath;
     region.startSample = 1000;

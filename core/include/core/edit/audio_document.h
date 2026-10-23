@@ -184,7 +184,7 @@ public:
     // Scrive le correzioni in un file JSON leggibile dagli script di
     // addestramento. Le feature non servono qui: si ricalcolano dal file audio.
     bool exportCorrections(const std::string& path, std::string* error) const;
-    bool updateRegion(int index, const EditRegion& region);
+    bool updateRegion(int index, const EditRegion& region, bool userEdit = true);
     bool removeRegion(int index);
     bool setRegionEnabled(int index, bool enabled);
     void clearRegions();

@@ -783,6 +783,52 @@ void testShortenRegions() {
     check(quarterOk, "ogni respiro perde esattamente un quarto");
 }
 
+void testDenseHistoryAndReanalysis() {
+    section("600 regioni: cronologia e riconciliazione");
+    AudioDocument document;
+    const auto audio = makeBuffer(48000 * 7, 2, 48000);
+    check(document.adopt(audio, "dense.wav"), "adozione audio denso");
+    std::vector<Detection> detections;
+    for (int i = 0; i < 600; ++i) {
+        Detection d; d.startSample = i * 480; d.endSample = d.startSample + 200;
+        detections.push_back(d);
+    }
+    EditSettings settings;
+    document.reconcileRegions(detections, settings);
+    document.clearHistory();
+    const auto before = document.render(settings);
+    auto region = document.regions()[300];
+    document.beginUndoGroup("drag denso");
+    for (int step = 1; step <= 100; ++step) {
+        ++region.startSample; ++region.endSample;
+        document.updateRegion(300, region);
+    }
+    document.endUndoGroup();
+    const auto after = document.render(settings);
+    check(document.undo(), "Undo drag denso");
+    check(!document.canUndo(), "100 movimenti formano una sola operazione");
+    check(document.render(settings).samples == before.samples, "Undo ripristina esattamente l audio esportabile");
+    check(document.redo(), "Redo drag denso");
+    check(document.render(settings).samples == after.samples, "Redo ripristina esattamente l audio esportabile");
+    check(document.audio().samples == audio.samples && after.frameCount() == audio.frameCount(),
+          "originale e durata invariati in Attenua");
+    document.reconcileRegions({}, settings);
+    check(document.regions().size() == 1 && document.regions()[0].startSample == region.startSample,
+          "nuova analisi conserva confini corretti anche senza nuovo candidato");
+    check(document.undo() && document.regions().size() == 600, "riconciliazione densa annullabile in un passo");
+
+    AudioDocument overlap;
+    overlap.adopt(audio, "overlap.wav");
+    detections.resize(2);
+    detections[0].startSample = 100; detections[0].endSample = 200;
+    detections[1].startSample = 300; detections[1].endSample = 400;
+    overlap.reconcileRegions(detections, settings);
+    detections.resize(1); detections[0].startSample = 50; detections[0].endSample = 450;
+    const auto result = overlap.reconcileRegions(detections, settings);
+    check(result.ambiguous > 0 && overlap.regions().size() == 2,
+          "molti-a-uno conserva entrambe le regioni e segnala conflitto");
+}
+
 } // namespace
 
 int main() {
@@ -803,6 +849,7 @@ int main() {
     testHistoryStack();
     testSavingThroughDocument();
     testRegionsFromDetections();
+    testDenseHistoryAndReanalysis();
 
     std::cout << "\n==========================\n";
     if (g_failures == 0) {

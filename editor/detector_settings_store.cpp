@@ -7,6 +7,8 @@
 #include <iomanip>
 #include <map>
 #include <sstream>
+#include <cmath>
+#include "core/util/atomic_file.h"
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -213,7 +215,22 @@ bool loadDetectorSettings(DetectorSettings& settings, std::string* error) {
         if (error) *error = "preset non supportato: schema mancante o diverso da 1";
         return false;
     }
-    applyFields(values, settings);
+    auto candidate = settings;
+    applyFields(values, candidate);
+    auto unit = [](float value) { return std::isfinite(value) && value >= 0 && value <= 1; };
+    if (!unit(candidate.breathThreshold) || !unit(candidate.clickThreshold) ||
+        !unit(candidate.breathSensitivity) || !unit(candidate.clickSensitivity) ||
+        !unit(candidate.breathModelThreshold) || candidate.fftSize < 128 || candidate.fftSize > 32768 ||
+        candidate.hopSize < 16 || candidate.hopSize > candidate.fftSize ||
+        candidate.minBreathMs < 1 || candidate.maxBreathMs < candidate.minBreathMs ||
+        candidate.maxBreathMs > 60000 || candidate.minClickMs < 1 ||
+        candidate.maxClickMs < candidate.minClickMs || candidate.maxClickMs > 1000 ||
+        candidate.mergeGapMs < 0 || candidate.mergeGapMs > 60000 ||
+        candidate.pauseRadiusMs < 0 || candidate.pauseRadiusMs > 60000) {
+        if (error) *error = "impostazioni non valide: valori non finiti o fuori intervallo";
+        return false;
+    }
+    settings = candidate;
     if (error) error->clear();
     return true;
 }
@@ -222,38 +239,13 @@ bool saveDetectorSettings(const DetectorSettings& settings, std::string* error) 
     const auto directory = std::filesystem::u8path(detectorSettingsDirectory());
     std::error_code ec;
     std::filesystem::create_directories(directory, ec);
-    const auto path = directory / "detector_settings.ini";
-    std::ofstream output(path, std::ios::binary | std::ios::trunc);
-    if (!output) {
-        if (error) *error = "impossibile scrivere le impostazioni in " + path.u8string();
-        return false;
-    }
-    output << "# BreathClick Studio - impostazioni di rilevamento confermate\n";
-    output << describeFields(settings);
-    if (!output) {
-        if (error) *error = "scrittura impostazioni non riuscita";
-        return false;
-    }
-    if (error) error->clear();
-    return true;
+    return writeTextAtomic((directory / "detector_settings.ini").u8string(),
+        "# BreathClick Studio - impostazioni di rilevamento confermate\n" + describeFields(settings), error);
 }
 
 bool saveDetectorPreset(const std::string& path, const DetectorSettings& settings,
                         std::string* error) {
-    std::ofstream output(std::filesystem::u8path(path),
-                         std::ios::binary | std::ios::trunc);
-    if (!output) {
-        if (error) *error = "impossibile creare il preset";
-        return false;
-    }
-    output << "# BreathClick Studio detector preset\n";
-    output << describeFields(settings);
-    if (!output) {
-        if (error) *error = "scrittura preset non riuscita";
-        return false;
-    }
-    if (error) error->clear();
-    return true;
+    return writeTextAtomic(path, "# BreathClick Studio detector preset\n" + describeFields(settings), error);
 }
 
 bool loadDetectorPreset(const std::string& path, DetectorSettings& settings,
@@ -271,7 +263,22 @@ bool loadDetectorPreset(const std::string& path, DetectorSettings& settings,
         if (error) *error = "preset non supportato: schema mancante o diverso da 1";
         return false;
     }
-    applyFields(values, settings);
+    auto candidate = settings;
+    applyFields(values, candidate);
+    auto unit = [](float value) { return std::isfinite(value) && value >= 0 && value <= 1; };
+    if (!unit(candidate.breathThreshold) || !unit(candidate.clickThreshold) ||
+        !unit(candidate.breathSensitivity) || !unit(candidate.clickSensitivity) ||
+        !unit(candidate.breathModelThreshold) || candidate.fftSize < 128 || candidate.fftSize > 32768 ||
+        candidate.hopSize < 16 || candidate.hopSize > candidate.fftSize ||
+        candidate.minBreathMs < 1 || candidate.maxBreathMs < candidate.minBreathMs ||
+        candidate.maxBreathMs > 60000 || candidate.minClickMs < 1 ||
+        candidate.maxClickMs < candidate.minClickMs || candidate.maxClickMs > 1000 ||
+        candidate.mergeGapMs < 0 || candidate.mergeGapMs > 60000 ||
+        candidate.pauseRadiusMs < 0 || candidate.pauseRadiusMs > 60000) {
+        if (error) *error = "impostazioni non valide: valori non finiti o fuori intervallo";
+        return false;
+    }
+    settings = candidate;
     if (error) error->clear();
     return true;
 }

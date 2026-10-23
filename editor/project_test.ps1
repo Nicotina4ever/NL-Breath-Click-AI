@@ -44,7 +44,7 @@ if ($json.schema -ne 1) { throw 'schema progetto inatteso' }
 if ($json.files.Count -ne 2) { throw "file nel progetto: $($json.files.Count)" }
 $sessionDir = Join-Path $work '.breathclick_sessions'
 if (-not (Test-Path -LiteralPath $sessionDir)) { throw 'cartella sessioni assente' }
-$sessions = Get-ChildItem -LiteralPath $sessionDir -Filter '*.bcnstudio.json'
+$sessions = @($json.files | ForEach-Object { Get-Item -LiteralPath (Join-Path $work $_.session_relative) })
 if ($sessions.Count -ne 2) { throw "sessioni: $($sessions.Count)" }
 if ((Hash $wav1) -ne $hash1 -or (Hash $wav2) -ne $hash2) { throw 'un originale e stato modificato' }
 foreach ($entry in $json.files) {

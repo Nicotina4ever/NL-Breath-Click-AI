@@ -29,6 +29,8 @@ set(CORE_SOURCES
     src/learning/personal_profile.cpp
     # utilita'
     src/util/logger.cpp
+    src/util/atomic_file.cpp
+    src/util/json_validation.cpp
     src/force_link.cpp
 )
 
@@ -46,6 +48,7 @@ target_include_directories(ai_breathclick_core
 target_link_libraries(ai_breathclick_core PUBLIC kissfft)
 
 if(WIN32)
+    target_link_libraries(ai_breathclick_core PUBLIC bcrypt)
     target_compile_definitions(ai_breathclick_core PRIVATE
         _WIN32_WINNT=0x0601
         NOMINMAX

@@ -1038,8 +1038,17 @@ LRESULT WaveformView::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
         }
 
         case WM_LBUTTONUP:
-            ReleaseCapture();
             endDrag();
+            if (GetCapture() == window_) ReleaseCapture();
+            return 0;
+
+        case WM_CAPTURECHANGED:
+            if (dragMode_ != DragMode::None) endDrag();
+            return 0;
+
+        case WM_CANCELMODE:
+            if (dragMode_ != DragMode::None) endDrag();
+            if (GetCapture() == window_) ReleaseCapture();
             return 0;
 
         case WM_LBUTTONDBLCLK: {

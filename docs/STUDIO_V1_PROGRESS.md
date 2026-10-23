@@ -28,6 +28,21 @@ ridisegno 600 regioni **6,23 ms**. Non sono misure percettive o FPS audio.
 
 ## Prossimi macro-traguardi
 
+Ripresa verificata: Release, **28/28 CTest desktop in 83,62 s**; primo tentativo
+27/28 per fixture densa con eventi non approvati, corretta usando le proposte
+incluse della standalone. Nessuna asserzione indebolita. Checkpoint comprende:
+split per impronta PCM, filtri etichette umane, soglia su training; scrittura
+atomica profilo/preset/sessione/progetto; generazioni immutabili di sessione;
+caricamento progetto preparato prima di sostituire il lavoro; JSON incompleto
+rifiutato; hash sorgente verificato; conflitti molti-a-uno preservati; perdita
+capture chiude il drag; Undo/Redo ed audio esportabile testati con 600 regioni.
+Ripristino di sessione distinto dall'editing umano per mantenere la provenienza.
+Il test progetto ora mantiene le asserzioni anche in Release.
+
+I punti sottostanti descrivono i difetti trovati; quelli del checkpoint sono
+corretti, da completare collegamento impostazioni, metriche del filtro effettivo,
+validazione degli input e prove finali da checkout/pacchetto separato.
+
 - Apprendimento: soglia attualmente ottimizzata sulla validazione; baseline
   erroneamente chiamata modello generale, raccolta non filtra trainingEligible,
   GUI raccoglie potenzialmente due volte la traccia attiva. Correggere e testare.

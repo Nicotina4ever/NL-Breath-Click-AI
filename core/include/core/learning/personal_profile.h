@@ -39,11 +39,15 @@ struct LearningFeatures {
 struct LearningExample {
     LearningLabel label = LearningLabel::Unverified;
     std::string sourcePath;
+    std::string recordingId; // SHA-256 decoded PCM + format; copies share a split
+    int64_t startFrame = 0;
+    int64_t endFrame = 0;
+    bool baselineAccepted = true; // proposed by the general detector before review
     LearningFeatures features;
 };
 
 struct PersonalProfile {
-    int schema = 1;
+    int schema = 2;
     bool valid = false;
     float bias = 0.0f;
     float weightScore = 0.0f;
@@ -57,6 +61,11 @@ struct PersonalProfile {
     int validationExamples = 0;
     double validationBalancedAccuracy = 0.0;
     double baselineBalancedAccuracy = 0.0;
+    int validationMisses = 0;
+    int validationFalsePositives = 0;
+    int baselineMisses = 0;
+    int baselineFalsePositives = 0;
+    std::string validationSource;
     std::vector<std::string> sources;
     std::string createdAt;
 

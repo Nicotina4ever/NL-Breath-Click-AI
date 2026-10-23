@@ -77,6 +77,12 @@ int main() {
     }
     if (error.empty()) return fail("invalid preset has no error");
 
+    { std::FILE* file = std::fopen(badPath.c_str(), "wb");
+      std::fputs("schema=1\nbreathThreshold=nan\nfftSize=999999999\n", file); std::fclose(file); }
+    bad.breathThreshold = .123f;
+    if (bc::loadDetectorPreset(badPath, bad, &error) || bad.breathThreshold != .123f)
+        return fail("unsafe preset partially changed settings");
+
     std::filesystem::remove_all(directory, ec);
     std::puts("SETTINGS STORE TESTS OK: preset reali e roundtrip");
     return 0;
