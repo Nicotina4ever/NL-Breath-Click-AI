@@ -208,6 +208,14 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
     result.sampleRate = sampleRate;
     result.totalSamples = static_cast<int64_t>(count);
     result.settings = settings;
+    auto cancel = [&]() {
+        if (!cancelled_ || !cancelled_()) return false;
+        result.cancelled = true;
+        result.error = "Analisi annullata";
+        result.detections.clear();
+        return true;
+    };
+    if (cancel()) return result;
 
     if (!samples || count == 0) {
         result.error = "Nessun campione audio da analizzare";
@@ -278,10 +286,20 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
     tracks.midBand.assign(frameCount, 0.0f);
     tracks.highBand.assign(frameCount, 0.0f);
 
+    const bool reuse = cache_ && cache_->sampleRate == sampleRate &&
+        cache_->fftSize == fftSize && cache_->hopSize == hopSize &&
+        cache_->frames.size() == frameCount && cache_->samples.size() == count &&
+        std::equal(cache_->samples.begin(), cache_->samples.end(), samples);
+    std::vector<FrameFeatures> freshFrames;
+    if (cache_ && !reuse) freshFrames.reserve(frameCount);
+    result.framesReused = reuse ? frameCount : 0;
+
     for (size_t f = 0; f < frameCount; ++f) {
+        if (cancel()) return result;
         const size_t start = f * static_cast<size_t>(hopSize);
-        const FrameFeatures features =
+        const FrameFeatures features = reuse ? cache_->frames[f] :
             analyzer.analyze(samples + start, static_cast<size_t>(fftSize));
+        if (cache_ && !reuse) freshFrames.push_back(features);
 
         tracks.harmonicity[f] = features.harmonicRatio;
         tracks.flatness[f] = features.spectralFlatness;
@@ -303,6 +321,14 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
         }
     }
 
+    if (cache_ && !reuse) {
+        cache_->samples.assign(samples, samples + count);
+        cache_->frames = std::move(freshFrames);
+        cache_->sampleRate = sampleRate;
+        cache_->fftSize = fftSize;
+        cache_->hopSize = hopSize;
+    }
+
     // Passata dedicata ai click: sotto-finestre da ~1.3 ms.
     int subWindow = 0;
     std::vector<float> clickScores;
@@ -317,6 +343,7 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
         clickNarrowness.assign(subCount, 0.0f);
 
         for (size_t s = 0; s < subCount; ++s) {
+            if (cancel()) return result;
             const ClickScore score =
                 clickDetector.processBlock(samples + s * static_cast<size_t>(subWindow),
                                            static_cast<size_t>(subWindow));
@@ -372,6 +399,7 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
         const int64_t maxSamples = std::max<int64_t>(minSamples, static_cast<int64_t>(msToSamples * settings.maxClickMs));
 
         for (const ScoreRun& run : runs) {
+            if (cancel()) return result;
             int64_t start = static_cast<int64_t>(run.firstFrame) * subWindow;
             int64_t end = (static_cast<int64_t>(run.lastFrame) + 1) * subWindow;
             start = std::max<int64_t>(0, start - padSamples);
@@ -408,6 +436,7 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
         const std::vector<WideCandidate> candidati = findWideCandidates(
             tracks.harmonicity, tracks.levelDb, hopSize, sampleRate);
         for (const WideCandidate& c : candidati) {
+            if (cancel()) return result;
             const int64_t start = static_cast<int64_t>(c.firstFrame) * hopSize;
             const int64_t end = (static_cast<int64_t>(c.lastFrame) + 1) * hopSize;
             if (end <= start || start >= totalSamples) continue;
@@ -458,6 +487,7 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
         // definizione usata per il modello e per il dump dei candidati.
         const float loudLevelDb = tracks.speechLevelDb;
         for (const ScoreRun& run : runs) {
+            if (cancel()) return result;
             int64_t start = static_cast<int64_t>(run.firstFrame) * hopSize;
             int64_t end = static_cast<int64_t>(run.lastFrame) * hopSize + fftSize;
             start = std::max<int64_t>(0, start);
@@ -593,6 +623,7 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
     // ottiene dal dump dei candidati, non una seconda implementazione.
     if (settings.useBreathModel && !frameLevels.empty() && hopSize > 0) {
         for (Detection& detection : detections) {
+            if (cancel()) return result;
             if (detection.kind != DetectionKind::Breath) continue;
 
             const int primo = static_cast<int>(
@@ -712,6 +743,7 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
         return a.startSample < b.startSample;
     });
 
+    if (cancel()) return result;
     result.detections = std::move(merged);
 
     // Copia dei punteggi per la taratura, solo se richiesto.

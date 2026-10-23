@@ -1,4 +1,4 @@
-# ============================================================================
+﻿# ============================================================================
 #  detection_settings_test.ps1 — verifica GUI reale delle impostazioni.
 #
 #  Controlla: anteprima locale che si aggiorna, OK che salva, riavvio che
@@ -91,6 +91,22 @@ try {
     [void][DsGui]::GetWindowTextW($preview, $text, 512)
     $previewBefore = $text.ToString()
     Check ($previewBefore -like '*Prima:*Dopo:*') 'anteprima locale mostra prima/dopo'
+    # Rapid changes must not run analysis on the window thread. Only the final
+    # generation may be displayed; presets/defaults must also schedule a job.
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    for ($n = 0; $n -lt 100; $n++) {
+        [void][DsGui]::SendMessageW($slider, 0x0405, [IntPtr]1, [IntPtr](100 + $n))
+        [void][DsGui]::SendMessageW($dialog, 0x0114, [IntPtr]0, $slider)
+    }
+    $timer.Stop()
+    Check ($timer.ElapsedMilliseconds -lt 1500) "100 cambi senza blocco GUI ($($timer.ElapsedMilliseconds) ms)"
+    [void][DsGui]::SendMessageW($slider, 0x0405, [IntPtr]1, [IntPtr]350)
+    [void][DsGui]::SendMessageW($dialog, 0x0114, [IntPtr]0, $slider)
+    Start-Sleep -Milliseconds 700
+    $latest = New-Object Text.StringBuilder 512
+    [void][DsGui]::GetWindowTextW($preview, $latest, 512)
+    Check ($latest.ToString() -eq $previewBefore) 'solo l ultima generazione aggiorna il risultato'
+
     [void][DsGui]::SendMessageW($slider, 0x0405, [IntPtr]1, [IntPtr]900)
     [void][DsGui]::SendMessageW($dialog, 0x0114, [IntPtr]0, $slider)
     Start-Sleep -Milliseconds 1300

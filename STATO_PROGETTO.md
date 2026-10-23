@@ -1,5 +1,28 @@
 # STATO DEL PROGETTO — BreathClick Studio 0.2.1-beta
 
+## Missione Studio 1.0 — in corso, 2026-10-23
+
+- Branch di lavoro `codex/studio-v1`, creato dal checkpoint verificato
+  `86f9bda999375ba4ab34b49ac160e31fdb551234`; `studio-breathclick` invariato.
+- Documenti di presa in carico letti integralmente. Working tree iniziale pulito.
+- Baseline riprodotta: configure + build Release; 26/26 CTest sul desktop,
+  69,23 s, nessun test saltato (log `build/baseline-desktop-ctest.log`).
+  Primo tentativo nel sandbox: 20/26, sei test GUI senza accesso alla finestra;
+  ripetizione desktop verde. Non confondere questo limite con una regressione.
+- ZIP 0.2.1 verificato senza rigenerarlo: hash originale confermato, 33 file e
+  33 dipendenze PE, GUI con/senza LAME e selftest CLI realmente eseguiti.
+- Dipendenze locali presenti, hash ONNX/dati conformi al manifest; nessun download.
+  `dr_wav.h` citato nella guida manca ma WAV usa il lettore interno: correggere docs.
+- In corso: worker anteprima cancellabile e cache feature; poi isolamento
+  calibrazione/validazione (la baseline sceglie la soglia sulla validazione),
+  integrita' workflow e build/pacchetto da checkout separato.
+- Non modificati REAPER, registrazioni originali, dataset e modelli di training.
+- Nessuna designazione 1.0: restano collaudo su Windows pulito e ascolto umano.
+- Primo macro-traguardo completato: anteprima locale asincrona cancellabile,
+  cache feature, confronto circoscritto e ascolto Prima/Dopo DSP. Release e
+  27/27 CTest desktop passati (72,64 s); 100 cambi GUI 310 ms, 600 regioni
+  6,23 ms/ridisegno. Dettagli/prossime azioni: `docs/STUDIO_V1_PROGRESS.md`.
+
 Documento di handoff per Codex. La fonte completa e' `docs/HANDOFF_CODEX.md`;
 i criteri 1.0 sono in `docs/ACCEPTANCE_V1.md`. Aggiornare questo file quando
 cambiano build, test, release o stato Git.

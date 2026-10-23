@@ -3,6 +3,15 @@
 # ============================================================================
 project(bc_tests LANGUAGES CXX)
 
+add_executable(bc_preview_tests test_detection_preview.cpp
+    "${CMAKE_SOURCE_DIR}/editor/detection_preview_worker.cpp")
+target_include_directories(bc_preview_tests PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/core/include")
+target_link_libraries(bc_preview_tests PRIVATE ai_breathclick_core)
+set_target_properties(bc_preview_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+bc_deploy_runtime_dependencies(bc_preview_tests)
+add_test(NAME bc_preview_tests COMMAND bc_preview_tests)
+set_tests_properties(bc_preview_tests PROPERTIES TIMEOUT 60)
+
 add_executable(bc_tests test_core.cpp)
 
 target_include_directories(bc_tests PRIVATE

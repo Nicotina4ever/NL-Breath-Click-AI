@@ -18,8 +18,19 @@
 #include <vector>
 
 #include "core/detect/detection.h"
+#include "core/dsp/frame_features.h"
 
 namespace bc {
+
+// Owned by one analysis worker. Exact sample comparison prevents stale reuse
+// after edits, even when the source path and duration have not changed.
+struct OfflineFeatureCache {
+    std::vector<float> samples;
+    std::vector<FrameFeatures> frames;
+    double sampleRate = 0;
+    int fftSize = 0;
+    int hopSize = 0;
+};
 
 class OfflineAnalyzer {
 public:
@@ -34,6 +45,8 @@ public:
     // Percorso del modello VAD. Se vuoto o non apribile, l'analisi procede
     // senza gate vocale e lo dichiara in AnalysisResult::vadStatus.
     void setProgressCallback(ProgressCallback callback) { progress_ = std::move(callback); }
+    void setCancellationCallback(std::function<bool()> callback) { cancelled_ = std::move(callback); }
+    void setFeatureCache(OfflineFeatureCache* cache) { cache_ = cache; }
 
     // Analizza audio mono in [-1, 1]. Non lancia: in caso di problema ritorna
     // un risultato con error compilato.
@@ -46,6 +59,8 @@ private:
     void reportProgress(float fraction, const char* stage);
 
     ProgressCallback progress_;
+    std::function<bool()> cancelled_;
+    OfflineFeatureCache* cache_ = nullptr;
 };
 
 } // namespace bc

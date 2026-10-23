@@ -17,6 +17,7 @@
 #include "core/edit/wav_io.h"
 #include "editor_commands.h"
 #include "detection_preview.h"
+#include "detection_preview_worker.h"
 #include "detector_settings_store.h"
 #include "studio_batch.h"
 #include "studio_dialogs.h"
@@ -71,7 +72,8 @@ enum SettingsId : int {
     kIdSetPresetHigh,
     kIdPreviewCanvas,
     kIdPreviewStatus,
-    kIdPreviewPlay
+    kIdPreviewPlay,
+    kIdPreviewOriginal
 };
 
 constexpr int kSliderResolution = 1000;
@@ -145,6 +147,7 @@ struct DetectionPreviewContext {
     std::shared_ptr<const std::vector<float>> auditionSamples;
     int sampleRate = 0;
     int channels = 0;
+    EditSettings editSettings;
 };
 
 struct SettingsDialogState {
@@ -171,20 +174,21 @@ struct SettingsDialogState {
     HWND previewCanvas = nullptr;
     HWND previewStatus = nullptr;
     HWND previewPlay = nullptr;
+    HWND previewOriginal = nullptr;
     AudioPlayer previewPlayer;
     HWND presetButtons[3] = {};
     HFONT font = nullptr;
     AnalysisResult previewResult;
     std::string previewError;
     bool previewDirty = true;
-    // Cache locale della finestra di anteprima: evita di ripetere l'analisi
-    // quando si torna su una combinazione di parametri gia' vista. La chiave
-    // include file, finestra e tutti i parametri che cambiano il risultato.
-    std::vector<std::pair<std::string, AnalysisResult>> previewCache;
+    std::unique_ptr<DetectionPreviewWorker> previewWorker;
+    bool previewBusy = false;
+
 };
 SettingsDialogState* g_settingsDialog = nullptr;
 
 constexpr UINT kPreviewTimer = 41;
+constexpr UINT kPreviewPollTimer = 42;
 
 void setControlFont(HWND control, HFONT font) {
     if (control && font) {
@@ -239,52 +243,8 @@ void updateSettingsLabels(SettingsDialogState& state) {
     SetWindowTextW(state.mergeValue, buffer);
 }
 
-std::string previewSettingsKey(const DetectorSettings& settings,
-                               const DetectionPreviewWindow& window,
-                               const std::string& source) {
-    std::ostringstream key;
-    key << source << '|' << window.startFrame << '|' << window.endFrame << '|'
-        << window.sampleRate << '|'
-        << settings.breathThreshold << '|' << settings.clickThreshold << '|'
-        << settings.breathSensitivity << '|' << settings.clickSensitivity << '|'
-        << settings.minBreathMs << '|' << settings.maxBreathMs << '|'
-        << settings.minClickMs << '|' << settings.maxClickMs << '|'
-        << settings.mergeGapMs << '|' << settings.pauseRadiusMs << '|'
-        << settings.requirePauseForBreath << '|' << settings.detectBreath << '|'
-        << settings.detectClicks << '|' << settings.useBreathModel << '|'
-        << settings.breathModelThreshold << '|' << settings.usaReteNeurale << '|'
-        << settings.proposteLarghe << '|' << settings.fftSize << '|'
-        << settings.hopSize;
-    return key.str();
-}
-
-void updatePreview(SettingsDialogState& state) {
-    state.previewResult = AnalysisResult{};
-    state.previewError.clear();
-    if (!state.preview || !state.preview->document ||
-        !state.preview->document->isLoaded()) {
-        state.previewError = "Apri un file audio per vedere l'anteprima.";
-    } else {
-        const DetectorSettings pending = readControls(state);
-        const std::string key = previewSettingsKey(
-            pending, state.preview->window, state.preview->document->sourcePath());
-        bool cacheHit = false;
-        for (const auto& entry : state.previewCache) {
-            if (entry.first == key) {
-                state.previewResult = entry.second;
-                cacheHit = true;
-                break;
-            }
-        }
-        if (!cacheHit) {
-            state.previewResult = analyzeDetectionPreview(*state.preview->document,
-                                                         state.preview->window, pending);
-            if (state.previewCache.size() >= 8) state.previewCache.erase(state.previewCache.begin());
-            state.previewCache.emplace_back(key, state.previewResult);
-        }
-        if (!state.previewResult.error.empty()) state.previewError = state.previewResult.error;
-    }
-    state.previewDirty = false;
+void presentPreview(SettingsDialogState& state) {
+    state.previewError = state.previewResult.error;
     if (state.previewCanvas) InvalidateRect(state.previewCanvas, nullptr, TRUE);
     if (state.previewStatus) {
         std::wstring text;
@@ -305,6 +265,30 @@ void updatePreview(SettingsDialogState& state) {
     }
 }
 
+void invalidatePreview(SettingsDialogState& state) {
+    if (state.previewWorker) state.previewWorker->cancel();
+    state.previewPlayer.stop();
+    if (state.previewPlay) SetWindowTextW(state.previewPlay, L"Ascolta Dopo");
+    state.previewDirty = true;
+    state.previewBusy = false;
+    state.previewResult = AnalysisResult{};
+    if (state.previewStatus) SetWindowTextW(state.previewStatus, L"Anteprima in preparazione...");
+    if (state.previewCanvas) InvalidateRect(state.previewCanvas, nullptr, TRUE);
+    if (state.previewCanvas) SetTimer(GetParent(state.previewCanvas), kPreviewTimer, 220, nullptr);
+}
+
+void updatePreview(SettingsDialogState& state) {
+    state.previewDirty = false;
+    if (!state.previewWorker) {
+        state.previewResult.error = "Apri un file audio per vedere l'anteprima.";
+        presentPreview(state);
+        return;
+    }
+    state.previewBusy = true;
+    state.previewWorker->submit(readControls(state));
+    SetWindowTextW(state.previewStatus, L"Analisi locale in corso...");
+}
+
 void setSlidersFromSettings(SettingsDialogState& state, const DetectorSettings& settings) {
     SendMessageW(state.breathThreshold, TBM_SETPOS, TRUE,
                  static_cast<LPARAM>(settings.breathThreshold * kSliderResolution));
@@ -323,7 +307,7 @@ void setSlidersFromSettings(SettingsDialogState& state, const DetectorSettings& 
     SendMessageW(state.pauseGate, BM_SETCHECK,
                  settings.requirePauseForBreath ? BST_CHECKED : BST_UNCHECKED, 0);
     updateSettingsLabels(state);
-    state.previewDirty = true;
+    invalidatePreview(state);
 }
 
 void commitSettings(SettingsDialogState& state) {
@@ -331,7 +315,7 @@ void commitSettings(SettingsDialogState& state) {
     *state.settings = readControls(state);
     saveDetectorSettings(*state.settings, nullptr);
     state.committed = true;
-    state.previewDirty = true;
+    invalidatePreview(state);
 }
 
 std::string presetDirectory() {
@@ -422,14 +406,16 @@ LRESULT CALLBACK settingsProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPa
                     return 0;
                 }
             }
-            if (id == kIdPreviewPlay) {
+            if (id == kIdPreviewPlay || id == kIdPreviewOriginal) {
                 if (state->previewPlayer.isPlaying()) {
                     state->previewPlayer.stop();
-                    SetWindowTextW(state->previewPlay, L"Ascolta anteprima");
+                    SetWindowTextW(state->previewPlay, L"Ascolta Dopo");
                     return 0;
                 }
                 if (state->preview && state->preview->auditionSamples &&
                     !state->preview->auditionSamples->empty()) {
+                    if (id == kIdPreviewPlay && (state->previewBusy || state->previewDirty ||
+                                                !state->previewResult.error.empty())) return 0;
                     std::string audioError;
                     if (!state->previewPlayer.isOpen() &&
                         !state->previewPlayer.open(state->preview->sampleRate,
@@ -438,7 +424,20 @@ LRESULT CALLBACK settingsProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPa
                                     L"Anteprima audio", MB_OK | MB_ICONINFORMATION);
                         return 0;
                     }
-                    state->previewPlayer.setAudio(state->preview->auditionSamples,
+                    std::shared_ptr<const std::vector<float>> audition = state->preview->auditionSamples;
+                    if (id == kIdPreviewPlay) {
+                        auto processed = std::make_shared<std::vector<float>>(*audition);
+                        auto detections = state->previewResult.detections;
+                        for (auto& detection : detections) {
+                            detection.startSample -= state->preview->window.startFrame;
+                            detection.endSample -= state->preview->window.startFrame;
+                        }
+                        RegionEditor::apply(*processed, state->preview->channels,
+                                            state->preview->sampleRate, detections,
+                                            state->preview->editSettings);
+                        audition = processed;
+                    }
+                    state->previewPlayer.setAudio(audition,
                                                   static_cast<int64_t>(
                                                       state->preview->auditionSamples->size() /
                                                       std::max(1, state->preview->channels)));
@@ -448,14 +447,20 @@ LRESULT CALLBACK settingsProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPa
                 return 0;
             }
             updateSettingsLabels(*state);
-            state->previewDirty = true;
-            SetTimer(hwnd, kPreviewTimer, 220, nullptr);
+            invalidatePreview(*state);
             return 0;
         }
         case WM_TIMER:
             if (state && wParam == kPreviewTimer) {
                 KillTimer(hwnd, kPreviewTimer);
                 if (state->previewDirty) updatePreview(*state);
+            }
+            if (state && wParam == kPreviewPollTimer && state->previewWorker) {
+                if (!state->previewPlayer.isPlaying()) SetWindowTextW(state->previewPlay, L"Ascolta Dopo");
+                if (state->previewWorker->takeResult(state->previewResult)) {
+                    state->previewBusy = false;
+                    presentPreview(*state);
+                }
             }
             return 0;
         case WM_DRAWITEM: {
@@ -490,7 +495,11 @@ LRESULT CALLBACK settingsProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPa
             return 0;
         case WM_DESTROY:
             KillTimer(hwnd, kPreviewTimer);
-            if (state) state->previewPlayer.stop();
+            KillTimer(hwnd, kPreviewPollTimer);
+            if (state) {
+                state->previewPlayer.stop();
+                state->previewWorker.reset();
+            }
             return 0;
         case WM_CTLCOLORSTATIC:
             SetBkMode(reinterpret_cast<HDC>(wParam), TRANSPARENT);
@@ -622,12 +631,19 @@ bool showSettingsDialog(HWND parent, DetectorSettings& settings,
     setControlFont(state.previewStatus, state.font);
     addLabel(L"L'anteprima analizza solo la finestra locale: non modifica il progetto.",
              470, 458, 450, 40);
-    state.previewPlay = CreateWindowExW(0, L"BUTTON", L"Ascolta anteprima",
+    state.previewPlay = CreateWindowExW(0, L"BUTTON", L"Ascolta Dopo",
                                         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
                                         470, 500, 150, 28, dialog,
                                         reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdPreviewPlay)),
                                         nullptr, nullptr);
     setControlFont(state.previewPlay, state.font);
+    SetWindowTextW(state.previewPlay, L"Ascolta Dopo");
+    state.previewOriginal = CreateWindowExW(0, L"BUTTON", L"Ascolta Prima",
+        WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 630, 500, 150, 28, dialog,
+        reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdPreviewOriginal)), nullptr, nullptr);
+    setControlFont(state.previewOriginal, state.font);
+    addLabel(L"Anteprima DSP: Dopo applica l'attenuazione e la riparazione click correnti.",
+             470, 540, 450, 40);
 
     const int buttonY = 618;
     auto addButton = [&](int id, const wchar_t* text, int x0, int w0) {
@@ -654,7 +670,19 @@ bool showSettingsDialog(HWND parent, DetectorSettings& settings,
 
     // La prima anteprima viene preparata dopo la visualizzazione: la finestra
     // appare subito e l'analisi locale non ritarda la creazione dei controlli.
+    if (preview && preview->auditionSamples) {
+        const auto& samples = *preview->auditionSamples;
+        const int channels = std::max(1, preview->channels);
+        std::vector<float> mono(samples.size() / channels, 0.0f);
+        for (size_t f = 0; f < mono.size(); ++f) {
+            for (int c = 0; c < channels; ++c) mono[f] += samples[f * channels + c];
+            mono[f] /= channels;
+        }
+        state.previewWorker = std::make_unique<DetectionPreviewWorker>(
+            std::move(mono), preview->sampleRate, preview->window.startFrame);
+    }
     SetTimer(dialog, kPreviewTimer, 80, nullptr);
+    SetTimer(dialog, kPreviewPollTimer, 30, nullptr);
 
     MSG message = {};
     while (IsWindow(dialog)) {
@@ -2862,12 +2890,19 @@ void EditorWindow::commandApplyPreview() {
 void EditorWindow::commandDetectionSettings() {
     DetectorSettings copia = detectorSettings_;
     DetectionPreviewContext preview;
+    preview.editSettings = editSettings_;
     if (document_.isLoaded()) {
         preview.document = &document_;
         const int64_t focus = view_.playhead();
         const int64_t visible = view_.visibleFrameCount();
         preview.window = choosePreviewWindow(document_, focus, visible);
-        preview.before = detectionsFromDocument(document_);
+        for (auto detection : detectionsFromDocument(document_)) {
+            if (detection.endSample <= preview.window.startFrame ||
+                detection.startSample >= preview.window.endFrame) continue;
+            detection.startSample = std::max(detection.startSample, preview.window.startFrame);
+            detection.endSample = std::min(detection.endSample, preview.window.endFrame);
+            preview.before.push_back(detection);
+        }
         const AudioBuffer& audio = document_.audio();
         const int channels = std::max(1, audio.channels);
         const int64_t start = std::max<int64_t>(0, preview.window.startFrame);

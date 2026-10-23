@@ -205,6 +205,8 @@ struct AnalysisResult {
 
     // Diagnostica.
     size_t framesAnalyzed = 0;
+    size_t framesReused = 0;
+    bool cancelled = false;
     double analysisSeconds = 0.0;
     float noiseFloorDb = -160.0f;
     float voiceFloorDb = -160.0f;

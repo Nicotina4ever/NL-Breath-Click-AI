@@ -10,6 +10,7 @@ set(EDITOR_SOURCES
     editor_region_panel.cpp
     detector_settings_store.cpp
     detection_preview.cpp
+    detection_preview_worker.cpp
     waveform_view.cpp
     audio_player.cpp
     "${CMAKE_SOURCE_DIR}/standalone/studio_engine.cpp"

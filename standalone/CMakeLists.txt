@@ -48,6 +48,7 @@ add_executable(bc_studio WIN32
     "${CMAKE_SOURCE_DIR}/editor/editor_region_panel.cpp"
     "${CMAKE_SOURCE_DIR}/editor/detector_settings_store.cpp"
     "${CMAKE_SOURCE_DIR}/editor/detection_preview.cpp"
+    "${CMAKE_SOURCE_DIR}/editor/detection_preview_worker.cpp"
     ${STUDIO_ENGINE_SOURCES}
     "${CMAKE_SOURCE_DIR}/editor/editor_window.cpp"
     "${CMAKE_SOURCE_DIR}/editor/waveform_view.cpp"
