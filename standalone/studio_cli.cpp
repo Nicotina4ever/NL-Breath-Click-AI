@@ -11,6 +11,7 @@
 #include "shared/synthetic_audio.h"
 #include "studio_engine.h"
 #include "studio_session.h"
+#include "core/edit/audio_io.h"
 
 namespace {
 
@@ -41,7 +42,8 @@ void usage() {
         "  bc_studio_cli batch-review <cartella> --out-dir <cartella> --plans <cartella>\n"
         "  bc_studio_cli plan <file.wav> --out <plan.json> [opzioni]\n"
         "  bc_studio_cli edit <file.wav> --out-dir <cartella> [--plan <plan.json>]\n"
-        "                       [--mode attenuate|cut|halve] [--keep-fraction 0..1]\n\n"
+        "                       [--mode attenuate|cut|halve] [--keep-fraction 0..1]\n"
+        "  bc_studio_cli probe <file.wav|file.mp3|file.flac>\n\n"
         "OPZIONI\n"
         "  --reduction-db <dB>   attenuazione respiri (default -12)\n"
         "  --fade-ms <ms>        fade di attacco/rilascio (default 15)\n"
@@ -891,6 +893,25 @@ int main(int argc, char** argv) {
     if (command == "batch-review") return commandBatchReview(argc, argv);
     if (command == "plan") return commandPlan(argc, argv);
     if (command == "edit") return commandEdit(argc, argv);
+    if (command == "probe") {
+        if (argc < 3) { usage(); return 2; }
+        bc::AudioBuffer audio;
+        bc::AudioFileInfo info;
+        std::string error;
+        if (!bc::readAudio(argv[2], audio, &info, &error)) {
+            std::cerr << "errore: " << error << "\n";
+            return 1;
+        }
+        std::cout << "format=" << bc::audioFormatName(info.format)
+                  << "\nchannels=" << info.channels
+                  << "\nsample_rate=" << info.sampleRate
+                  << "\nframes=" << info.frames
+                  << "\nduration=" << info.durationSeconds
+                  << "\nsamples=" << audio.samples.size()
+                  << "\n";
+        for (const auto& pair : info.tags) std::cout << "tag:" << pair.first << "=" << pair.second << "\n";
+        return 0;
+    }
     if (command == "analyze") return commandAnalyze(argc, argv);
     if (command == "process") return commandProcess(argc, argv);
     if (command == "batch") return commandBatch(argc, argv);

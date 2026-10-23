@@ -17,6 +17,7 @@
 #include "core/detect/offline_analyzer.h"
 #include "respiro_onnx.h"
 #include "core/edit/region_editor.h"
+#include "core/edit/audio_io.h"
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -69,6 +70,12 @@ std::string formatName(WavFormat format) {
 }
 
 WavFormat chooseFormat(const WavInfo& info) {
+    if (info.isFloat || info.bitsPerSample == 32) return WavFormat::Float32;
+    if (info.bitsPerSample <= 16) return WavFormat::Pcm16;
+    return WavFormat::Pcm24;
+}
+
+WavFormat chooseFormat(const AudioFileInfo& info) {
     if (info.isFloat || info.bitsPerSample == 32) return WavFormat::Float32;
     if (info.bitsPerSample <= 16) return WavFormat::Pcm16;
     return WavFormat::Pcm24;
@@ -230,14 +237,12 @@ bool analyzeFile(const std::string& path, const Settings& settings,
     }
 
     AudioBuffer buffer;
-    if (!readWav(path, buffer, error)) return false;
+    AudioFileInfo info;
+    if (!readAudio(path, buffer, &info, error)) return false;
     if (buffer.empty()) {
-        if (error) *error = "WAV vuoto";
+        if (error) *error = "file audio vuoto";
         return false;
     }
-
-    WavInfo info;
-    if (!probeWav(path, info, error)) return false;
 
     analysis->inputPath = path;
     analysis->inputSha256.clear();
@@ -906,14 +911,12 @@ bool processFile(const std::string& inputPath,
     const auto startTime = std::chrono::steady_clock::now();
 
     AudioBuffer original;
-    if (!readWav(inputPath, original, error)) return false;
+    AudioFileInfo info;
+    if (!readAudio(inputPath, original, &info, error)) return false;
     if (original.empty()) {
-        if (error) *error = "WAV vuoto";
+        if (error) *error = "file audio vuoto";
         return false;
     }
-
-    WavInfo info;
-    if (!probeWav(inputPath, info, error)) return false;
 
     Analysis analysis;
     if (!analyzeFile(inputPath, settings, &analysis, error)) return false;
@@ -1063,10 +1066,7 @@ bool processFolder(const std::string& inputDirectory,
             }
         }
         if (!it->is_regular_file(ec)) continue;
-        std::string extension = it->path().extension().u8string();
-        std::transform(extension.begin(), extension.end(), extension.begin(),
-                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        if (extension == ".wav") files.push_back(it->path());
+        if (isSupportedAudioPath(it->path().u8string())) files.push_back(it->path());
     }
     std::sort(files.begin(), files.end());
 
@@ -1783,10 +1783,7 @@ bool processFolderReviewed(const std::string& inputDirectory,
             }
         }
         if (!it->is_regular_file(ec)) continue;
-        std::string extension = it->path().extension().u8string();
-        std::transform(extension.begin(), extension.end(), extension.begin(),
-                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        if (extension == ".wav") files.push_back(it->path());
+        if (isSupportedAudioPath(it->path().u8string())) files.push_back(it->path());
     }
     std::sort(files.begin(), files.end());
     report->items.clear();
@@ -1824,9 +1821,8 @@ bool processFolderReviewed(const std::string& inputDirectory,
             continue;
         }
         AudioBuffer original;
-        WavInfo info;
-        if (!readWav(item.inputPath, original, &localError) ||
-            !probeWav(item.inputPath, info, &localError)) {
+        AudioFileInfo info;
+        if (!readAudio(item.inputPath, original, &info, &localError)) {
             item.status = "errore";
             item.error = "audio: " + localError;
             ++report->skipped;

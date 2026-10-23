@@ -20,6 +20,7 @@
 
 #include "core/detect/detection.h"
 #include "core/edit/region_editor.h"
+#include "core/edit/audio_io.h"
 #include "core/edit/wav_io.h"
 
 namespace bc {
@@ -58,6 +59,13 @@ struct EditRegion {
     std::string decisionSource;      // user | review_harness | automatic
     std::string classification;      // dsp | ai | shared | manual
     bool trainingEligible = false;
+
+    // Etichetta esplicita per il futuro dataset:
+    // "" = non verificato, "breath_confirmed" = respiro confermato,
+    // "false_positive" = falso positivo confermato,
+    // "missed_breath" = respiro mancato aggiunto e confermato,
+    // "editorial_exclusion" = escluso per scelta editoriale.
+    std::string learningLabel;
 
     int64_t lengthSamples() const { return endSample - startSample; }
     double lengthMs(double sampleRate) const {
@@ -126,6 +134,7 @@ public:
 
     bool isLoaded() const { return loaded_; }
     const std::string& sourcePath() const { return sourcePath_; }
+    const AudioFileInfo& sourceInfo() const { return sourceInfo_; }
     const std::string& displayName() const { return displayName_; }
 
     // ---------------------------------------------------------------------
@@ -183,6 +192,21 @@ public:
     // Sostituisce le regioni con quelle derivate dai rilevamenti automatici.
     void setRegionsFromDetections(const std::vector<Detection>& detections,
                                   const EditSettings& settings);
+
+    struct ReconcileResult {
+        int kept = 0;
+        int added = 0;
+        int removed = 0;
+        int ambiguous = 0;
+    };
+
+    // Riconcilia una nuova analisi con le correzioni gia' presenti.
+    // - manuali, esclusioni, eventi applicati e label verificate restano;
+    // - gli eventi automatici non piu' rilevati vengono rimossi;
+    // - i nuovi eventi vengono aggiunti come proposte;
+    // - sovrapposizioni multiple/ambigue vengono contate e NON sovrascritte.
+    ReconcileResult reconcileRegions(const std::vector<Detection>& detections,
+                                     const EditSettings& settings);
 
     // Indice della regione che contiene il campione, oppure -1.
     int regionIndexAt(int64_t sample) const;
@@ -242,6 +266,14 @@ public:
     bool redo();
     void clearHistory();
 
+    // Raggruppa piu' modifiche consecutive in UNA sola voce di cronologia.
+    // Serve al trascinamento: ogni movimento aggiorna la regione, ma l'utente
+    // deve poter annullare l'intero gesto con un solo Ctrl+Z.
+    void beginUndoGroup(const std::string& label);
+    void endUndoGroup();
+    void cancelUndoGroup();
+    bool undoGroupActive() const { return undoGroupActive_; }
+
     // Numero di passi memorizzati, per la diagnostica.
     size_t undoDepth() const { return undoStack_.size(); }
     size_t redoDepth() const { return redoStack_.size(); }
@@ -292,6 +324,7 @@ private:
 
     std::string sourcePath_;
     std::string displayName_;
+    AudioFileInfo sourceInfo_;
 
     std::vector<EditRegion> regions_;
     std::vector<Correction> corrections_;
@@ -300,6 +333,10 @@ private:
 
     std::vector<UndoRecord> undoStack_;
     std::vector<UndoRecord> redoStack_;
+    bool undoGroupActive_ = false;
+    bool undoGroupChanged_ = false;
+    std::string undoGroupLabel_;
+    UndoRecord undoGroupBase_;
 
     // Limite di memoria per la cronologia: oltre, i passi piu' vecchi cadono.
     size_t historyByteLimit_ = 512u * 1024u * 1024u;

@@ -1,4 +1,4 @@
-# Licenze e attribuzioni — BreathClick Studio 0.2.0-beta
+# Licenze e attribuzioni — BreathClick Studio 0.2.1-beta
 
 Il codice dell'applicazione BreathClick Studio è privato. I componenti di
 terze parti mantengono le rispettive licenze; questo file non modifica né
@@ -28,6 +28,24 @@ sostituisce i testi originali, inclusi in `LICENSES/`.
   inferenza CPU offline. Il modello non è stato riaddestrato.
 - Testo: `LICENSES/Respiro-en-MIT.txt`.
 - Attribuzione: `models/generale/ATTRIBUZIONE.txt`.
+
+## LAME 3.100 (encoder MP3)
+
+- Progetto: LAME — https://lame.sourceforge.io/
+- Licenza: GNU Library General Public License 2.0 (LGPL-2.0).
+- Uso: `libmp3lame.dll`, caricata dinamicamente solo quando si esporta MP3.
+  Il motore WAV e il riconoscimento non dipendono dalla DLL all'avvio.
+- Sorgenti inclusi nel repository in `third_party/lame`; offerta di codice
+  sorgente in `LICENSES/LAME-SOURCE-OFFER.txt`.
+- Testo: `LICENSES/LGPL-2.0.txt`.
+
+## dr_libs — dr_mp3 e dr_flac
+
+- Autore: David Reid (https://github.com/mackron/dr_libs).
+- Licenza: pubblico dominio (Unlicense) oppure MIT-0, a scelta.
+- Uso: decodifica MP3 e FLAC incorporata; nessuna DLL di decodifica separata.
+- Testo: `LICENSES/dr_libs-Unlicense-MIT-0.txt` e intestazioni in
+  `third_party/dr_libs/`.
 
 ## Microsoft Visual C++ Runtime
 

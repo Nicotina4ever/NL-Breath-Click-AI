@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <sstream>
 
 #include <commctrl.h>
 #include <commdlg.h>
@@ -15,6 +16,8 @@
 #include "core/detect/offline_analyzer.h"
 #include "core/edit/wav_io.h"
 #include "editor_commands.h"
+#include "detection_preview.h"
+#include "detector_settings_store.h"
 #include "studio_batch.h"
 #include "studio_dialogs.h"
 #include "studio_engine.h"
@@ -57,7 +60,18 @@ enum SettingsId : int {
     kIdSetPauseGate,
     kIdSetDevice,
     kIdSetOk,
-    kIdSetCancel
+    kIdSetCancel,
+    kIdSetApply,
+    kIdSetDefaults,
+    kIdSetSavePreset,
+    kIdSetLoadPreset,
+    kIdSetMerge,
+    kIdSetPresetConservative,
+    kIdSetPresetBalanced,
+    kIdSetPresetHigh,
+    kIdPreviewCanvas,
+    kIdPreviewStatus,
+    kIdPreviewPlay
 };
 
 constexpr int kSliderResolution = 1000;
@@ -124,8 +138,19 @@ std::string resolveModelsRoot() {
 //  E' un dialogo modale semplice: la finestra principale resta bloccata finche'
 //  non si chiude, cosi' i parametri non cambiano sotto un'analisi in corso.
 // ---------------------------------------------------------------------------
+struct DetectionPreviewContext {
+    const AudioDocument* document = nullptr;
+    DetectionPreviewWindow window;
+    std::vector<Detection> before;
+    std::shared_ptr<const std::vector<float>> auditionSamples;
+    int sampleRate = 0;
+    int channels = 0;
+};
+
 struct SettingsDialogState {
     DetectorSettings* settings = nullptr;
+    const DetectionPreviewContext* preview = nullptr;
+    bool committed = false;
     bool accepted = false;
     HWND breathThreshold = nullptr;
     HWND clickThreshold = nullptr;
@@ -133,6 +158,7 @@ struct SettingsDialogState {
     HWND clickSensitivity = nullptr;
     HWND minBreath = nullptr;
     HWND minClick = nullptr;
+    HWND mergeGap = nullptr;
     HWND pauseGate = nullptr;
     HWND device = nullptr;
     HWND breathValue = nullptr;
@@ -141,9 +167,24 @@ struct SettingsDialogState {
     HWND clickSensValue = nullptr;
     HWND minBreathValue = nullptr;
     HWND minClickValue = nullptr;
+    HWND mergeValue = nullptr;
+    HWND previewCanvas = nullptr;
+    HWND previewStatus = nullptr;
+    HWND previewPlay = nullptr;
+    AudioPlayer previewPlayer;
+    HWND presetButtons[3] = {};
     HFONT font = nullptr;
+    AnalysisResult previewResult;
+    std::string previewError;
+    bool previewDirty = true;
+    // Cache locale della finestra di anteprima: evita di ripetere l'analisi
+    // quando si torna su una combinazione di parametri gia' vista. La chiave
+    // include file, finestra e tutti i parametri che cambiano il risultato.
+    std::vector<std::pair<std::string, AnalysisResult>> previewCache;
 };
 SettingsDialogState* g_settingsDialog = nullptr;
+
+constexpr UINT kPreviewTimer = 41;
 
 void setControlFont(HWND control, HFONT font) {
     if (control && font) {
@@ -151,102 +192,324 @@ void setControlFont(HWND control, HFONT font) {
     }
 }
 
+DetectorSettings readControls(SettingsDialogState& state) {
+    DetectorSettings settings = state.settings ? *state.settings : DetectorSettings{};
+    if (state.breathThreshold) {
+        settings.breathThreshold =
+            static_cast<float>(SendMessageW(state.breathThreshold, TBM_GETPOS, 0, 0)) /
+            kSliderResolution;
+        settings.clickThreshold =
+            static_cast<float>(SendMessageW(state.clickThreshold, TBM_GETPOS, 0, 0)) /
+            kSliderResolution;
+        settings.breathSensitivity =
+            static_cast<float>(SendMessageW(state.breathSensitivity, TBM_GETPOS, 0, 0)) /
+            kSliderResolution;
+        settings.clickSensitivity =
+            static_cast<float>(SendMessageW(state.clickSensitivity, TBM_GETPOS, 0, 0)) /
+            kSliderResolution;
+        settings.minBreathMs = static_cast<int>(SendMessageW(state.minBreath, TBM_GETPOS, 0, 0));
+        settings.minClickMs = static_cast<int>(SendMessageW(state.minClick, TBM_GETPOS, 0, 0));
+        settings.mergeGapMs = static_cast<int>(SendMessageW(state.mergeGap, TBM_GETPOS, 0, 0));
+        settings.requirePauseForBreath =
+            SendMessageW(state.pauseGate, BM_GETCHECK, 0, 0) == BST_CHECKED;
+    }
+    return settings;
+}
+
 void updateSettingsLabels(SettingsDialogState& state) {
     if (!state.settings) return;
-
     wchar_t buffer[64] = {};
-
     const int breathPercent = static_cast<int>(SendMessageW(state.breathThreshold, TBM_GETPOS, 0, 0) / 10.0);
     swprintf(buffer, 64, L"%d %%", breathPercent);
     SetWindowTextW(state.breathValue, buffer);
-
     const int clickPercent = static_cast<int>(SendMessageW(state.clickThreshold, TBM_GETPOS, 0, 0) / 10.0);
     swprintf(buffer, 64, L"%d %%", clickPercent);
     SetWindowTextW(state.clickValue, buffer);
-
     const int breathSens = static_cast<int>(SendMessageW(state.breathSensitivity, TBM_GETPOS, 0, 0) / 10.0);
     swprintf(buffer, 64, L"%d %%", breathSens);
     SetWindowTextW(state.breathSensValue, buffer);
-
     const int clickSens = static_cast<int>(SendMessageW(state.clickSensitivity, TBM_GETPOS, 0, 0) / 10.0);
     swprintf(buffer, 64, L"%d %%", clickSens);
     SetWindowTextW(state.clickSensValue, buffer);
-
     swprintf(buffer, 64, L"%d ms", static_cast<int>(SendMessageW(state.minBreath, TBM_GETPOS, 0, 0)));
     SetWindowTextW(state.minBreathValue, buffer);
-
     swprintf(buffer, 64, L"%d ms", static_cast<int>(SendMessageW(state.minClick, TBM_GETPOS, 0, 0)));
     SetWindowTextW(state.minClickValue, buffer);
+    swprintf(buffer, 64, L"%d ms", static_cast<int>(SendMessageW(state.mergeGap, TBM_GETPOS, 0, 0)));
+    SetWindowTextW(state.mergeValue, buffer);
+}
+
+std::string previewSettingsKey(const DetectorSettings& settings,
+                               const DetectionPreviewWindow& window,
+                               const std::string& source) {
+    std::ostringstream key;
+    key << source << '|' << window.startFrame << '|' << window.endFrame << '|'
+        << window.sampleRate << '|'
+        << settings.breathThreshold << '|' << settings.clickThreshold << '|'
+        << settings.breathSensitivity << '|' << settings.clickSensitivity << '|'
+        << settings.minBreathMs << '|' << settings.maxBreathMs << '|'
+        << settings.minClickMs << '|' << settings.maxClickMs << '|'
+        << settings.mergeGapMs << '|' << settings.pauseRadiusMs << '|'
+        << settings.requirePauseForBreath << '|' << settings.detectBreath << '|'
+        << settings.detectClicks << '|' << settings.useBreathModel << '|'
+        << settings.breathModelThreshold << '|' << settings.usaReteNeurale << '|'
+        << settings.proposteLarghe << '|' << settings.fftSize << '|'
+        << settings.hopSize;
+    return key.str();
+}
+
+void updatePreview(SettingsDialogState& state) {
+    state.previewResult = AnalysisResult{};
+    state.previewError.clear();
+    if (!state.preview || !state.preview->document ||
+        !state.preview->document->isLoaded()) {
+        state.previewError = "Apri un file audio per vedere l'anteprima.";
+    } else {
+        const DetectorSettings pending = readControls(state);
+        const std::string key = previewSettingsKey(
+            pending, state.preview->window, state.preview->document->sourcePath());
+        bool cacheHit = false;
+        for (const auto& entry : state.previewCache) {
+            if (entry.first == key) {
+                state.previewResult = entry.second;
+                cacheHit = true;
+                break;
+            }
+        }
+        if (!cacheHit) {
+            state.previewResult = analyzeDetectionPreview(*state.preview->document,
+                                                         state.preview->window, pending);
+            if (state.previewCache.size() >= 8) state.previewCache.erase(state.previewCache.begin());
+            state.previewCache.emplace_back(key, state.previewResult);
+        }
+        if (!state.previewResult.error.empty()) state.previewError = state.previewResult.error;
+    }
+    state.previewDirty = false;
+    if (state.previewCanvas) InvalidateRect(state.previewCanvas, nullptr, TRUE);
+    if (state.previewStatus) {
+        std::wstring text;
+        if (!state.previewError.empty()) {
+            text = L"Anteprima non disponibile: " + toWide(state.previewError);
+        } else {
+            const DetectionPreviewDelta delta = compareDetectionProposals(
+                state.preview ? state.preview->before : std::vector<Detection>{},
+                state.previewResult.detections);
+            wchar_t buffer[240] = {};
+            swprintf(buffer, 240,
+                     L"Prima: %d   Dopo: %d   mantenuti: %d   aggiunti: %d   rimossi: %d",
+                     delta.beforeCount(), delta.afterCount(), delta.kept,
+                     delta.added, delta.removed);
+            text = buffer;
+        }
+        SetWindowTextW(state.previewStatus, text.c_str());
+    }
+}
+
+void setSlidersFromSettings(SettingsDialogState& state, const DetectorSettings& settings) {
+    SendMessageW(state.breathThreshold, TBM_SETPOS, TRUE,
+                 static_cast<LPARAM>(settings.breathThreshold * kSliderResolution));
+    SendMessageW(state.clickThreshold, TBM_SETPOS, TRUE,
+                 static_cast<LPARAM>(settings.clickThreshold * kSliderResolution));
+    SendMessageW(state.breathSensitivity, TBM_SETPOS, TRUE,
+                 static_cast<LPARAM>(settings.breathSensitivity * kSliderResolution));
+    SendMessageW(state.clickSensitivity, TBM_SETPOS, TRUE,
+                 static_cast<LPARAM>(settings.clickSensitivity * kSliderResolution));
+    SendMessageW(state.minBreath, TBM_SETPOS, TRUE,
+                 static_cast<LPARAM>(std::max(30, std::min(300, settings.minBreathMs))));
+    SendMessageW(state.minClick, TBM_SETPOS, TRUE,
+                 static_cast<LPARAM>(std::max(1, std::min(20, settings.minClickMs))));
+    SendMessageW(state.mergeGap, TBM_SETPOS, TRUE,
+                 static_cast<LPARAM>(std::max(0, std::min(200, settings.mergeGapMs))));
+    SendMessageW(state.pauseGate, BM_SETCHECK,
+                 settings.requirePauseForBreath ? BST_CHECKED : BST_UNCHECKED, 0);
+    updateSettingsLabels(state);
+    state.previewDirty = true;
+}
+
+void commitSettings(SettingsDialogState& state) {
+    if (!state.settings) return;
+    *state.settings = readControls(state);
+    saveDetectorSettings(*state.settings, nullptr);
+    state.committed = true;
+    state.previewDirty = true;
+}
+
+std::string presetDirectory() {
+    std::string directory = detectorSettingsDirectory() + "\\presets";
+    std::error_code ec;
+    std::filesystem::create_directories(std::filesystem::u8path(directory), ec);
+    return directory;
+}
+
+std::string choosePresetPath(HWND owner, bool save) {
+    wchar_t path[MAX_PATH] = {};
+    OPENFILENAMEW dialog = {};
+    dialog.lStructSize = sizeof(dialog);
+    dialog.hwndOwner = owner;
+    dialog.lpstrFilter = L"Preset BreathClick (*.bcpreset)\0*.bcpreset\0Tutti i file (*.*)\0*.*\0";
+    dialog.lpstrFile = path;
+    dialog.nMaxFile = MAX_PATH;
+    dialog.lpstrTitle = save ? L"Salva preset di rilevamento" : L"Apri preset di rilevamento";
+    dialog.lpstrDefExt = L"bcpreset";
+    dialog.Flags = save ? (OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST)
+                        : (OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST);
+    const std::string directory = presetDirectory();
+    const std::wstring wideDirectory = toWide(directory);
+    dialog.lpstrInitialDir = wideDirectory.c_str();
+    if (save) {
+        wcscpy_s(path, MAX_PATH, L"mio-preset.bcpreset");
+        if (!GetSaveFileNameW(&dialog)) return {};
+    } else {
+        if (!GetOpenFileNameW(&dialog)) return {};
+    }
+    return toUtf8(path);
 }
 
 LRESULT CALLBACK settingsProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
     SettingsDialogState* state = g_settingsDialog;
-
     switch (message) {
         case WM_HSCROLL:
-        case WM_COMMAND:
-            if (state && LOWORD(wParam) == kIdSetOk) {
-                DetectorSettings& settings = *state->settings;
-                settings.breathThreshold =
-                    static_cast<float>(SendMessageW(state->breathThreshold, TBM_GETPOS, 0, 0)) / kSliderResolution;
-                settings.clickThreshold =
-                    static_cast<float>(SendMessageW(state->clickThreshold, TBM_GETPOS, 0, 0)) / kSliderResolution;
-                settings.breathSensitivity =
-                    static_cast<float>(SendMessageW(state->breathSensitivity, TBM_GETPOS, 0, 0)) / kSliderResolution;
-                settings.clickSensitivity =
-                    static_cast<float>(SendMessageW(state->clickSensitivity, TBM_GETPOS, 0, 0)) / kSliderResolution;
-                settings.minBreathMs = static_cast<int>(SendMessageW(state->minBreath, TBM_GETPOS, 0, 0));
-                settings.minClickMs = static_cast<int>(SendMessageW(state->minClick, TBM_GETPOS, 0, 0));
-                settings.requirePauseForBreath =
-                    SendMessageW(state->pauseGate, BM_GETCHECK, 0, 0) == BST_CHECKED;
-
-                const int deviceIndex = static_cast<int>(SendMessageW(state->device, CB_GETCURSEL, 0, 0));
-                settings.device = deviceIndex == 1 ? DeviceRequest::Gpu
-                                : deviceIndex == 2 ? DeviceRequest::Cpu
-                                                   : DeviceRequest::Auto;
-
-                state->accepted = true;
+        case WM_COMMAND: {
+            if (!state) return 0;
+            const int id = LOWORD(wParam);
+            if (id == kIdSetOk || id == kIdSetApply) {
+                commitSettings(*state);
+                if (id == kIdSetOk) {
+                    state->accepted = true;
+                    DestroyWindow(hwnd);
+                }
+                return 0;
+            }
+            if (id == kIdSetCancel) {
                 DestroyWindow(hwnd);
                 return 0;
             }
-            if (state && LOWORD(wParam) == kIdSetCancel) {
-                DestroyWindow(hwnd);
+            if (id == kIdSetDefaults) {
+                DetectorSettings defaults;
+                setSlidersFromSettings(*state, defaults);
                 return 0;
             }
-            if (state) updateSettingsLabels(*state);
+            if (id == kIdSetSavePreset) {
+                const std::string path = choosePresetPath(hwnd, true);
+                if (!path.empty()) {
+                    std::string error;
+                    if (!saveDetectorPreset(path, readControls(*state), &error)) {
+                        MessageBoxW(hwnd, toWide(error).c_str(), L"Preset",
+                                    MB_OK | MB_ICONERROR);
+                    }
+                }
+                return 0;
+            }
+            if (id == kIdSetLoadPreset) {
+                const std::string path = choosePresetPath(hwnd, false);
+                if (!path.empty()) {
+                    DetectorSettings loaded = readControls(*state);
+                    std::string error;
+                    if (loadDetectorPreset(path, loaded, &error)) {
+                        setSlidersFromSettings(*state, loaded);
+                    } else {
+                        MessageBoxW(hwnd, toWide(error).c_str(), L"Preset",
+                                    MB_OK | MB_ICONERROR);
+                    }
+                }
+                return 0;
+            }
+            for (int i = 0; i < 3; ++i) {
+                if (id == kIdSetPresetConservative + i) {
+                    DetectorSettings preset = readControls(*state);
+                    applySensitivityPreset(preset, static_cast<SensitivityPreset>(i));
+                    setSlidersFromSettings(*state, preset);
+                    return 0;
+                }
+            }
+            if (id == kIdPreviewPlay) {
+                if (state->previewPlayer.isPlaying()) {
+                    state->previewPlayer.stop();
+                    SetWindowTextW(state->previewPlay, L"Ascolta anteprima");
+                    return 0;
+                }
+                if (state->preview && state->preview->auditionSamples &&
+                    !state->preview->auditionSamples->empty()) {
+                    std::string audioError;
+                    if (!state->previewPlayer.isOpen() &&
+                        !state->previewPlayer.open(state->preview->sampleRate,
+                                                   state->preview->channels, &audioError)) {
+                        MessageBoxW(hwnd, toWide("Uscita audio non disponibile: " + audioError).c_str(),
+                                    L"Anteprima audio", MB_OK | MB_ICONINFORMATION);
+                        return 0;
+                    }
+                    state->previewPlayer.setAudio(state->preview->auditionSamples,
+                                                  static_cast<int64_t>(
+                                                      state->preview->auditionSamples->size() /
+                                                      std::max(1, state->preview->channels)));
+                    state->previewPlayer.play(0);
+                    SetWindowTextW(state->previewPlay, L"Ferma anteprima");
+                }
+                return 0;
+            }
+            updateSettingsLabels(*state);
+            state->previewDirty = true;
+            SetTimer(hwnd, kPreviewTimer, 220, nullptr);
             return 0;
-
+        }
+        case WM_TIMER:
+            if (state && wParam == kPreviewTimer) {
+                KillTimer(hwnd, kPreviewTimer);
+                if (state->previewDirty) updatePreview(*state);
+            }
+            return 0;
+        case WM_DRAWITEM: {
+            auto* draw = reinterpret_cast<DRAWITEMSTRUCT*>(lParam);
+            if (state && draw && draw->hwndItem == state->previewCanvas &&
+                state->preview && state->preview->document) {
+                std::wstring counts = L"Anteprima locale";
+                if (!state->previewResult.error.empty()) {
+                    counts = L"Errore anteprima: " + toWide(state->previewResult.error);
+                } else {
+                    const DetectionPreviewDelta delta = compareDetectionProposals(
+                        state->preview->before, state->previewResult.detections);
+                    wchar_t buffer[160] = {};
+                    swprintf(buffer, 160, L"mantenuti %d · aggiunti %d · rimossi %d",
+                             delta.kept, delta.added, delta.removed);
+                    counts = buffer;
+                }
+                drawDetectionPreview(draw->hDC, draw->rcItem, *state->preview->document,
+                                     state->preview->window, state->preview->before,
+                                     state->previewResult.detections,
+                                     L"Prima: giallo mantenuto, rosso rimosso / Dopo: verde mantenuto, azzurro aggiunto", counts);
+            } else if (draw) {
+                FillRect(draw->hDC, &draw->rcItem, GetSysColorBrush(COLOR_BTNFACE));
+                SetBkMode(draw->hDC, TRANSPARENT);
+                DrawTextW(draw->hDC, L"Apri un file per l'anteprima", -1,
+                          const_cast<RECT*>(&draw->rcItem), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+            }
+            return TRUE;
+        }
         case WM_CLOSE:
             DestroyWindow(hwnd);
             return 0;
-
         case WM_DESTROY:
-            // Nessun PostQuitMessage: chiudere il dialogo non deve terminare
-            // l'applicazione. Il ciclo modale si accorge della distruzione da
-            // solo, perche' interroga IsWindow invece di bloccarsi su GetMessage.
+            KillTimer(hwnd, kPreviewTimer);
+            if (state) state->previewPlayer.stop();
             return 0;
-
-        case WM_CTLCOLORSTATIC: {
+        case WM_CTLCOLORSTATIC:
             SetBkMode(reinterpret_cast<HDC>(wParam), TRANSPARENT);
             SetTextColor(reinterpret_cast<HDC>(wParam), GetSysColor(COLOR_BTNTEXT));
             return reinterpret_cast<LRESULT>(GetSysColorBrush(COLOR_BTNFACE));
-        }
-
         case WM_ERASEBKGND: {
             RECT client = {};
             GetClientRect(hwnd, &client);
             FillRect(reinterpret_cast<HDC>(wParam), &client, GetSysColorBrush(COLOR_BTNFACE));
             return 1;
         }
-
         default:
             break;
     }
-
     return DefWindowProcW(hwnd, message, wParam, lParam);
 }
 
-bool showSettingsDialog(HWND parent, DetectorSettings& settings) {
+bool showSettingsDialog(HWND parent, DetectorSettings& settings,
+                        const DetectionPreviewContext* preview) {
     static bool classRegistered = false;
     if (!classRegistered) {
         WNDCLASSEXW windowClass = {};
@@ -262,21 +525,20 @@ bool showSettingsDialog(HWND parent, DetectorSettings& settings) {
 
     SettingsDialogState state;
     state.settings = &settings;
+    state.preview = preview;
     state.font = CreateFontW(-13, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                              OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
                              DEFAULT_PITCH, L"Segoe UI");
     g_settingsDialog = &state;
 
-    const int width = 460;
-    const int height = 470;
-
+    const int width = 940;
+    const int height = 660;
     RECT parentRect = {};
     GetWindowRect(parent, &parentRect);
     const int x = parentRect.left + ((parentRect.right - parentRect.left) - width) / 2;
     const int y = parentRect.top + ((parentRect.bottom - parentRect.top) - height) / 2;
-
     HWND dialog = CreateWindowExW(WS_EX_DLGMODALFRAME, L"BreathClickSettingsDialog",
-                                  L"Impostazioni di rilevamento",
+                                  L"Impostazioni di rilevamento e anteprima",
                                   WS_POPUP | WS_CAPTION | WS_SYSMENU,
                                   x, y, width, height, parent, nullptr,
                                   GetModuleHandle(nullptr), nullptr);
@@ -286,17 +548,30 @@ bool showSettingsDialog(HWND parent, DetectorSettings& settings) {
         return false;
     }
 
-    int cursorY = 16;
+    auto addLabel = [&](const wchar_t* text, int x0, int y0, int w0, int h0) {
+        HWND control = CreateWindowExW(0, L"STATIC", text, WS_CHILD | WS_VISIBLE,
+                                       x0, y0, w0, h0, dialog, nullptr, nullptr, nullptr);
+        setControlFont(control, state.font);
+        return control;
+    };
+    addLabel(L"Profilo rapido (parametri reali, non etichette):", 18, 12, 430, 20);
+    const wchar_t* presetNames[] = {L"Conservativo", L"Bilanciato", L"Alta sensibilità"};
+    for (int i = 0; i < 3; ++i) {
+        state.presetButtons[i] = CreateWindowExW(
+            0, L"BUTTON", presetNames[i], WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+            18 + i * 140, 34, 132, 28, dialog,
+            reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdSetPresetConservative + i)),
+            nullptr, nullptr);
+        setControlFont(state.presetButtons[i], state.font);
+    }
+
+    int cursorY = 76;
     auto addSlider = [&](int id, const wchar_t* label, HWND* slider, HWND* value,
                          int low, int high, int position) {
-        HWND text = CreateWindowExW(0, L"STATIC", label, WS_CHILD | WS_VISIBLE,
-                                    18, cursorY, 300, 18, dialog, nullptr, nullptr, nullptr);
-        setControlFont(text, state.font);
-
+        addLabel(label, 18, cursorY, 300, 18);
         *value = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_RIGHT,
                                  330, cursorY, 100, 18, dialog, nullptr, nullptr, nullptr);
         setControlFont(*value, state.font);
-
         *slider = CreateWindowExW(0, TRACKBAR_CLASSW, L"",
                                   WS_CHILD | WS_VISIBLE | TBS_HORZ | TBS_NOTICKS,
                                   18, cursorY + 20, 412, 24, dialog,
@@ -316,69 +591,71 @@ bool showSettingsDialog(HWND parent, DetectorSettings& settings) {
     addSlider(kIdSetClickSensitivity, L"Sensibilita' click", &state.clickSensitivity,
               &state.clickSensValue, 0, kSliderResolution,
               static_cast<int>(settings.clickSensitivity * kSliderResolution));
+    addSlider(kIdSetMinBreath, L"Durata minima respiro", &state.minBreath,
+              &state.minBreathValue, 30, 300,
+              std::max(30, std::min(300, settings.minBreathMs)));
+    addSlider(kIdSetMinClick, L"Durata minima click", &state.minClick,
+              &state.minClickValue, 1, 20,
+              std::max(1, std::min(20, settings.minClickMs)));
+    addSlider(kIdSetMerge, L"Unione candidati (gap)", &state.mergeGap,
+              &state.mergeValue, 0, 200,
+              std::max(0, std::min(200, settings.mergeGapMs)));
 
-    // Le durate minime usano direttamente i millisecondi come valore del
-    // cursore: l'intervallo utile e' gia' ristretto.
-    addSlider(kIdSetMinBreath, L"Durata minima respiro", &state.minBreath, &state.minBreathValue,
-              30, 300, std::max(30, std::min(300, settings.minBreathMs)));
-    addSlider(kIdSetMinClick, L"Durata minima click", &state.minClick, &state.minClickValue,
-              1, 20, std::max(1, std::min(20, settings.minClickMs)));
-
-    HWND pauseGate = CreateWindowExW(0, L"BUTTON",
-                                     L"I respiri devono stare in una pausa (non dentro una parola)",
-                                     WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
-                                     18, cursorY, 412, 22, dialog,
-                                     reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdSetPauseGate)),
-                                     nullptr, nullptr);
-    setControlFont(pauseGate, state.font);
-    state.pauseGate = pauseGate;
-    SendMessageW(pauseGate, BM_SETCHECK, settings.requirePauseForBreath ? BST_CHECKED : BST_UNCHECKED, 0);
+    state.pauseGate = CreateWindowExW(
+        0, L"BUTTON", L"I respiri devono stare in una pausa (non dentro una parola)",
+        WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX, 18, cursorY, 412, 22, dialog,
+        reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdSetPauseGate)), nullptr, nullptr);
+    setControlFont(state.pauseGate, state.font);
+    SendMessageW(state.pauseGate, BM_SETCHECK,
+                 settings.requirePauseForBreath ? BST_CHECKED : BST_UNCHECKED, 0);
     cursorY += 34;
 
-    HWND deviceLabel = CreateWindowExW(0, L"STATIC", L"Dispositivo per il gate vocale",
-                                       WS_CHILD | WS_VISIBLE, 18, cursorY, 300, 18,
-                                       dialog, nullptr, nullptr, nullptr);
-    setControlFont(deviceLabel, state.font);
+    state.previewCanvas = CreateWindowExW(
+        WS_EX_CLIENTEDGE, L"STATIC", L"",
+        WS_CHILD | WS_VISIBLE | SS_OWNERDRAW,
+        470, 16, 450, 390, dialog,
+        reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdPreviewCanvas)), nullptr, nullptr);
+    state.previewStatus = CreateWindowExW(0, L"STATIC", L"Anteprima in preparazione...",
+                                          WS_CHILD | WS_VISIBLE, 470, 414, 450, 40, dialog,
+                                          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdPreviewStatus)),
+                                          nullptr, nullptr);
+    setControlFont(state.previewStatus, state.font);
+    addLabel(L"L'anteprima analizza solo la finestra locale: non modifica il progetto.",
+             470, 458, 450, 40);
+    state.previewPlay = CreateWindowExW(0, L"BUTTON", L"Ascolta anteprima",
+                                        WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+                                        470, 500, 150, 28, dialog,
+                                        reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdPreviewPlay)),
+                                        nullptr, nullptr);
+    setControlFont(state.previewPlay, state.font);
 
-    HWND device = CreateWindowExW(0, L"COMBOBOX", L"",
-                                  WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL,
-                                  18, cursorY + 20, 200, 120, dialog,
-                                  reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdSetDevice)),
-                                  nullptr, nullptr);
-    SendMessageW(device, WM_SETFONT, reinterpret_cast<WPARAM>(state.font), TRUE);
-    const wchar_t* deviceNames[] = {L"Auto (consigliato)", L"GPU (CUDA)", L"CPU"};
-    for (const wchar_t* name : deviceNames) {
-        SendMessageW(device, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(name));
-    }
-    const int deviceIndex = settings.device == DeviceRequest::Gpu ? 1
-                          : settings.device == DeviceRequest::Cpu ? 2 : 0;
-    SendMessageW(device, CB_SETCURSEL, static_cast<WPARAM>(deviceIndex), 0);
-    state.device = device;
-    cursorY += 60;
-
-    HWND ok = CreateWindowExW(0, L"BUTTON", L"OK", WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON,
-                              230, cursorY, 96, 30, dialog,
-                              reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdSetOk)), nullptr, nullptr);
-    setControlFont(ok, state.font);
-
-    HWND cancel = CreateWindowExW(0, L"BUTTON", L"Annulla", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-                                  334, cursorY, 96, 30, dialog,
-                                  reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdSetCancel)),
-                                  nullptr, nullptr);
-    setControlFont(cancel, state.font);
+    const int buttonY = 618;
+    auto addButton = [&](int id, const wchar_t* text, int x0, int w0) {
+        HWND button = CreateWindowExW(0, L"BUTTON", text, WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+                                      x0, buttonY, w0, 28, dialog,
+                                      reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
+                                      nullptr, nullptr);
+        setControlFont(button, state.font);
+        return button;
+    };
+    addButton(kIdSetDefaults, L"Ripristina predefiniti", 18, 140);
+    addButton(kIdSetSavePreset, L"Salva preset...", 166, 110);
+    addButton(kIdSetLoadPreset, L"Carica preset...", 284, 110);
+    addButton(kIdSetApply, L"Applica", 510, 86);
+    addButton(kIdSetCancel, L"Annulla", 604, 86);
+    addButton(kIdSetOk, L"OK", 698, 86);
 
     updateSettingsLabels(state);
+    state.previewDirty = true;
 
     EnableWindow(parent, FALSE);
     ShowWindow(dialog, SW_SHOW);
-    SetFocus(ok);
+    SetFocus(dialog);
 
-    // Ciclo modale: la finestra principale resta disabilitata finche' il
-    // dialogo non viene chiuso.
-    //
-    // Si usa PeekMessage + WaitMessage invece di GetMessage perche' la
-    // condizione di uscita e' la distruzione della finestra: con GetMessage si
-    // resterebbe bloccati in attesa di un messaggio che non arriva piu'.
+    // La prima anteprima viene preparata dopo la visualizzazione: la finestra
+    // appare subito e l'analisi locale non ritarda la creazione dei controlli.
+    SetTimer(dialog, kPreviewTimer, 80, nullptr);
+
     MSG message = {};
     while (IsWindow(dialog)) {
         if (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
@@ -394,13 +671,12 @@ bool showSettingsDialog(HWND parent, DetectorSettings& settings) {
             WaitMessage();
         }
     }
-
     EnableWindow(parent, TRUE);
     SetForegroundWindow(parent);
-
     if (state.font) DeleteObject(state.font);
     g_settingsDialog = nullptr;
-    return state.accepted;
+    if (state.committed) settings = *state.settings;
+    return state.committed;
 }
 
 // ---------------------------------------------------------------------------
@@ -437,6 +713,12 @@ EditorWindow::~EditorWindow() {
 
 bool EditorWindow::create(HINSTANCE instance) {
     instance_ = instance;
+    {
+        std::string profileError;
+        const std::string profilePath =
+            detectorSettingsDirectory() + "\\personal_profile.ini";
+        loadPersonalProfile(profilePath, personalProfile_, &profileError);
+    }
 
     INITCOMMONCONTROLSEX controls = {};
     controls.dwSize = sizeof(controls);
@@ -472,7 +754,7 @@ bool EditorWindow::create(HINSTANCE instance) {
         return false;
     }
 
-    window_ = CreateWindowExW(0, kWindowClass, L"BreathClick Studio 0.2.0-beta",
+    window_ = CreateWindowExW(0, kWindowClass, L"BreathClick Studio 0.2.1-beta",
                               WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                               CW_USEDEFAULT, CW_USEDEFAULT, 1180, 700,
                               nullptr, nullptr, instance, this);
@@ -576,7 +858,10 @@ void EditorWindow::createChildren() {
         updateCommandState();
     };
     view_.onRegionChanged = [this](int) {
-        refreshRegionPanel(true);
+        // Durante il drag il pannello non viene ricostruito a ogni pixel: la
+        // regione si sta ancora muovendo e il pannello verrebbe riletto per
+        // nulla. Al rilascio del mouse il callback arriva con drag concluso.
+        if (!view_.isDraggingRegion()) refreshRegionPanel(true);
         markDocumentChanged(false);
         updateStatusBar();
     };
@@ -584,7 +869,14 @@ void EditorWindow::createChildren() {
         view_.setPlayhead(frame);
         updateStatusBar();
     };
-    view_.onViewChanged = [this]() { updateStatusBar(); };
+    view_.onViewChanged = [this]() {
+        if (player_.isPlaying() && followPlayhead_ && !followAutoScroll_) {
+            followPlayhead_ = false;
+            setStatusMessage("segui cursore disattivato: vista spostata manualmente");
+            updateCommandState();
+        }
+        updateStatusBar();
+    };
     view_.onDoubleClick = [this](int64_t frame) {
         // Doppio clic: porta la testina li' e suona da quel punto.
         view_.setPlayhead(frame);
@@ -614,7 +906,7 @@ void EditorWindow::createMenus() {
 
 
     const MenuEntry projectEntries[] = {
-        {MF_STRING, EditorCommand::kProjectOpenFolder, L"Apri cartella di WAV..."},
+        {MF_STRING, EditorCommand::kProjectOpenFolder, L"Apri cartella di WAV/MP3/FLAC..."},
         {MF_STRING, EditorCommand::kProjectOpen, L"Apri progetto..."},
         {MF_STRING, EditorCommand::kProjectSave, L"Salva progetto"},
         {MF_STRING, EditorCommand::kProjectSaveAs, L"Salva progetto con nome..."},
@@ -715,7 +1007,21 @@ void EditorWindow::createMenus() {
         {MF_STRING, EditorCommand::kGoToStart, L"Vai all'inizio\tHome"},
         {MF_STRING, EditorCommand::kGoToEnd, L"Vai alla fine\tFine"},
         {MF_STRING, EditorCommand::kGoToSelectedRegion, L"Vai al respiro selezionato\tG"},
+        {MF_STRING, EditorCommand::kViewGoPlayhead, L"Vai alla posizione di riproduzione"},
+        {MF_STRING, EditorCommand::kViewFollowPlayhead, L"Segui il cursore durante la riproduzione"},
         {MF_STRING, EditorCommand::kViewVerticalReset, L"Ripristina ampiezza 1x"}};
+
+    const MenuEntry learningEntries[] = {
+        {MF_STRING, EditorCommand::kLearningConfirmBreath, L"Conferma respiro selezionato per il training"},
+        {MF_STRING, EditorCommand::kLearningMissedBreath, L"Segna come respiro mancato confermato"},
+        {MF_STRING, EditorCommand::kLearningFalsePositive, L"Segna come falso positivo confermato"},
+        {MF_STRING, EditorCommand::kLearningEditorialExclusion, L"Segna esclusione editoriale (non training)"},
+        {MF_STRING, EditorCommand::kLearningUnverified, L"Riporta a non verificato"},
+        {MF_SEPARATOR, 0, nullptr},
+        {MF_STRING, EditorCommand::kLearningTrain, L"Impara dalle correzioni..."},
+        {MF_STRING, EditorCommand::kLearningActivate, L"Attiva/disattiva profilo personale"},
+        {MF_STRING, EditorCommand::kLearningReset, L"Ripristina profilo generale"},
+        {MF_STRING, EditorCommand::kLearningStatus, L"Stato del profilo..."}};
 
     const MenuEntry fadeEntries[] = {
         {MF_STRING, EditorCommand::kFadeSet, L"Applica fade di ingresso e uscita (50 ms)"},
@@ -726,10 +1032,31 @@ void EditorWindow::createMenus() {
         {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kHelpAbout, L"Informazioni su BreathClick"}};
 
-    AppendMenuW(mainMenu_, MF_POPUP,
-                reinterpret_cast<UINT_PTR>(buildMenu(fileEntries,
-                                                     std::size(fileEntries))),
-                L"File");
+    const MenuEntry exportEntries[] = {
+        {MF_STRING, EditorCommand::kExportFormatSame, L"Stesso formato dell'originale (default)"},
+        {MF_STRING, EditorCommand::kExportFormatWav, L"WAV PCM 24 bit"},
+        {MF_SEPARATOR, 0, nullptr},
+        {MF_STRING, EditorCommand::kExportMp3128, L"MP3 CBR 128 kbps"},
+        {MF_STRING, EditorCommand::kExportMp3192, L"MP3 CBR 192 kbps"},
+        {MF_STRING, EditorCommand::kExportMp3256, L"MP3 CBR 256 kbps"},
+        {MF_STRING, EditorCommand::kExportMp3320, L"MP3 CBR 320 kbps"},
+        {MF_SEPARATOR, 0, nullptr},
+        {MF_STRING, EditorCommand::kExportMp3VbrQ0, L"MP3 VBR Q0 (qualita' massima)"},
+        {MF_STRING, EditorCommand::kExportMp3VbrQ1, L"MP3 VBR Q1"},
+        {MF_STRING, EditorCommand::kExportMp3VbrQ2, L"MP3 VBR Q2"},
+        {MF_STRING, EditorCommand::kExportMp3VbrQ3, L"MP3 VBR Q3"},
+        {MF_STRING, EditorCommand::kExportMp3VbrQ4, L"MP3 VBR Q4"},
+        {MF_STRING, EditorCommand::kExportMp3VbrQ5, L"MP3 VBR Q5"},
+        {MF_STRING, EditorCommand::kExportMp3VbrQ6, L"MP3 VBR Q6"},
+        {MF_STRING, EditorCommand::kExportMp3VbrQ7, L"MP3 VBR Q7"},
+        {MF_STRING, EditorCommand::kExportMp3VbrQ8, L"MP3 VBR Q8"},
+        {MF_STRING, EditorCommand::kExportMp3VbrQ9, L"MP3 VBR Q9 (qualita' minore)"}};
+    HMENU fileMenu = buildMenu(fileEntries, std::size(fileEntries));
+    AppendMenuW(fileMenu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(fileMenu, MF_POPUP,
+                reinterpret_cast<UINT_PTR>(buildMenu(exportEntries, std::size(exportEntries))),
+                L"Formato esportazione");
+    AppendMenuW(mainMenu_, MF_POPUP, reinterpret_cast<UINT_PTR>(fileMenu), L"File");
     AppendMenuW(mainMenu_, MF_POPUP,
                 reinterpret_cast<UINT_PTR>(buildMenu(projectEntries,
                                                      std::size(projectEntries))),
@@ -746,6 +1073,10 @@ void EditorWindow::createMenus() {
                 reinterpret_cast<UINT_PTR>(buildMenu(regionEntries,
                                                      std::size(regionEntries))),
                 L"Regione");
+    AppendMenuW(mainMenu_, MF_POPUP,
+                reinterpret_cast<UINT_PTR>(buildMenu(learningEntries,
+                                                     std::size(learningEntries))),
+                L"Apprendimento");
     AppendMenuW(mainMenu_, MF_POPUP,
                 reinterpret_cast<UINT_PTR>(buildMenu(viewEntries,
                                                      std::size(viewEntries))),
@@ -890,11 +1221,50 @@ int EditorWindow::runMessageLoop() {
 //  Messaggi della finestra
 // ---------------------------------------------------------------------------
 LRESULT EditorWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) {
+    // Messaggi di sola diagnosi per i test GUI: non modificano lo stato.
+    switch (message) {
+        case WM_APP + 301: return static_cast<LRESULT>(document_.regions().size());
+        case WM_APP + 302: {
+            const int index = static_cast<int>(wParam);
+            return index >= 0 && index < static_cast<int>(document_.regions().size())
+                ? static_cast<LRESULT>(document_.regions()[static_cast<size_t>(index)].startSample) : -1;
+        }
+        case WM_APP + 303: {
+            const int index = static_cast<int>(wParam);
+            return index >= 0 && index < static_cast<int>(document_.regions().size())
+                ? static_cast<LRESULT>(document_.regions()[static_cast<size_t>(index)].endSample) : -1;
+        }
+        case WM_APP + 304: {
+            const int index = static_cast<int>(wParam);
+            return index >= 0 && index < static_cast<int>(document_.regions().size()) &&
+                   document_.regions()[static_cast<size_t>(index)].enabled ? 1 : 0;
+        }
+        case WM_APP + 305: {
+            const int index = static_cast<int>(wParam);
+            return index >= 0 && index < static_cast<int>(document_.regions().size()) &&
+                   document_.regions()[static_cast<size_t>(index)].approved ? 1 : 0;
+        }
+        case WM_APP + 306: return static_cast<LRESULT>(view_.selectedRegion());
+        case WM_APP + 307: return static_cast<LRESULT>(document_.undoDepth());
+        case WM_APP + 308: return static_cast<LRESULT>(view_.visibleStartFrame());
+        case WM_APP + 309: return static_cast<LRESULT>(view_.visibleFrameCount());
+        case WM_APP + 310: return static_cast<LRESULT>(view_.selectionStart());
+        case WM_APP + 311: return static_cast<LRESULT>(view_.selectionEnd());
+        case WM_APP + 316: return view_.isDraggingRegion() ? 1 : 0;
+        case WM_APP + 317: return view_.dragMoved() ? 1 : 0;
+        case WM_APP + 312: return static_cast<LRESULT>(view_.playhead());
+        case WM_APP + 318: return followPlayhead_ ? 1 : 0;
+        default: break;
+    }
     switch (message) {
         case WM_CREATE:
             createChildren();
             createMenus();
             loadModelProfiles();
+            // I profili modello applicano i loro valori predefiniti: le
+            // impostazioni confermate dall'utente devono avere la precedenza
+            // e vanno ricaricate dopo, non prima, della loro inizializzazione.
+            loadDetectorSettings(detectorSettings_, nullptr);
             rebuildModelMenu();
             // La testina si aggiorna spesso, il rendering differito meno: sono
             // due cose diverse e due timer diversi.
@@ -968,7 +1338,13 @@ LRESULT EditorWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
         case WM_TIMER:
             if (wParam == kTimerPlayhead) {
                 if (player_.isPlaying()) {
-                    view_.setPlayhead(player_.position());
+                    const int64_t position = player_.position();
+                    view_.setPlayhead(position);
+                    if (followPlayhead_) {
+                        followAutoScroll_ = true;
+                        view_.ensureFrameVisible(position);
+                        followAutoScroll_ = false;
+                    }
                 }
                 return 0;
             }
@@ -1036,7 +1412,7 @@ LRESULT EditorWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
 //  Titolo e barra di stato
 // ---------------------------------------------------------------------------
 void EditorWindow::updateTitle() {
-    std::wstring titolo = L"BreathClick Studio 0.2.0-beta";
+    std::wstring titolo = L"BreathClick Studio 0.2.1-beta";
 
     if (document_.isLoaded()) {
         titolo += L" - ";
@@ -1182,9 +1558,18 @@ void EditorWindow::markDocumentChanged(bool rebuildPeaks) {
     hasPreview_ = false;
     documentDirty_ = true;
     projectDirty_ = true;
+    renderPending_ = true;
+    // Durante un drag di regione la vista viene ridisegnata a ogni movimento,
+    // ma non si ricostruiscono pannello, titolo, lista file e stato comandi:
+    // sono le operazioni che rendevano il trascinamento scattoso. Al rilascio
+    // del mouse arriva una notifica completa e lo stato viene riallineato.
+    if (view_.isDraggingRegion()) {
+        view_.invalidate();
+        updateStatusBar();
+        return;
+    }
     if (fileList_) refreshTrackStatus();
     refreshRegionPanel();
-    renderPending_ = true;
     view_.refreshDocument(rebuildPeaks);
     updateTitle();
     updateCommandState();
@@ -1265,6 +1650,9 @@ void EditorWindow::updateCommandState() {
     abilita(EditorCommand::kEditUndo, caricato && document_.canUndo());
     abilita(EditorCommand::kEditRedo, caricato && document_.canRedo());
     abilita(EditorCommand::kEditSelectAll, caricato);
+    CheckMenuItem(mainMenu_, static_cast<UINT>(EditorCommand::kViewFollowPlayhead),
+                  MF_BYCOMMAND | MF_ENABLED |
+                  (followPlayhead_ ? MF_CHECKED : MF_UNCHECKED));
     abilita(EditorCommand::kEditDeselect, selezione);
     abilita(EditorCommand::kEditDeleteSelection, selezione);
     abilita(EditorCommand::kEditCut, selezione);
@@ -1317,6 +1705,25 @@ void EditorWindow::onCommand(int commandId) {
         case EditorCommand::kFileSaveAs: commandSaveAs(); break;
         case EditorCommand::kFileExport: commandExport(); break;
         case EditorCommand::kFileExportDataset: commandExportDataset(); break;
+        case EditorCommand::kFileExportOptions: commandExportOptions(); break;
+        case EditorCommand::kExportFormatSame:
+        case EditorCommand::kExportFormatWav:
+        case EditorCommand::kExportMp3128:
+        case EditorCommand::kExportMp3192:
+        case EditorCommand::kExportMp3256:
+        case EditorCommand::kExportMp3320:
+        case EditorCommand::kExportMp3VbrQ0:
+        case EditorCommand::kExportMp3VbrQ1:
+        case EditorCommand::kExportMp3VbrQ2:
+        case EditorCommand::kExportMp3VbrQ3:
+        case EditorCommand::kExportMp3VbrQ4:
+        case EditorCommand::kExportMp3VbrQ5:
+        case EditorCommand::kExportMp3VbrQ6:
+        case EditorCommand::kExportMp3VbrQ7:
+        case EditorCommand::kExportMp3VbrQ8:
+        case EditorCommand::kExportMp3VbrQ9:
+            commandSetExportFormat(commandId);
+            break;
         case EditorCommand::kFileSaveSession: commandSaveSession(); break;
         case EditorCommand::kFileOpenSession: commandOpenSession(); break;
         case EditorCommand::kFileBatchFolder: commandBatchFolder(); break;
@@ -1337,6 +1744,22 @@ void EditorWindow::onCommand(int commandId) {
         case EditorCommand::kProjectNextFile: commandProjectNextFile(1); break;
         case EditorCommand::kGoToSelectedRegion: commandGoToSelectedRegion(); break;
         case EditorCommand::kViewVerticalReset: commandVerticalZoomReset(); break;
+        case EditorCommand::kViewFollowPlayhead: commandToggleFollowPlayhead(); break;
+        case EditorCommand::kLearningConfirmBreath:
+            commandLearningLabel(LearningLabel::BreathConfirmed); break;
+        case EditorCommand::kLearningFalsePositive:
+            commandLearningLabel(LearningLabel::FalsePositive); break;
+        case EditorCommand::kLearningMissedBreath:
+            commandLearningLabel(LearningLabel::MissedBreath); break;
+        case EditorCommand::kLearningEditorialExclusion:
+            commandLearningLabel(LearningLabel::EditorialExclusion); break;
+        case EditorCommand::kLearningUnverified:
+            commandLearningLabel(LearningLabel::Unverified); break;
+        case EditorCommand::kLearningTrain: commandTrainPersonalProfile(); break;
+        case EditorCommand::kLearningActivate: commandActivatePersonalProfile(!personalProfileActive_); break;
+        case EditorCommand::kLearningReset: commandActivatePersonalProfile(false); break;
+        case EditorCommand::kLearningStatus: commandLearningStatus(); break;
+        case EditorCommand::kViewGoPlayhead: commandGoToPlayhead(); break;
 
         // --- tracce -------------------------------------------------------
         case EditorCommand::kTrackClose: closeActiveTrack(); break;
@@ -1492,10 +1915,12 @@ std::string EditorWindow::askOpenPath() {
     dialogo.lStructSize = sizeof(dialogo);
     dialogo.hwndOwner = window_;
     dialogo.lpstrFilter =
-        L"Audio Wave (*.wav)\0*.wav\0Tutti i file (*.*)\0*.*\0";
+        L"Audio supportato (*.wav;*.mp3;*.flac)\0*.wav;*.mp3;*.flac\0"
+        L"Wave (*.wav)\0*.wav\0MP3 (*.mp3)\0*.mp3\0FLAC (*.flac)\0*.flac\0"
+        L"Tutti i file (*.*)\0*.*\0";
     dialogo.lpstrFile = percorso;
     dialogo.nMaxFile = MAX_PATH;
-    dialogo.lpstrTitle = L"Apri un file audio";
+    dialogo.lpstrTitle = L"Apri un file audio (WAV, MP3, FLAC)";
     dialogo.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY;
 
     if (!GetOpenFileNameW(&dialogo)) {
@@ -1530,6 +1955,45 @@ std::string EditorWindow::askSavePath(const char* defaultExtension) {
         return {};
     }
     return toUtf8(percorso);
+}
+
+std::string EditorWindow::askExportPath() {
+    const AudioFileInfo& source = document_.sourceInfo();
+    const bool mp3 = exportOptions_.format == ExportFormat::Mp3 ||
+                     (exportOptions_.format == ExportFormat::SameAsSource &&
+                      source.format == AudioFileFormat::Mp3);
+    const wchar_t* extension = mp3 ? L"mp3" : L"wav";
+    wchar_t percorso[MAX_PATH] = {};
+    OPENFILENAMEW dialogo = {};
+    dialogo.lStructSize = sizeof(dialogo);
+    dialogo.hwndOwner = window_;
+    dialogo.lpstrFilter = mp3
+        ? L"MP3 (*.mp3)\0*.mp3\0Wave (*.wav)\0*.wav\0Tutti i file (*.*)\0*.*\0"
+        : L"Wave (*.wav)\0*.wav\0MP3 (*.mp3)\0*.mp3\0Tutti i file (*.*)\0*.*\0";
+    dialogo.lpstrFile = percorso;
+    dialogo.nMaxFile = MAX_PATH;
+    dialogo.lpstrTitle = mp3 ? L"Esporta MP3 (nuova codifica lossy)" : L"Esporta WAV PCM";
+    dialogo.lpstrDefExt = extension;
+    dialogo.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY;
+    if (document_.isLoaded()) {
+        std::string stem = document_.displayName();
+        const size_t dot = stem.find_last_of('.');
+        if (dot != std::string::npos) stem = stem.substr(0, dot);
+        std::wstring suggested = toWide(stem) + L" - corretto." + extension;
+        wcsncpy_s(percorso, MAX_PATH, suggested.c_str(), _TRUNCATE);
+    }
+    if (!GetSaveFileNameW(&dialogo)) return {};
+    std::string path = toUtf8(percorso);
+    std::filesystem::path out = std::filesystem::u8path(path);
+    std::string current = out.extension().u8string();
+    std::transform(current.begin(), current.end(), current.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    const std::string wanted = mp3 ? ".mp3" : ".wav";
+    if (current != wanted) {
+        out.replace_extension(wanted);
+        path = out.u8string();
+    }
+    return path;
 }
 
 bool EditorWindow::loadFile(const std::string& path) {
@@ -1843,11 +2307,20 @@ void EditorWindow::commandOpen() {
 void EditorWindow::commandSaveAs() {
     if (!document_.isLoaded()) return;
 
-    const std::string percorso = askSavePath("wav");
+    const std::string percorso = askExportPath();
     if (percorso.empty()) return;
 
     std::string error;
-    if (!document_.save(percorso, WavFormat::Pcm24, editSettings_, &error)) {
+    const bool mp3 = exportOptions_.format == ExportFormat::Mp3 ||
+                     (exportOptions_.format == ExportFormat::SameAsSource &&
+                      document_.sourceInfo().format == AudioFileFormat::Mp3);
+    if (mp3) {
+        if (!exportActiveTrackTo(percorso, &error)) {
+            MessageBoxW(window_, toWide("Salvataggio non riuscito:\n\n" + error).c_str(),
+                        L"BreathClick", MB_OK | MB_ICONERROR);
+            return;
+        }
+    } else if (!document_.save(percorso, WavFormat::Pcm24, editSettings_, &error)) {
         MessageBoxW(window_, toWide("Salvataggio non riuscito:\n\n" + error).c_str(),
                     L"BreathClick", MB_OK | MB_ICONERROR);
         return;
@@ -1997,7 +2470,7 @@ bool EditorWindow::openSessionFile(const std::string& path) {
 
 void EditorWindow::commandBatchFolder() {
     std::string directory;
-    if (!chooseDirectory(window_, L"Cartella con registrazioni WAV da elaborare", directory)) {
+    if (!chooseDirectory(window_, L"Cartella con registrazioni WAV/MP3/FLAC da elaborare", directory)) {
         return;
     }
     studio::Settings settings;
@@ -2016,7 +2489,7 @@ void EditorWindow::commandBatchFolder() {
 void EditorWindow::commandBatchReviewed() {
     std::string inputDirectory;
     std::string plansDirectory;
-    if (!chooseDirectory(window_, L"Cartella con registrazioni WAV", inputDirectory)) return;
+    if (!chooseDirectory(window_, L"Cartella con registrazioni WAV/MP3/FLAC", inputDirectory)) return;
     if (!chooseDirectory(window_, L"Cartella con i piani .plan.json revisionati", plansDirectory)) return;
     const std::string outputDirectory = (std::filesystem::u8path(inputDirectory) /
                                          "breathclick_reviewed").u8string();
@@ -2307,12 +2780,60 @@ void EditorWindow::commandExportPlan() {
     setStatusMessage("piano versionato esportato in " + path);
 }
 
+void EditorWindow::commandExportOptions() {
+    const char* label = "stesso formato dell'originale";
+    switch (exportOptions_.format) {
+        case ExportFormat::Wav: label = "WAV PCM"; break;
+        case ExportFormat::Mp3: label = exportOptions_.mp3.vbr ? "MP3 VBR" : "MP3 CBR"; break;
+        default: break;
+    }
+    setStatusMessage(std::string("formato esportazione: ") + label);
+}
+
+void EditorWindow::commandSetExportFormat(int commandId) {
+    exportOptions_.format = ExportFormat::SameAsSource;
+    exportOptions_.mp3.vbr = false;
+    exportOptions_.mp3.bitrateKbps = 192;
+    exportOptions_.mp3.vbrQuality = 2;
+    std::string label = "stesso formato dell'originale";
+    switch (commandId) {
+        case EditorCommand::kExportFormatWav:
+            exportOptions_.format = ExportFormat::Wav;
+            label = "WAV PCM 24 bit";
+            break;
+        case EditorCommand::kExportMp3128:
+        case EditorCommand::kExportMp3192:
+        case EditorCommand::kExportMp3256:
+        case EditorCommand::kExportMp3320:
+            exportOptions_.format = ExportFormat::Mp3;
+            exportOptions_.mp3.vbr = false;
+            exportOptions_.mp3.bitrateKbps = commandId == EditorCommand::kExportMp3128 ? 128
+                : commandId == EditorCommand::kExportMp3192 ? 192
+                : commandId == EditorCommand::kExportMp3256 ? 256 : 320;
+            label = "MP3 CBR " + std::to_string(exportOptions_.mp3.bitrateKbps) + " kbps";
+            break;
+        default:
+            if (commandId >= EditorCommand::kExportMp3VbrQ0 &&
+                commandId <= EditorCommand::kExportMp3VbrQ9) {
+                exportOptions_.format = ExportFormat::Mp3;
+                exportOptions_.mp3.vbr = true;
+                exportOptions_.mp3.vbrQuality =
+                    commandId - EditorCommand::kExportMp3VbrQ0;
+                label = "MP3 VBR Q" + std::to_string(exportOptions_.mp3.vbrQuality);
+            }
+            break;
+    }
+    setStatusMessage("formato esportazione: " + label +
+                     (exportOptions_.format == ExportFormat::SameAsSource ? "" :
+                      " (MP3: nuova codifica lossy, non lossless)"));
+}
+
 void EditorWindow::commandApplyPreview() {
     if (!hasPreview_) {
         commandPreview();
         if (!hasPreview_) return;
     }
-    const std::string path = askSavePath("wav");
+    const std::string path = askExportPath();
     if (path.empty()) return;
     std::error_code pathError;
     const auto sourceAbs = std::filesystem::absolute(
@@ -2340,9 +2861,34 @@ void EditorWindow::commandApplyPreview() {
 
 void EditorWindow::commandDetectionSettings() {
     DetectorSettings copia = detectorSettings_;
-    if (showSettingsDialog(window_, copia)) {
+    DetectionPreviewContext preview;
+    if (document_.isLoaded()) {
+        preview.document = &document_;
+        const int64_t focus = view_.playhead();
+        const int64_t visible = view_.visibleFrameCount();
+        preview.window = choosePreviewWindow(document_, focus, visible);
+        preview.before = detectionsFromDocument(document_);
+        const AudioBuffer& audio = document_.audio();
+        const int channels = std::max(1, audio.channels);
+        const int64_t start = std::max<int64_t>(0, preview.window.startFrame);
+        const int64_t end = std::min<int64_t>(audio.frameCount(), preview.window.endFrame);
+        if (end > start) {
+            const size_t offset = static_cast<size_t>(start * channels);
+            const size_t count = static_cast<size_t>((end - start) * channels);
+            if (offset + count <= audio.samples.size()) {
+                auto samples = std::make_shared<std::vector<float>>(
+                    audio.samples.begin() + static_cast<std::ptrdiff_t>(offset),
+                    audio.samples.begin() + static_cast<std::ptrdiff_t>(offset + count));
+                preview.auditionSamples = samples;
+                preview.sampleRate = audio.sampleRate;
+                preview.channels = channels;
+            }
+        }
+    }
+    if (showSettingsDialog(window_, copia, preview.document ? &preview : nullptr)) {
         detectorSettings_ = copia;
-        setStatusMessage("impostazioni di rilevamento aggiornate");
+        saveDetectorSettings(detectorSettings_, nullptr);
+        setStatusMessage("impostazioni di rilevamento confermate e salvate");
     }
 }
 
@@ -2716,7 +3262,7 @@ void EditorWindow::commandShowShortcuts() {
 
 void EditorWindow::commandAbout() {
     MessageBoxW(window_,
-                L"BreathClick Studio 0.2.0-beta\n\n"
+                L"BreathClick Studio 0.2.1-beta\n\n"
                 L"Editor per la rimozione di respiri e click dal voice over.\n\n"
                 L"L'audio originale non viene mai modificato: le correzioni\n"
                 L"si applicano su una copia e ogni operazione e' annullabile.\n\n"
@@ -2929,6 +3475,154 @@ void EditorWindow::commandShortenRegions(float keepFraction) {
              "%d fiati accorciati al %d%% - il resto e' stato spostato indietro",
              count, static_cast<int>(keepFraction * 100.0f + 0.5f));
     setStatusMessage(buffer);
+}
+
+void EditorWindow::commandLearningLabel(LearningLabel label) {
+    std::vector<int> indices = view_.selectedRegions();
+    if (indices.empty() && view_.selectedRegion() >= 0) indices.push_back(view_.selectedRegion());
+    if (indices.empty()) {
+        setStatusMessage("selezionare almeno un evento da etichettare");
+        return;
+    }
+    if (label == LearningLabel::MissedBreath) {
+        bool hasManual = false;
+        for (int index : indices) {
+            if (index >= 0 && index < static_cast<int>(document_.regions().size()) &&
+                !document_.regions()[static_cast<size_t>(index)].fromDetection) {
+                hasManual = true;
+            }
+        }
+        if (!hasManual) {
+            setStatusMessage("per un respiro mancato aggiungere prima una regione manuale");
+            return;
+        }
+    }
+    document_.beginUndoGroup("Etichetta apprendimento");
+    for (int index : indices) {
+        if (index < 0 || index >= static_cast<int>(document_.regions().size())) continue;
+        EditRegion region = document_.regions()[static_cast<size_t>(index)];
+        region.learningLabel = learningLabelName(label);
+        switch (label) {
+            case LearningLabel::BreathConfirmed:
+            case LearningLabel::MissedBreath:
+                region.enabled = true;
+                region.approved = true;
+                region.trainingEligible = true;
+                region.decisionSource = "user";
+                break;
+            case LearningLabel::FalsePositive:
+                region.enabled = false;
+                region.approved = false;
+                region.trainingEligible = true;
+                region.decisionSource = "user";
+                break;
+            case LearningLabel::EditorialExclusion:
+                region.enabled = false;
+                region.approved = false;
+                region.trainingEligible = false;
+                region.decisionSource = "user";
+                break;
+            case LearningLabel::Unverified:
+            default:
+                region.learningLabel.clear();
+                region.trainingEligible = false;
+                break;
+        }
+        document_.updateRegion(index, region);
+        if (label == LearningLabel::BreathConfirmed || label == LearningLabel::MissedBreath) {
+            document_.recordCorrection(region.kind, region.startSample, region.endSample,
+                                       true, "training: " + region.learningLabel);
+        } else if (label == LearningLabel::FalsePositive) {
+            document_.recordCorrection(region.kind, region.startSample, region.endSample,
+                                       false, "training: false_positive");
+        }
+    }
+    document_.endUndoGroup();
+    view_.refreshDocument(false);
+    markDocumentChanged(false);
+    setStatusMessage(std::string("etichetta: ") + learningLabelName(label));
+}
+
+void EditorWindow::commandTrainPersonalProfile() {
+    std::vector<LearningExample> examples = collectLearningExamples(document_);
+    for (int i = 0; i < static_cast<int>(tracks_.size()); ++i) {
+        const AudioDocument* track = trackDocument(i);
+        if (!track || !track->isLoaded()) continue;
+        std::vector<LearningExample> more = collectLearningExamples(*track);
+        examples.insert(examples.end(), more.begin(), more.end());
+    }
+    std::string error;
+    PersonalProfile trained;
+    if (!trainPersonalProfile(examples, trained, &error)) {
+        MessageBoxW(window_, toWide("Profilo non creato:\n\n" + error).c_str(),
+                    L"Apprendimento dalle correzioni", MB_OK | MB_ICONINFORMATION);
+        setStatusMessage("profilo non creato: " + error);
+        return;
+    }
+    const std::string path = detectorSettingsDirectory() + "\\personal_profile.ini";
+    if (!savePersonalProfile(path, trained, &error)) {
+        MessageBoxW(window_, toWide("Profilo non salvato:\n\n" + error).c_str(),
+                    L"Apprendimento dalle correzioni", MB_OK | MB_ICONERROR);
+        return;
+    }
+    personalProfile_ = trained;
+    personalProfileActive_ = false;
+    wchar_t message[320] = {};
+    swprintf(message, 320,
+             L"Profilo personale creato e validato.\n\n"
+             L"Positivi: %d, negativi: %d, esempi di validazione: %d\n"
+             L"Accuratezza bilanciata: %.2f (generale %.2f)\n\n"
+             L"Il profilo NON modifica i pesi Respiro-en. Attivalo dal menu "
+             L"Apprendimento per applicarlo alle prossime analisi.",
+             trained.positives, trained.negatives, trained.validationExamples,
+             trained.validationBalancedAccuracy, trained.baselineBalancedAccuracy);
+    MessageBoxW(window_, message, L"Profilo personale creato",
+                MB_OK | MB_ICONINFORMATION);
+    setStatusMessage("profilo personale creato; attivalo dal menu Apprendimento");
+}
+
+void EditorWindow::commandActivatePersonalProfile(bool activate) {
+    if (activate && !personalProfile_.valid) {
+        const std::string path = detectorSettingsDirectory() + "\\personal_profile.ini";
+        std::string error;
+        if (!loadPersonalProfile(path, personalProfile_, &error)) {
+            MessageBoxW(window_, toWide("Nessun profilo personale valido:\n\n" + error).c_str(),
+                        L"Profilo personale", MB_OK | MB_ICONINFORMATION);
+            return;
+        }
+    }
+    personalProfileActive_ = activate && personalProfile_.valid;
+    setStatusMessage(personalProfileActive_ ? "profilo personale attivo"
+                                            : "profilo generale attivo");
+    updateCommandState();
+    updateStatusBar();
+}
+
+void EditorWindow::commandLearningStatus() {
+    if (!personalProfile_.valid) {
+        MessageBoxW(window_, L"Nessun profilo personale valido.\n\n"
+                              L"Le correzioni sono raccolte, ma il profilo viene creato "
+                              L"solo con esempi esplicitamente confermati da almeno due "
+                              L"registrazioni e con validazione indipendente.",
+                    L"Apprendimento dalle correzioni", MB_OK | MB_ICONINFORMATION);
+        return;
+    }
+    wchar_t message[512] = {};
+    swprintf(message, 512,
+             L"Profilo personale %s\n\n"
+             L"Creato: %hs\n"
+             L"Positivi: %d, negativi: %d\n"
+             L"Validazione: %d esempi, accuratezza bilanciata %.2f (generale %.2f)\n"
+             L"Soglia calibrata: %.2f\n\n"
+             L"Nota: questo e' un calibratore personale su score/feature DSP. "
+             L"I pesi ONNX di Respiro-en non vengono modificati.",
+             personalProfileActive_ ? L"ATTIVO" : L"non attivo",
+             personalProfile_.createdAt.c_str(), personalProfile_.positives,
+             personalProfile_.negatives, personalProfile_.validationExamples,
+             personalProfile_.validationBalancedAccuracy,
+             personalProfile_.baselineBalancedAccuracy, personalProfile_.threshold);
+    MessageBoxW(window_, message, L"Apprendimento dalle correzioni",
+                MB_OK | MB_ICONINFORMATION);
 }
 
 void EditorWindow::commandRegionAddAtSelection() {

@@ -41,7 +41,8 @@ size_t recordBytes(const std::vector<float>& samples) {
 // ===========================================================================
 bool AudioDocument::load(const std::string& path, std::string* error) {
     AudioBuffer loaded;
-    if (!readWav(path, loaded, error)) {
+    AudioFileInfo info;
+    if (!readAudio(path, loaded, &info, error)) {
         return false;
     }
 
@@ -58,6 +59,8 @@ bool AudioDocument::load(const std::string& path, std::string* error) {
     }
 
     sourcePath_ = path;
+    sourceInfo_ = info;
+    sourceInfo_.path = path;
     return true;
 }
 
@@ -69,6 +72,7 @@ bool AudioDocument::adopt(AudioBuffer buffer, const std::string& displayName) {
     buffer_ = std::move(buffer);
     displayName_ = displayName;
     sourcePath_.clear();
+    sourceInfo_ = {};
     loaded_ = true;
     modified_ = false;
 
@@ -124,6 +128,14 @@ AudioDocument::UndoRecord AudioDocument::captureState(const std::string& label) 
 }
 
 void AudioDocument::pushUndo(UndoRecord record) {
+    if (undoGroupActive_) {
+        if (!undoGroupChanged_) {
+            redoStack_.clear();
+            undoGroupChanged_ = true;
+        }
+        modified_ = true;
+        return;
+    }
     record.bytes = 0;
     for (const InverseStep& step : record.steps) {
         record.bytes += recordBytes(step.samples);
@@ -244,6 +256,44 @@ bool AudioDocument::applyHistoryStep(std::vector<UndoRecord>& from,
     to.push_back(std::move(reverse));
     modified_ = true;
     return true;
+}
+
+void AudioDocument::beginUndoGroup(const std::string& label) {
+    if (undoGroupActive_) return;
+    undoGroupBase_ = captureState(label);
+    undoGroupLabel_ = label;
+    undoGroupActive_ = true;
+    undoGroupChanged_ = false;
+}
+
+void AudioDocument::endUndoGroup() {
+    if (!undoGroupActive_) return;
+    const bool changed = undoGroupChanged_;
+    UndoRecord record = std::move(undoGroupBase_);
+    undoGroupActive_ = false;
+    undoGroupChanged_ = false;
+    undoGroupBase_ = {};
+    undoGroupLabel_.clear();
+    if (!changed) return;
+
+    record.bytes = 0;
+    for (const InverseStep& step : record.steps) record.bytes += recordBytes(step.samples);
+    undoStack_.push_back(std::move(record));
+    redoStack_.clear();
+    modified_ = true;
+}
+
+void AudioDocument::cancelUndoGroup() {
+    if (!undoGroupActive_) return;
+    regions_ = undoGroupBase_.regions;
+    fade_ = undoGroupBase_.fade;
+    masterGainDb_ = undoGroupBase_.masterGainDb;
+    undoGroupActive_ = false;
+    undoGroupChanged_ = false;
+    undoGroupBase_ = {};
+    undoGroupLabel_.clear();
+    rebuildFrameCount();
+    clampRegionsToBuffer();
 }
 
 bool AudioDocument::undo() { return applyHistoryStep(undoStack_, redoStack_); }
@@ -710,6 +760,100 @@ int AudioDocument::regionIndexNearEdge(int64_t sample, int64_t tolerance, int* e
 // ===========================================================================
 //  Fade e guadagno generale
 // ===========================================================================
+AudioDocument::ReconcileResult AudioDocument::reconcileRegions(
+    const std::vector<Detection>& detections,
+    const EditSettings& settings) {
+    ReconcileResult result;
+    if (!loaded_) return result;
+
+    beginUndoGroup("Riconcilia rilevamento");
+    std::vector<EditRegion> previous = regions_;
+    std::vector<char> newUsed(detections.size(), 0);
+    std::vector<EditRegion> next;
+    next.reserve(previous.size() + detections.size());
+
+    auto overlapping = [&](const EditRegion& region, size_t index) {
+        const Detection& detection = detections[index];
+        return region.kind == detection.kind &&
+               region.startSample < detection.endSample &&
+               detection.startSample < region.endSample;
+    };
+
+    for (const EditRegion& region : previous) {
+        std::vector<size_t> matches;
+        for (size_t i = 0; i < detections.size(); ++i) {
+            if (!newUsed[i] && overlapping(region, i)) matches.push_back(i);
+        }
+        const bool preserve = !region.fromDetection ||
+                              region.decisionSource == "user" ||
+                              !region.approved || !region.enabled ||
+                              region.applied || region.trainingEligible;
+        if (matches.size() > 1) {
+            // Non si sceglie a caso: si conserva la correzione e si segnala.
+            ++result.ambiguous;
+            next.push_back(region);
+            ++result.kept;
+            for (size_t i : matches) newUsed[i] = 1;
+            continue;
+        }
+        if (!matches.empty()) {
+            newUsed[matches.front()] = 1;
+            if (preserve) {
+                next.push_back(region);
+                ++result.kept;
+            } else {
+                // Un evento automatico gia' incluso mantiene le proprieta'
+                // dell'utente (modo/margine/fade) ma aggiorna lo score.
+                EditRegion updated = region;
+                updated.score = detections[matches.front()].peakScore;
+                next.push_back(updated);
+                ++result.kept;
+            }
+            continue;
+        }
+        if (preserve) {
+            next.push_back(region);
+            ++result.kept;
+        } else {
+            ++result.removed;
+        }
+    }
+
+    for (size_t i = 0; i < detections.size(); ++i) {
+        if (newUsed[i]) continue;
+        const Detection& detection = detections[i];
+        EditRegion region;
+        region.kind = detection.kind;
+        region.startSample = std::max<int64_t>(0, detection.startSample);
+        region.endSample = std::min<int64_t>(frameCount_, detection.endSample);
+        if (region.endSample <= region.startSample) continue;
+        region.reductionDb = detection.kind == DetectionKind::Breath
+                                 ? settings.breathReductionDb
+                                 : settings.clickReductionDb;
+        region.repair = detection.kind == DetectionKind::Click && settings.repairClicks;
+        region.enabled = true;
+        region.approved = true;
+        region.score = detection.peakScore;
+        region.fromDetection = true;
+        region.decisionSource = "automatic";
+        region.classification = detection.kind == DetectionKind::Breath ? "dsp" : "dsp";
+        region.trainingEligible = false;
+        region.editMode = 0;
+        region.fadeMs = settings.attackMs;
+        next.push_back(region);
+        ++result.added;
+    }
+
+    regions_ = std::move(next);
+    // La modifica e' gia' avvenuta direttamente: segnala al gruppo che c'e'
+    // qualcosa da annullare, senza aggiungere una seconda voce.
+    pushUndo(captureState("Riconcilia rilevamento"));
+    endUndoGroup();
+    clampRegionsToBuffer();
+    modified_ = true;
+    return result;
+}
+
 void AudioDocument::setFade(const FadeSettings& fade) {
     if (!loaded_) return;
     UndoRecord record = captureState("Fade");

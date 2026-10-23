@@ -100,6 +100,10 @@ public:
     void selectAllRegions();
     void clearRegionSelection();
     bool isRegionSelected(int index) const;
+    bool isDraggingRegion() const {
+        return dragMode_ == DragMode::MoveRegion || dragMode_ == DragMode::MoveEdge;
+    }
+    bool dragMoved() const { return dragMoved_; }
 
     // --- conversioni -------------------------------------------------------
     int64_t frameAtX(int x) const;
@@ -176,6 +180,7 @@ private:
     int64_t dragOriginalStart_ = 0;
     int64_t dragOriginalEnd_ = 0;
     bool dragMoved_ = false;
+    bool dragHistoryOpen_ = false;
 
     // Punto in cui e' iniziato il trascinamento di selezione.
     //
@@ -200,6 +205,12 @@ constexpr COLORREF kBreathSoft = RGB(120, 90, 40);
 constexpr COLORREF kClick = RGB(238, 88, 88);
 constexpr COLORREF kClickSoft = RGB(120, 52, 52);
 constexpr COLORREF kSelection = RGB(52, 92, 140);
+constexpr COLORREF kSelectionSingle = RGB(20, 88, 148);
+constexpr COLORREF kSelectionSingleSoft = RGB(14, 54, 92);
+constexpr COLORREF kSelectionEdge = RGB(110, 220, 255);
+constexpr COLORREF kSelectionMulti = RGB(76, 54, 132);
+constexpr COLORREF kSelectionMultiEdge = RGB(204, 168, 255);
+constexpr COLORREF kSelectionHandle = RGB(245, 250, 255);
 constexpr COLORREF kPlayhead = RGB(255, 240, 150);
 constexpr COLORREF kGainCurve = RGB(150, 240, 170);
 constexpr COLORREF kText = RGB(214, 220, 228);

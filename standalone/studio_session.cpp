@@ -164,7 +164,8 @@ bool saveSession(const std::string& path, const SessionData& session,
             << ", \"applied\": " << (r.applied ? "true" : "false")
             << ", \"decision_source\": \"" << escape(r.decisionSource) << "\""
             << ", \"classification\": \"" << escape(r.classification) << "\""
-            << ", \"training_eligible\": " << (r.trainingEligible ? "true" : "false") << "}";
+            << ", \"training_eligible\": " << (r.trainingEligible ? "true" : "false")
+            << ", \"learning_label\": \"" << escape(r.learningLabel) << "\"}";
         if (i + 1 < session.regions.size()) out << ",";
         out << "\n";
     }
@@ -263,6 +264,7 @@ bool loadSession(const std::string& path, SessionData* session,
         readString(object, "decision_source", region.decisionSource);
         readString(object, "classification", region.classification);
         readBool(object, "training_eligible", region.trainingEligible);
+        readString(object, "learning_label", region.learningLabel);
         session->regions.push_back(region);
     }
     session->events.clear();

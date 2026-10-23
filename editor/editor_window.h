@@ -27,6 +27,7 @@
 #include "audio_player.h"
 #include "core/detect/detection.h"
 #include "core/edit/audio_document.h"
+#include "core/learning/personal_profile.h"
 #include "core/model/model_profile.h"
 #include "studio_engine.h"
 #include "studio_project.h"
@@ -35,6 +36,20 @@
 #include "waveform_view.h"
 
 namespace bc {
+
+// Formato scelto per l'esportazione. Il valore predefinito e' "stesso
+// formato dell'originale": MP3 resta MP3, WAV resta WAV, FLAC viene salvato
+// in WAV PCM perche' non includiamo un encoder FLAC.
+enum class ExportFormat {
+    SameAsSource = 0,
+    Wav = 1,
+    Mp3 = 2
+};
+
+struct ExportOptions {
+    ExportFormat format = ExportFormat::SameAsSource;
+    Mp3EncodeSettings mp3;
+};
 
 class EditorWindow {
 public:
@@ -74,6 +89,8 @@ private:
     void commandOpen();
     void commandSaveAs();
     void commandExport();
+    void commandExportOptions();
+    void commandSetExportFormat(int commandId);
     void commandSaveSession();
     void commandOpenSession();
     // --- progetto multi-file -------------------------------------------------
@@ -93,6 +110,8 @@ private:
     void commandVerticalZoom(int step);
     void commandVerticalZoomReset();
     void commandGoToSelectedRegion();
+    void commandToggleFollowPlayhead();
+    void commandGoToPlayhead();
     void updateLegend();
     void createTooltips();
 
@@ -115,6 +134,10 @@ private:
     bool applySessionTo(AudioDocument* doc, const studio::SessionData& session) const;
     AudioDocument* trackDocument(int index);
     const AudioDocument* trackDocument(int index) const;
+    void commandLearningLabel(LearningLabel label);
+    void commandTrainPersonalProfile();
+    void commandActivatePersonalProfile(bool activate);
+    void commandLearningStatus();
     void commandBatchFolder();
     void commandBatchReviewed();
     void commandAttenuationSettings();
@@ -212,6 +235,7 @@ private:
 
     std::string askOpenPath();
     std::string askSavePath(const char* defaultExtension);
+    std::string askExportPath();
 
     // --- stato -------------------------------------------------------------
     HINSTANCE instance_ = nullptr;
@@ -237,6 +261,7 @@ private:
     HBRUSH backgroundBrush_ = nullptr;
 
     AudioDocument document_;
+    ExportOptions exportOptions_;
     WaveformView view_;
     AudioPlayer player_;
 
@@ -289,6 +314,10 @@ private:
     HWND tooltip_ = nullptr;
     double verticalZoom_ = 1.0;
     bool regionPanelUpdating_ = false;
+    bool followPlayhead_ = true;
+    bool followAutoScroll_ = false;
+    PersonalProfile personalProfile_;
+    bool personalProfileActive_ = false;
 
     std::string projectPath_;
     bool projectDirty_ = false;

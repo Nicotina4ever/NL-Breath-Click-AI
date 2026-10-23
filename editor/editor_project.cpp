@@ -99,31 +99,84 @@ std::string relativeToProject(const std::string& projectPath,
     return text;
 }
 
+bool exportAsMp3(const ExportOptions& options, const AudioFileInfo& source) {
+    if (options.format == ExportFormat::Mp3) return true;
+    if (options.format == ExportFormat::Wav) return false;
+    return source.format == AudioFileFormat::Mp3;
+}
+
+bool exportAsWav(const ExportOptions& options, const AudioFileInfo& source) {
+    return !exportAsMp3(options, source);
+}
+
+std::string exportExtension(const ExportOptions& options, const AudioFileInfo& source) {
+    return exportAsMp3(options, source) ? "mp3" : "wav";
+}
+
+WavFormat exportWavFormat(const ExportOptions& options, const AudioFileInfo& source) {
+    if (options.format == ExportFormat::Wav) return WavFormat::Pcm24;
+    if (source.isFloat || source.bitsPerSample == 32) return WavFormat::Float32;
+    if (source.bitsPerSample <= 16) return WavFormat::Pcm16;
+    return WavFormat::Pcm24;
+}
+
+Mp3EncodeSettings exportMp3Settings(const ExportOptions& options, const AudioFileInfo& source) {
+    Mp3EncodeSettings settings = options.mp3;
+    if (options.format == ExportFormat::SameAsSource && source.format == AudioFileFormat::Mp3) {
+        if (source.mp3Vbr) {
+            settings.vbr = true;
+            settings.vbrQuality = source.mp3VbrQuality >= 0
+                ? source.mp3VbrQuality : 2;
+        } else if (source.mp3BitrateKbps == 128 || source.mp3BitrateKbps == 192 ||
+                   source.mp3BitrateKbps == 256 || source.mp3BitrateKbps == 320) {
+            settings.vbr = false;
+            settings.bitrateKbps = source.mp3BitrateKbps;
+        }
+    }
+    return settings;
+}
+
 std::string uniqueOutputPath(const std::filesystem::path& directory,
-                             const std::string& stem) {
+                             const std::string& stem, const std::string& extension) {
     std::error_code ec;
     std::filesystem::create_directories(directory, ec);
     const std::string base = stem.empty() ? "audio" : stem;
-    std::filesystem::path candidate = directory / (base + "_breathclick.wav");
+    std::filesystem::path candidate = directory / (base + "_breathclick." + extension);
     int index = 2;
     while (std::filesystem::exists(candidate, ec)) {
-        candidate = directory / (base + "_breathclick_" + std::to_string(index) + ".wav");
+        candidate = directory / (base + "_breathclick_" + std::to_string(index) + "." + extension);
         ++index;
         if (index > 9999) break;
     }
     return candidate.u8string();
 }
 
-bool writeWavAtomic(const std::string& sourcePath, const std::string& outputPath,
-                    const AudioBuffer& audio, WavFormat format,
-                    std::string* error) {
+bool writeExportAtomic(const std::string& sourcePath, const std::string& outputPath,
+                       const AudioBuffer& audio, const ExportOptions& options,
+                       const AudioFileInfo& sourceInfo, std::string* error) {
     const std::filesystem::path target = std::filesystem::u8path(outputPath);
     std::filesystem::path temp = target;
     temp += ".part-" + std::to_string(static_cast<unsigned long long>(
         std::chrono::steady_clock::now().time_since_epoch().count()));
-    if (!studio::writeWavWithMetadata(sourcePath, temp.u8string(), audio, format, error)) {
+
+    bool written = false;
+    std::string writeError;
+    if (exportAsMp3(options, sourceInfo)) {
+        AudioTags tags = sourceInfo.tags;
+        if (tags.count("title") == 0) {
+            tags["title"] = std::filesystem::u8path(sourcePath).stem().u8string();
+        }
+        written = writeMp3(temp.u8string(), audio, exportMp3Settings(options, sourceInfo),
+                           tags, nullptr, &writeError);
+    } else {
+        written = studio::writeWavWithMetadata(sourcePath, temp.u8string(), audio,
+                                               exportWavFormat(options, sourceInfo),
+                                               &writeError, nullptr);
+    }
+    if (!written) {
         std::error_code ec;
         std::filesystem::remove(temp, ec);
+        if (error) *error = writeError;
         return false;
     }
 #ifdef _WIN32
@@ -243,6 +296,10 @@ std::string EditorWindow::globalEditSummary(bool allFiles) const {
         addDocument(document_);
     }
 
+    bool outputMp3 = exportOptions_.format == ExportFormat::Mp3;
+    bool sourceMp3 = document_.sourceInfo().format == AudioFileFormat::Mp3;
+    bool sourceFlac = document_.sourceInfo().format == AudioFileFormat::Flac;
+    if (exportOptions_.format == ExportFormat::SameAsSource) outputMp3 = sourceMp3;
     std::ostringstream out;
     out << "Riepilogo prima dell'esportazione\n\n"
         << "File: " << files << "\n"
@@ -252,8 +309,22 @@ std::string EditorWindow::globalEditSummary(bool allFiles) const {
         << "Aggiunti manualmente: " << manual << "\n"
         << "Interventi che accorciano: " << timeEvents << "\n"
         << "Durata tagliata stimata: " << std::fixed << std::setprecision(2)
-        << removedSeconds << " s"
-        << "\n\nGli eventi automatici sono proposte incluse, non etichette di training.\n"
+        << removedSeconds << " s\n"
+        << "Formato di uscita: "
+        << (outputMp3 ? "MP3" : "WAV PCM")
+        << (exportOptions_.format == ExportFormat::SameAsSource
+                ? " (stesso formato dell'originale)"
+                : " (scelta esplicita)")
+        << "\n";
+    if (sourceFlac && !outputMp3 && exportOptions_.format == ExportFormat::SameAsSource) {
+        out << "Nota: FLAC e' importato in PCM; l'esportazione FLAC non e' inclusa, "
+               "quindi il risultato e' WAV PCM.\n";
+    }
+    if (outputMp3) {
+        out << "Attenzione: l'esportazione MP3 e' una nuova codifica lossy, "
+               "non lossless; i dettagli persi non sono recuperabili.\n";
+    }
+    out << "\nGli eventi automatici sono proposte incluse, non etichette di training.\n"
         << "Procedere con l'esportazione?";
     return out.str();
 }
@@ -590,7 +661,7 @@ void EditorWindow::saveRecovery() {
 
 void EditorWindow::commandOpenFolder() {
     std::string directory;
-    if (!chooseDirectory(window_, L"Cartella con registrazioni WAV", directory)) return;
+    if (!chooseDirectory(window_, L"Cartella con registrazioni WAV/MP3/FLAC", directory)) return;
     std::vector<std::filesystem::path> files;
     std::error_code ec;
     const auto root = std::filesystem::u8path(directory);
@@ -606,13 +677,13 @@ void EditorWindow::commandOpenFolder() {
             }
             continue;
         }
-        if (it->is_regular_file(ec) && lowerExtension(it->path()) == ".wav") {
+        if (it->is_regular_file(ec) && isSupportedAudioPath(it->path().u8string())) {
             files.push_back(it->path());
         }
     }
     std::sort(files.begin(), files.end());
     if (files.empty()) {
-        MessageBoxW(window_, L"Nessun file WAV trovato nella cartella.",
+        MessageBoxW(window_, L"Nessun file WAV, MP3 o FLAC trovato nella cartella.",
                     L"BreathClick Studio", MB_OK | MB_ICONINFORMATION);
         return;
     }
@@ -712,7 +783,7 @@ bool EditorWindow::analyzeActiveTrack(bool interactive, std::string* error) {
         return false;
     }
     if (document_.sourcePath().empty()) {
-        if (error) *error = "analisi disponibile solo su un WAV aperto da disco";
+        if (error) *error = "analisi disponibile solo su un file audio aperto da disco (WAV, MP3 o FLAC)";
         if (interactive) setStatusMessage(*error);
         return false;
     }
@@ -743,28 +814,38 @@ bool EditorWindow::analyzeActiveTrack(bool interactive, std::string* error) {
         return false;
     }
 
-    document_.clearRegions();
+    // Riconciliazione: una nuova analisi non deve cancellare le correzioni
+    // manuali, le esclusioni e le label verificate. Gli eventi automatici non
+    // piu' rilevati vengono rimossi, quelli nuovi aggiunti; le sovrapposizioni
+    // ambigue restano intatte e vengono conteggiate.
+    std::vector<Detection> detections;
+    detections.reserve(analysis.events.size());
+    int profileRejected = 0;
     for (const studio::Event& event : analysis.events) {
-        EditRegion region;
-        region.kind = DetectionKind::Breath;
-        region.startSample = event.startSample;
-        region.endSample = event.endSample;
-        region.reductionDb = editSettings_.breathReductionDb;
-        // Le proposte automatiche entrano nel piano per impostazione
-        // predefinita: l'utente corregge solo le eccezioni. `approved` resta
-        // il flag di inclusione per compatibilita' con il motore; NON e' una
-        // conferma umana e non rende l'evento una label di training.
-        region.enabled = true;
-        region.approved = true;
-        region.score = event.score;
-        region.fromDetection = true;
-        region.editMode = defaultEditMode_;
-        region.keepFraction = 0.5;
-        region.fadeMs = editFadeMs_;
-        region.decisionSource = "automatic";
-        region.classification = event.classification.empty() ? event.source : event.classification;
-        region.trainingEligible = false;
-        document_.addRegion(region);
+        if (personalProfileActive_ && personalProfile_.valid) {
+            const LearningFeatures features = extractLearningFeatures(
+                document_.audio(), event.startSample, event.endSample, event.score);
+            if (!personalProfile_.accepts(features)) {
+                ++profileRejected;
+                continue;
+            }
+        }
+        Detection detection;
+        detection.kind = DetectionKind::Breath;
+        detection.startSample = event.startSample;
+        detection.endSample = event.endSample;
+        detection.peakScore = event.score;
+        detections.push_back(detection);
+    }
+    const AudioDocument::ReconcileResult reconciled =
+        document_.reconcileRegions(detections, editSettings_);
+    if (profileRejected > 0) {
+        setStatusMessage("profilo personale: " + std::to_string(profileRejected) +
+                         " proposte filtrate");
+    }
+    if (reconciled.ambiguous > 0) {
+        setStatusMessage(std::to_string(reconciled.ambiguous) +
+                         " sovrapposizioni ambigue conservate senza sovrascrivere");
     }
     if (activeTrack_ >= 0) {
         if (activeTrack_ < static_cast<int>(trackAnalyzed_.size())) {
@@ -794,11 +875,8 @@ bool EditorWindow::exportActiveTrackTo(const std::string& outputPath, std::strin
     if (!buildEditPlan(&plan, error)) return false;
     studio::EditResult result;
     if (!studio::applyEditPlan(document_.audio(), plan, &result, error)) return false;
-    WavInfo info;
-    if (!probeWav(document_.sourcePath(), info, error)) return false;
-    const WavFormat format = info.isFloat ? WavFormat::Float32
-                              : (info.bitsPerSample <= 16 ? WavFormat::Pcm16 : WavFormat::Pcm24);
-    if (!writeWavAtomic(document_.sourcePath(), outputPath, result.audio, format, error)) {
+    if (!writeExportAtomic(document_.sourcePath(), outputPath, result.audio,
+                           exportOptions_, document_.sourceInfo(), error)) {
         return false;
     }
     std::string reportError;
@@ -896,7 +974,8 @@ int EditorWindow::exportAllTo(const std::string& outputDirectory, bool showSumma
         pumpMessages();
         const std::string source = document_.sourcePath();
         const std::string stem = std::filesystem::u8path(source).stem().u8string();
-        const std::string target = uniqueOutputPath(out, stem);
+        const std::string target = uniqueOutputPath(
+            out, stem, exportExtension(exportOptions_, document_.sourceInfo()));
         std::string error;
         if (exportActiveTrackTo(target, &error)) {
             ++exported;

@@ -424,6 +424,21 @@ void EditorWindow::commandVerticalZoom(int step) {
                      std::to_string(static_cast<int>(levels[index])) + "x");
 }
 
+void EditorWindow::commandToggleFollowPlayhead() {
+    followPlayhead_ = !followPlayhead_;
+    setStatusMessage(followPlayhead_ ? "segui cursore attivo" : "segui cursore disattivato");
+    updateCommandState();
+    updateStatusBar();
+}
+
+void EditorWindow::commandGoToPlayhead() {
+    if (!document_.isLoaded()) return;
+    followAutoScroll_ = true;
+    view_.ensureFrameVisible(view_.playhead());
+    followAutoScroll_ = false;
+    setStatusMessage("vista riportata sulla posizione di riproduzione");
+}
+
 void EditorWindow::commandGoToSelectedRegion() {
     const int index = view_.selectedRegion();
     if (index < 0 || index >= static_cast<int>(document_.regions().size())) {

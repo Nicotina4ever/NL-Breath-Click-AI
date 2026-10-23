@@ -25,6 +25,23 @@ enum Id : int {
     kFileOpenInTrack = 1005,
     // Esporta le correzioni come dati di addestramento.
     kFileExportDataset = 1006,
+    kFileExportOptions = 1011,
+    kExportFormatSame = 1060,
+    kExportFormatWav,
+    kExportMp3128,
+    kExportMp3192,
+    kExportMp3256,
+    kExportMp3320,
+    kExportMp3VbrQ0,
+    kExportMp3VbrQ1,
+    kExportMp3VbrQ2,
+    kExportMp3VbrQ3,
+    kExportMp3VbrQ4,
+    kExportMp3VbrQ5,
+    kExportMp3VbrQ6,
+    kExportMp3VbrQ7,
+    kExportMp3VbrQ8,
+    kExportMp3VbrQ9,
     // Sessione BreathClick Studio.
     kFileSaveSession = 1007,
     kFileOpenSession = 1008,
@@ -53,6 +70,17 @@ enum Id : int {
 
     // Navigazione/zoom verticale.
     kViewVerticalReset = 2330,
+    kLearningConfirmBreath = 2400,
+    kLearningFalsePositive,
+    kLearningMissedBreath,
+    kLearningEditorialExclusion,
+    kLearningUnverified,
+    kLearningTrain,
+    kLearningActivate,
+    kLearningReset,
+    kLearningStatus,
+    kViewFollowPlayhead = 2331,
+    kViewGoPlayhead = 2332,
     kGoToSelectedRegion,
 
     // -------------------------------------------------------------------

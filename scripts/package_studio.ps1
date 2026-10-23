@@ -3,7 +3,7 @@
 # Never deletes sources, models, WAV files or the previous ZIP.
 [CmdletBinding()]
 param(
-    [string]$Version = '0.2.0-beta',
+    [string]$Version = '0.2.1-beta',
     [string]$RuntimeDirectory = ''
 )
 $ErrorActionPreference = 'Stop'
@@ -16,6 +16,7 @@ $backupRoot = Join-Path (Split-Path $root -Parent) '_backup'
 $required = @(
     (Join-Path $build 'bc_studio.exe'),
     (Join-Path $build 'bc_studio_cli.exe'),
+    (Join-Path $build 'libmp3lame.dll'),
     (Join-Path $root 'third_party\onnxruntime\onnxruntime.dll'),
     (Join-Path $root 'models\generale\respiro-en-dinamico.onnx'),
     (Join-Path $root 'models\generale\respiro-en-dinamico.onnx.data'),
@@ -25,6 +26,7 @@ $required = @(
     (Join-Path $root 'packaging\GUIDA_STUDIO.md'),
     (Join-Path $root 'packaging\LEGGIMI_AVVIO.txt'),
     (Join-Path $root 'packaging\BETA_TEST_PROTOCOL.md'),
+    (Join-Path $root 'docs\RELEASE_0.2.1-beta.md'),
     (Join-Path $root 'THIRD_PARTY_NOTICES.md'),
     (Join-Path $root 'LICENSES\ONNX-Runtime-MIT.txt'),
     (Join-Path $root 'LICENSES\Respiro-en-MIT.txt'),
@@ -46,6 +48,7 @@ New-Item -ItemType Directory -Force -Path (Join-Path $stage 'LICENSES') | Out-Nu
 
 Copy-Item (Join-Path $build 'bc_studio.exe') $stage
 Copy-Item (Join-Path $build 'bc_studio_cli.exe') $stage
+Copy-Item (Join-Path $build 'libmp3lame.dll') $stage
 Copy-Item (Join-Path $root 'third_party\onnxruntime\onnxruntime.dll') $stage
 foreach ($name in @('respiro-en-dinamico.onnx', 'respiro-en-dinamico.onnx.data',
                     'manifest_respiro-en.json', 'ATTRIBUZIONE.txt')) {
@@ -56,9 +59,10 @@ Copy-Item (Join-Path $root 'packaging\README.md') (Join-Path $stage 'README.md')
 Copy-Item (Join-Path $root 'packaging\GUIDA_STUDIO.md') (Join-Path $stage 'GUIDA_STUDIO.md') -Force
 Copy-Item (Join-Path $root 'packaging\LEGGIMI_AVVIO.txt') (Join-Path $stage 'LEGGIMI_AVVIO.txt') -Force
 Copy-Item (Join-Path $root 'packaging\BETA_TEST_PROTOCOL.md') (Join-Path $stage 'BETA_TEST_PROTOCOL.md') -Force
+Copy-Item (Join-Path $root 'docs\RELEASE_0.2.1-beta.md') (Join-Path $stage 'CHANGELOG.md') -Force
 Copy-Item (Join-Path $root 'THIRD_PARTY_NOTICES.md') $stage -Force
 Copy-Item (Join-Path $root 'LICENSES\*') (Join-Path $stage 'LICENSES') -Recurse -Force
-"BreathClick Studio $Version" | Set-Content (Join-Path $stage 'VERSION.txt') -Encoding UTF8
+"BreathClick Studio $Version (selezione/Undo, anteprima, apprendimento, WAV+MP3+FLAC, LAME MP3 export)" | Set-Content (Join-Path $stage 'VERSION.txt') -Encoding UTF8
 
 # Microsoft VC++ runtime: copy from the installed redistributable.
 $runtimeCandidates = @()
@@ -116,9 +120,13 @@ Release candidate per Windows x64.
 ZIP: $(Split-Path $zip -Leaf)
 SHA-256: $hash
 
-Contenuto: applicazione GUI, CLI, runtime ONNX/VC++, modello Respiro-en,
-README, guida, protocollo beta e licenze.
+Contenuto: applicazione GUI, CLI, libmp3lame.dll (encoder MP3 opzionale),
+runtime ONNX/VC++, modello Respiro-en, README, guida, protocollo beta e licenze.
+Importazione WAV/MP3/FLAC; esportazione WAV o MP3 (Stesso formato/WAV/MP3).
 Nessuna dipendenza da Python, REAPER, build/ o dal workspace di sviluppo.
 "@ | Set-Content (Join-Path $root 'dist\README_RELEASE.txt') -Encoding UTF8
 Write-Host "Pacchetto: $zip"
 Write-Host "SHA-256:  $hash"
+
+# Verifica statica della distribuzione: file obbligatori e dipendenze PE.
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'scripts\verify_release.ps1') -ZipPath $zip -StaticOnly

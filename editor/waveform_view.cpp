@@ -594,21 +594,28 @@ void WaveformView::drawRegions(HDC dc, const RECT& area) {
     if (!document_ || !document_->isLoaded()) return;
 
     const std::vector<EditRegion>& regions = document_->regions();
-    const double sampleRate = static_cast<double>(document_->sampleRate());
+    const int selectionCount = static_cast<int>(selectedRegions_.size());
 
-    for (size_t i = 0; i < regions.size(); ++i) {
-        const EditRegion& region = regions[i];
+    // Le regioni selezionate si disegnano DOPO le altre: se restassero sotto,
+    // il riempimento della regione coprirebbe la selezione (il difetto visto
+    // nell'uso reale). Due passate, non un colore leggermente diverso.
+    auto drawOne = [&](size_t index, bool selected) {
+        const EditRegion& region = regions[index];
         const int x1 = xAtFrame(region.startSample);
         const int x2 = xAtFrame(region.endSample);
-        if (x2 < area.left - 2 || x1 > area.right + 2) continue;
+        if (x2 < area.left - 2 || x1 > area.right + 2) return;
 
-        const int left = std::max(static_cast<int>(area.left), x1);
-        const int right = std::min(static_cast<int>(area.right), std::max(x2, x1 + 1));
-        if (right <= left) continue;
+        int left = std::max(static_cast<int>(area.left), x1);
+        int right = std::min(static_cast<int>(area.right), std::max(x2, x1 + 1));
+        if (right <= left) {
+            if (!selected) return;
+            right = std::min(static_cast<int>(area.right), left + 2);
+            if (right <= left) return;
+        }
 
         const bool isBreath = region.kind == DetectionKind::Breath;
-        const bool selected = isRegionSelected(static_cast<int>(i));
         const bool isIncluded = region.enabled && region.approved;
+        const bool multi = selected && selectionCount > 1;
 
         COLORREF fillColor = isBreath ? EditorColors::kBreathSoft : EditorColors::kClickSoft;
         COLORREF edgeColor = isBreath ? EditorColors::kBreath : EditorColors::kClick;
@@ -619,64 +626,96 @@ void WaveformView::drawRegions(HDC dc, const RECT& area) {
             fillColor = RGB(58, 62, 70);
             edgeColor = RGB(150, 156, 168);
         }
+        if (selected) {
+            fillColor = multi ? EditorColors::kSelectionMulti : EditorColors::kSelectionSingle;
+            edgeColor = multi ? EditorColors::kSelectionMultiEdge : EditorColors::kSelectionEdge;
+        }
 
         RECT rect = {left, area.top, right, area.bottom};
         HBRUSH brush = CreateSolidBrush(fillColor);
         FillRect(dc, &rect, brush);
         DeleteObject(brush);
 
-        // Il bordo superiore distingue respiro (giallo) da click (rosso) e
-        // porta il segno di inclusione/esclusione: non solo il colore.
-        RECT topBand = {left, area.top, right, area.top + (selected ? 4 : 2)};
+        // Banda superiore di stato: respiro/click e incluso/escluso restano
+        // leggibili anche su waveform molto fitte.
+        RECT topBand = {left, area.top, right, area.top + (selected ? 5 : 2)};
         brush = CreateSolidBrush(edgeColor);
         FillRect(dc, &topBand, brush);
         DeleteObject(brush);
 
-        const int edgeWidth = selected ? 2 : 1;
+        const int edgeWidth = selected ? 3 : 1;
         RECT leftEdge = {left, area.top, left + edgeWidth, area.bottom};
-        RECT rightEdge = {right - edgeWidth, area.top, right, area.bottom};
+        RECT rightEdge = {std::max(left, right - edgeWidth), area.top, right, area.bottom};
         brush = CreateSolidBrush(edgeColor);
         FillRect(dc, &leftEdge, brush);
         FillRect(dc, &rightEdge, brush);
         DeleteObject(brush);
 
-        // Cornice bianca per la selezione: distinguibile anche senza colore.
         if (selected) {
-            HPEN selectionPen = CreatePen(PS_SOLID, 1, RGB(245, 248, 252));
-            HPEN oldSelectionPen = static_cast<HPEN>(SelectObject(dc, selectionPen));
+            // Cornice esterna luminosa (2 px) e maniglie: distinguibile anche
+            // senza colore e su monitor a DPI alto.
+            HPEN outerPen = CreatePen(PS_SOLID, 2, RGB(250, 253, 255));
+            HPEN oldPen = static_cast<HPEN>(SelectObject(dc, outerPen));
             HBRUSH hollow = static_cast<HBRUSH>(GetStockObject(NULL_BRUSH));
             HBRUSH oldBrush = static_cast<HBRUSH>(SelectObject(dc, hollow));
-            Rectangle(dc, left - 1, area.top, right + 1, area.bottom - 1);
+            Rectangle(dc, left - 2, area.top, right + 2, area.bottom - 1);
             SelectObject(dc, oldBrush);
-            SelectObject(dc, oldSelectionPen);
-            DeleteObject(selectionPen);
+            SelectObject(dc, oldPen);
+            DeleteObject(outerPen);
+
+            const int handleW = 7;
+            const int handleH = 14;
+            RECT leftHandle = {left - handleW / 2, area.top + 1,
+                               left + handleW / 2, area.top + 1 + handleH};
+            RECT rightHandle = {right - handleW / 2, area.top + 1,
+                                right + handleW / 2, area.top + 1 + handleH};
+            RECT leftHandleBottom = {left - handleW / 2, area.bottom - handleH - 1,
+                                     left + handleW / 2, area.bottom - 1};
+            RECT rightHandleBottom = {right - handleW / 2, area.bottom - handleH - 1,
+                                      right + handleW / 2, area.bottom - 1};
+            HBRUSH handleBrush = CreateSolidBrush(EditorColors::kSelectionHandle);
+            FillRect(dc, &leftHandle, handleBrush);
+            FillRect(dc, &rightHandle, handleBrush);
+            FillRect(dc, &leftHandleBottom, handleBrush);
+            FillRect(dc, &rightHandleBottom, handleBrush);
+            DeleteObject(handleBrush);
+            SetBkMode(dc, TRANSPARENT);
+            SetTextColor(dc, RGB(10, 16, 22));
+            SelectObject(dc, tinyFont_);
+            const wchar_t* handleMark = multi ? L"+" : L"↔";
+            TextOutW(dc, left + 3, area.top + 7, handleMark, 1);
         }
 
-        // Etichetta con stato, ma solo se c'e' spazio per leggerla. Le
-        // regioni corte restano comunque leggibili nel pannello contestuale.
+        // Stato Incluso/Escluso sempre esplicito, non affidato al solo colore.
         if (right - left >= 34) {
             SetBkMode(dc, TRANSPARENT);
-            SetTextColor(dc, RGB(16, 18, 22));
+            SetTextColor(dc, selected ? RGB(6, 12, 18) : RGB(16, 18, 22));
             SelectObject(dc, tinyFont_);
-
-            wchar_t label[64] = {};
+            wchar_t label[96] = {};
             const bool repaired = region.kind == DetectionKind::Click && region.repair;
-            if (repaired) {
-                swprintf(label, 64, L"click riparato");
-            } else if (!isIncluded) {
-                swprintf(label, 64, L"X escluso");
+            const wchar_t* state = !isIncluded ? L"ESCLUSO" : L"INCLUSO";
+            if (selected) {
+                swprintf(label, 96, multi ? L"SEL %s" : L"SELEZIONATO %s", state);
+            } else if (repaired) {
+                swprintf(label, 96, L"click riparato");
             } else if (region.applied) {
-                swprintf(label, 64, L"OK applicato");
+                swprintf(label, 96, L"OK applicato");
             } else if (region.trainingEligible) {
-                swprintf(label, 64, L"OK confermato");
+                swprintf(label, 96, L"OK confermato");
             } else if (!region.fromDetection) {
-                swprintf(label, 64, L"OK manuale");
+                swprintf(label, 96, L"OK manuale");
             } else {
-                swprintf(label, 64, L"OK incluso");
+                swprintf(label, 96, L"OK incluso");
             }
-            TextOutW(dc, left + 4, area.top + 6, label, static_cast<int>(wcslen(label)));
+            TextOutW(dc, left + 4, area.top + 7, label, static_cast<int>(wcslen(label)));
         }
-        (void)sampleRate;
+    };
+
+    for (size_t i = 0; i < regions.size(); ++i) {
+        if (!isRegionSelected(static_cast<int>(i))) drawOne(i, false);
+    }
+    for (size_t i = 0; i < regions.size(); ++i) {
+        if (isRegionSelected(static_cast<int>(i))) drawOne(i, true);
     }
 }
 
@@ -772,7 +811,10 @@ void WaveformView::beginDrag(int x, int y) {
         dragRegion_ = edgeIndex;
         dragEdge_ = edge;
         setSelectedRegion(edgeIndex);
+        document_->beginUndoGroup(edge < 0 ? "Modifica inizio regione" : "Modifica fine regione");
+        dragHistoryOpen_ = true;
         if (onRegionSelected) onRegionSelected(edgeIndex);
+        invalidate();
         return;
     }
 
@@ -791,6 +833,8 @@ void WaveformView::beginDrag(int x, int y) {
         dragOriginalStart_ = document_->regions()[static_cast<size_t>(insideIndex)].startSample;
         dragOriginalEnd_ = document_->regions()[static_cast<size_t>(insideIndex)].endSample;
         dragGrabOffset_ = frame - dragOriginalStart_;
+        document_->beginUndoGroup("Sposta regione");
+        dragHistoryOpen_ = true;
         if (onRegionSelected) onRegionSelected(insideIndex);
         invalidate();
         return;
@@ -881,14 +925,28 @@ void WaveformView::updateDrag(int x, int y) {
 }
 
 void WaveformView::endDrag() {
-    if (dragMode_ == DragMode::Playhead && onCursorMoved) {
+    const DragMode finishedMode = dragMode_;
+    const int finishedRegion = dragRegion_;
+    const bool moved = dragMoved_;
+    if (finishedMode == DragMode::Playhead && onCursorMoved) {
         onCursorMoved(playheadFrame_);
     }
+    if (dragHistoryOpen_ && document_) {
+        document_->endUndoGroup();
+    }
+    dragHistoryOpen_ = false;
     dragMode_ = DragMode::None;
     dragRegion_ = -1;
     dragMoved_ = false;
     refreshGainCurve();
     invalidate();
+    // Solo al rilascio del mouse si notifica la fine dell'editing: durante il
+    // trascinamento la GUI non deve ricostruire cronologia e pannelli a ogni
+    // pixel. Il documento ha gia' registrato una sola voce di Undo.
+    if (moved && (finishedMode == DragMode::MoveRegion || finishedMode == DragMode::MoveEdge) &&
+        onRegionChanged && finishedRegion >= 0) {
+        onRegionChanged(finishedRegion);
+    }
 }
 
 LRESULT WaveformView::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) {
@@ -910,6 +968,11 @@ LRESULT WaveformView::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
             return static_cast<LRESULT>(xAtFrame(static_cast<int64_t>(wParam)));
         case WM_APP + 102:
             return static_cast<LRESULT>(frameAtX(static_cast<int>(lParam)));
+        case WM_APP + 103:
+            // Diagnosi performance: forza un ridisegno completo e sincrono.
+            InvalidateRect(window_, nullptr, FALSE);
+            UpdateWindow(window_);
+            return 0;
 
         case WM_PAINT: {
             PAINTSTRUCT paintStruct = {};

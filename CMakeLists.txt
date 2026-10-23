@@ -68,6 +68,20 @@ endif()
 set_target_properties(kissfft PROPERTIES FOLDER "third_party")
 
 # ============================================================================
+add_subdirectory(third_party/lame)
+# Il codec MP3 e' opzionale: l'applicazione non lo importa all'avvio.
+# La DLL viene comunque costruita e copiata accanto agli eseguibili.
+foreach(bc_codec_target bc_studio bc_studio_cli bc_editor)
+    if(TARGET ${bc_codec_target} AND TARGET mp3lame)
+        add_dependencies(${bc_codec_target} mp3lame)
+        add_custom_command(TARGET ${bc_codec_target} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "$<TARGET_FILE:mp3lame>" "$<TARGET_FILE_DIR:${bc_codec_target}>"
+            COMMENT "Copia codec MP3 accanto all'eseguibile")
+    endif()
+endforeach()
+
+# ============================================================================
 add_subdirectory(core)
 
 if(BC_BUILD_CLI)

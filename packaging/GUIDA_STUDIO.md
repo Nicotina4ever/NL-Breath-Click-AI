@@ -1,4 +1,4 @@
-# Guida operativa — BreathClick Studio 0.2.0-beta
+# Guida operativa — BreathClick Studio 0.2.1-beta
 
 Questa guida descrive la versione consegnata. Non copre REAPER, training o
 strumenti di sviluppo. Il WAV originale non viene mai modificato.
@@ -63,6 +63,21 @@ Incluso/Escluso, inizio e fine in secondi, durata in millisecondi, intervento,
 fade e margine. **Modifica confini...** apre un dialogo numerico per correggere
 inizio e fine senza trascinare.
 
+
+### 3bis. Annulla, ripristina e regioni manuali
+
+- **Ctrl+Z** / **Ctrl+Y** oppure menu **Modifica → Annulla/Ripristina**.
+- Un trascinamento completo (centro o bordo) è **una sola** operazione da
+  annullare; non genera centinaia di passi.
+- Undo/Redo aggiornano forma d'onda, pannello, contatori, selezione e anteprima;
+  non modificano l'audio originale.
+- Una regione manuale si crea trascinando un intervallo libero e scegliendo
+  **Regione → Aggiungi sulla selezione**. Poi si sposta, si ridimensiona, si
+  esclude/reinclude, si elimina o riceve Attenua/Taglia/Dimezza come una
+  regione automatica.
+- L'inclusione/esclusione editoriale è una decisione di montaggio; **non** è
+  automaticamente un'etichetta di training.
+
 ## 4. Pannello contestuale e legenda
 
 Il pannello a destra contiene:
@@ -100,9 +115,68 @@ campioni di sovrapposizione e il report espone `crossfade_frames` e
   guadagno audio. Il valore `1×` è il ripristino.
 - **Vai al respiro selezionato** (`G`) porta la regione in vista.
 
+## 6bis. Segui cursore
+
+- Menu **Vista → Segui il cursore durante la riproduzione** attiva/disattiva
+  l'inseguimento. Quando è attivo, la vista scorre per mantenere visibile la
+  testina; se si sposta o zooma la vista a mano durante la riproduzione,
+  l'inseguimento si disattiva per non combattere con l'utente.
+- **Vista → Vai alla posizione di riproduzione** riporta subito la testina al
+  centro della vista.
+
+## 6ter. Impostazioni di rilevamento e anteprima locale
+
+Aprire **Rilevamento → Impostazioni di rilevamento...** (oppure `F2`).
+
+- **Conservativo / Bilanciato / Alta sensibilità** sono tre insiemi reali di
+  parametri, non etichette: modificano soglie, sensibilità e durata minima.
+- I parametri avanzati restano modificabili e i preset si possono salvare e
+  caricare come file `.bcpreset`.
+- **Anteprima locale**: analizza solo una finestra di 10–20 secondi intorno
+  alla vista, non l'intero file. Mostra la waveform con gli eventi proposti,
+  il confronto **Prima/Dopo** e i conteggi mantenuti/aggiunti/rimossi.
+  **Ascolta anteprima** riproduce la finestra locale senza toccare il progetto;
+  lo stesso pulsante la ferma.
+- Le analisi dell'anteprima sono messe in una cache locale (fino a 8
+  combinazioni file/finestra/parametri): tornando su una combinazione già
+  calcolata non viene ripetuta l'analisi.
+- Finché non si preme **OK** o **Applica**, parametri e anteprima sono
+  temporanei e il progetto non cambia. **Annulla** riporta alla configurazione
+  confermata in precedenza.
+- **OK** conferma e chiude; **Applica** conferma senza chiudere; **Predefiniti**
+  riporta i valori di base. Le impostazioni confermate vengono salvate e
+  ricaricate al riavvio.
+- Una nuova analisi usa la riconciliazione: conserva regioni manuali,
+  esclusioni e label verificate, rimuove solo le proposte automatiche non più
+  presenti, aggiunge le nuove e segnala le sovrapposizioni ambigue.
+
+## 6quater. Apprendimento dalle correzioni (prima versione reale)
+
+Il menu **Apprendimento** assegna etichette **esplicite**:
+
+- **Conferma respiro selezionato per il training**: vero positivo verificato;
+- **Segna come respiro mancato confermato**: regione manuale confermata;
+- **Segna come falso positivo confermato**: errore verificato;
+- **Segna esclusione editoriale**: decisione di montaggio, **non** training;
+- **Riporta a non verificato**.
+
+Poi **Impara dalle correzioni...** raccoglie solo gli esempi esplicitamente
+confermati. Servono almeno 6 respiri e 6 falsi positivi da almeno **due
+registrazioni distinte**; una parte dei file viene tenuta fuori dal training
+per la validazione. Se il profilo non supera la validazione indipendente non
+viene creato e il programma spiega il motivo.
+
+Un profilo valido può essere **attivato** dal menu o ripristinato al modello
+generale. Il profilo è un piccolo calibratore su score del rilevatore e feature
+DSP; **non allena e non modifica i pesi ONNX di Respiro-en**. Non viene attivato
+automaticamente e non viene presentato come "training" ciò che è solo una
+soglia. Il training PyTorch completo resta un lavoro futuro separato: l'uso
+normale del programma non richiede Python.
+
 ## 7. Anteprima, riepilogo ed esportazione
 
 - **Anteprima del risultato** calcola il WAV di prova senza scrivere file.
+- **Anteprima del rilevamento** (dentro le impostazioni) è locale e non modifica il progetto.
 - Prima di esportare compare un unico riepilogo globale: file, eventi rilevati,
   inclusi, esclusi, aggiunti manualmente, interventi che accorciano e durata
   tagliata stimata. Una sola conferma; nessuna conferma per evento.
@@ -127,7 +201,31 @@ I file senza eventi inclusi vengono saltati e riportati nel manifest.
 Il progetto contiene percorsi; se i WAV vengono spostati insieme al file di
 progetto, i percorsi relativi restano validi.
 
-## 9. Formati, originali e audio
+## 9. Formati MP3 e FLAC
+
+- In ingresso: **WAV, MP3 e FLAC**, anche in cartelle miste. Il formato viene
+  riconosciuto dal contenuto, quindi un file con estensione sbagliata viene
+  letto correttamente quando il contenuto è valido.
+- MP3 viene decodificato in PCM float all'apertura; analisi, waveform,
+  anteprima, revisione, Attenua, Taglia e Dimezza sono identici al WAV.
+- In uscita: **Stesso formato dell'originale** (predefinito), **WAV PCM** o
+  **MP3** con bitrate 128/192/256/320 kbps oppure VBR Q0–Q9. Il menu
+  **File → Formato esportazione** imposta la scelta.
+- Un MP3 riesportato in MP3 subisce una **nuova codifica lossy**: non è
+  un'esportazione lossless. Il programma lo ricorda nel riepilogo.
+- FLAC è supportato in **importazione**; l'esportazione FLAC non è inclusa,
+  quindi il default per un FLAC è WAV PCM. La scelta esplicita MP3 resta
+  disponibile.
+- I tag ID3 comuni (titolo, artista, album, anno, genere, traccia, commento)
+  vengono letti e riscritti per MP3. I tag non trasferibili sono indicati nel
+  report; i chunk BWF/bext non hanno equivalente completo in MP3.
+- `libmp3lame.dll` è l'encoder MP3, caricato **solo quando serve esportare**.
+  Se manca, la GUI e il WAV funzionano ancora; l'esportazione MP3 mostra un
+  solo errore e non blocca l'applicazione.
+- La DLL inclusa è x64 e redistribuibile sotto LGPL 2.0; i sorgenti sono in
+  `third_party/lame` e le licenze in `LICENSES/`.
+
+## 10. Formati, originali e audio
 
 WAV PCM 16/24/32 bit, float 32, mono/stereo e WAVE_FORMAT_EXTENSIBLE. Sample
 rate e canali vengono mantenuti; i chunk RIFF/BWF compatibili vengono
@@ -137,7 +235,7 @@ Verificare sempre l'hash dell'originale prima e dopo il lavoro.
 L'ascolto usa il dispositivo audio predefinito di Windows. ASIO, Apollo e
 REAPER non vengono aperti né modificati.
 
-## 10. Errori e limiti reali
+## 11. Errori e limiti reali
 
 - Il pacchetto non è un installer: è uno ZIP da estrarre.
 - La fusione AI/DSP resta sperimentale.
@@ -150,7 +248,7 @@ REAPER non vengono aperti né modificati.
 - La selezione esplicita del dispositivo di uscita non è ancora esposta.
 - Non c'è integrazione REAPER attiva in questa release.
 
-## 11. Buone pratiche
+## 12. Buone pratiche
 
 - Lavorare su copie; conservare gli originali in sola lettura.
 - Ascoltare i raccordi Taglia/Dimezza in cuffia e su monitor.

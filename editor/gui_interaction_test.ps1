@@ -65,6 +65,7 @@ public class Gui {
     [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr h, StringBuilder s, int n);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
     [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr p, EnumProc cb, IntPtr l);
     public delegate bool EnumProc(IntPtr h, IntPtr l);
     [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr l);
@@ -75,6 +76,45 @@ public class Gui {
     [StructLayout(LayoutKind.Sequential)] public struct RECT { public int left, top, right, bottom; }
 }
 "@
+
+Add-Type -AssemblyName System.Drawing
+
+function CaptureViewPng($view, $path) {
+    $rect = New-Object Gui+RECT
+    [void][Gui]::GetWindowRect($view, [ref]$rect)
+    $width = [Math]::Max(1, $rect.right - $rect.left)
+    $height = [Math]::Max(1, $rect.bottom - $rect.top)
+    $bitmap = New-Object System.Drawing.Bitmap $width, $height
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    try {
+        $hdc = $graphics.GetHdc()
+        try {
+            [void][Gui]::PrintWindow($view, $hdc, 1)
+        } finally {
+            $graphics.ReleaseHdc($hdc)
+        }
+        $bitmap.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+    } finally {
+        $graphics.Dispose()
+        $bitmap.Dispose()
+    }
+}
+
+function CountBrightPixels($path) {
+    $bitmap = [System.Drawing.Bitmap]::FromFile($path)
+    $count = 0
+    try {
+        for ($y = 0; $y -lt $bitmap.Height; $y += 2) {
+            for ($x = 0; $x -lt $bitmap.Width; $x += 2) {
+                $color = $bitmap.GetPixel($x, $y)
+                if ($color.R -ge 225 -and $color.G -ge 225 -and $color.B -ge 225) { $count++ }
+            }
+        }
+    } finally {
+        $bitmap.Dispose()
+    }
+    return $count
+}
 
 $script:pass = 0
 $script:fail = 0
@@ -175,12 +215,24 @@ Check 'forma d onda e pannello presenti' ($view -ne [IntPtr]::Zero -and $panel -
 Check 'due regioni caricate' ((PanelValue $panel 3105) -eq '-') 'pannello non deve avere selezione iniziale'
 
 # --- clic sul centro della prima regione ---------------------------------
+$captureBefore = Join-Path $work 'selezione_prima.png'
+CaptureViewPng $view $captureBefore
 ClickWave $view (XForSeconds 1.5)
 $start1 = Seconds (PanelValue $panel 3105)
 $end1 = Seconds (PanelValue $panel 3106)
 Check 'clic sul respiro seleziona la regione' ($start1 -gt 0.9 -and $start1 -lt 1.1 -and $end1 -gt 1.9 -and $end1 -lt 2.1) "inizio=$start1 fine=$end1"
 Check 'pannello mostra Incluso' (PanelHas $panel 'Incluso')
 Check 'contatori mostrano 2 inclusi' (PanelHas $panel 'Inclusi 2')
+
+# --- verifica pixel reale della selezione (rendering Win32) -------------
+$captureAfter = Join-Path $work 'selezione_dopo.png'
+Start-Sleep -Milliseconds 250
+CaptureViewPng $view $captureAfter
+$brightBefore = CountBrightPixels $captureBefore
+$brightAfter = CountBrightPixels $captureAfter
+Check 'la selezione aggiunge pixel di bordo luminosi visibili' `
+    ($brightAfter -gt $brightBefore + 12) "pixel chiari prima=$brightBefore dopo=$brightAfter"
+
 
 # --- trascinamento del centro: durata invariata, entrambi i confini ------
 $centerX = XForSeconds (($start1 + $end1) / 2.0)
@@ -191,6 +243,24 @@ $duration1 = $end1 - $start1
 $duration2 = $end2 - $start2
 Check 'trascinando il centro si sposta la regione' ($start2 -gt $start1 + 0.15) "inizio $start1 -> $start2"
 Check 'spostando il centro la durata resta uguale' ([math]::Abs($duration2 - $duration1) -lt 0.03) "durata $duration1 -> $duration2"
+
+# --- Undo/Redo atomici del trascinamento -------------------------------
+Command 1100  # Ctrl+Z / Annulla: un solo gesto, non centinaia di passi
+ClickWave $view (XForSeconds (($start1 + $end1) / 2.0))
+$startUndo = Seconds (PanelValue $panel 3105)
+$endUndo = Seconds (PanelValue $panel 3106)
+Check 'Undo riporta la regione alla posizione precedente' `
+    ([math]::Abs($startUndo - $start1) -lt 0.04 -and [math]::Abs($endUndo - $end1) -lt 0.04) `
+    "prima=$start1 dopo=$startUndo"
+Command 1101  # Ctrl+Y / Ripristina
+ClickWave $view (XForSeconds (($start2 + $end2) / 2.0))
+$startRedo = Seconds (PanelValue $panel 3105)
+Check 'Redo riporta la regione alla posizione modificata' `
+    ([math]::Abs($startRedo - $start2) -lt 0.04) "atteso=$start2 trovato=$startRedo"
+$start1 = $start2
+$end1 = $end2
+$start2 = $startRedo
+$end2 = $startRedo + ($end1 - $start1)
 
 # --- bordo sinistro ------------------------------------------------------
 $leftX = XForSeconds $start2
@@ -241,6 +311,23 @@ Check 'Undo ripristina la modalita Attenua' (PanelHas $panel 'Intervento: Attenu
 Command 2322  # modalita' globale Dimezza
 Check 'la modalita globale Dimezza raggiunge l evento selezionato' (PanelHas $panel 'Intervento: Dimezza')
 Command 1100  # Undo globale
+Start-Sleep -Milliseconds 100
+
+# --- regione manuale: stessa parita' delle automatiche -------------------
+DragWave $view (XForSeconds 4.8) (XForSeconds 5.4)
+$selStart = [int64][Gui]::SendMessageW($script:hwnd, 0x8136, [IntPtr]0, [IntPtr]0)
+$selEnd = [int64][Gui]::SendMessageW($script:hwnd, 0x8137, [IntPtr]0, [IntPtr]0)
+Command 1308  # Aggiungi regione sulla selezione
+$manualCount = [int][Gui]::SendMessageW($script:hwnd, 0x812D, [IntPtr]0, [IntPtr]0)  # WM_APP+301
+Check 'la regione manuale viene aggiunta' ($manualCount -eq 3) "regioni=$manualCount"
+$manualIndex = [int][Gui]::SendMessageW($script:hwnd, 0x8132, [IntPtr]0, [IntPtr]0)  # WM_APP+306
+Check 'la regione manuale e selezionata' ($manualIndex -eq 2) "indice=$manualIndex"
+ClickControl ([Gui]::GetDlgItem($panel, 1314))  # Escludi
+$manualEnabled = [int][Gui]::SendMessageW($script:hwnd, 0x8130, [IntPtr]2, [IntPtr]0)  # WM_APP+304
+Check 'la regione manuale si puo escludere' ($manualEnabled -eq 0)
+Command 1100  # Undo dell'esclusione
+$manualEnabledAfterUndo = [int][Gui]::SendMessageW($script:hwnd, 0x8130, [IntPtr]2, [IntPtr]0)
+Check 'Undo ripristina l inclusione della regione manuale' ($manualEnabledAfterUndo -ne 0)
 
 # --- anteprima usa il piano aggiornato ----------------------------------
 Command 1208  # anteprima
@@ -260,6 +347,49 @@ ClickControl ([Gui]::GetDlgItem($panel, 1400))  # Zoom +
 $startAfterZoom = Seconds (PanelValue $panel 3105)
 $endAfterZoom = Seconds (PanelValue $panel 3106)
 Check 'zoom orizzontale mantiene la selezione' ((PanelHas $panel 'Respiro selezionato') -and $startAfterZoom -gt 0.0 -and $endAfterZoom -gt $startAfterZoom) "inizio=$startAfterZoom fine=$endAfterZoom"
+
+# --- follow playhead ----------------------------------------------------
+[void][Gui]::SendMessageW($script:hwnd, 0x0111, [IntPtr]2331, [IntPtr]0)
+Start-Sleep -Milliseconds 400
+$followState = [int][Gui]::SendMessageW($script:hwnd, 0x813E, [IntPtr]0, [IntPtr]0)
+Check 'segui cursore si disattiva' ($followState -eq 0)
+Check 'lo stato mostra segui cursore disattivato' ((TextOf ([Gui]::GetDlgItem($script:hwnd, 2109))) -like '*segui cursore disattivato*')
+[void][Gui]::SendMessageW($script:hwnd, 0x0111, [IntPtr]2331, [IntPtr]0)
+Start-Sleep -Milliseconds 400
+$followState = [int][Gui]::SendMessageW($script:hwnd, 0x813E, [IntPtr]0, [IntPtr]0)
+Check 'lo stato mostra segui cursore attivo' ((TextOf ([Gui]::GetDlgItem($script:hwnd, 2109))) -like '*segui cursore attivo*')
+
+# --- eliminazione definitiva della regione manuale ----------------------
+Command 1300  # Elimina definitivamente la regione selezionata
+Start-Sleep -Milliseconds 150
+$afterDelete = [int][Gui]::SendMessageW($script:hwnd, 0x812D, [IntPtr]0, [IntPtr]0)
+Check 'la regione manuale si elimina definitivamente' ($afterDelete -eq 2) "regioni=$afterDelete"
+
+# --- nuova analisi: le correzioni manuali e le esclusioni sopravvivono ----
+Command 1402  # adatta alla finestra
+Start-Sleep -Milliseconds 250
+DragWave $view (XForSeconds 4.8) (XForSeconds 5.4)
+Command 1308  # aggiungi regione manuale
+Start-Sleep -Milliseconds 200
+$manualIndex2 = [int][Gui]::SendMessageW($script:hwnd, 0x8132, [IntPtr]0, [IntPtr]0)
+ClickControl ([Gui]::GetDlgItem($panel, 1314))  # Escludi manuale
+$manualStart2 = [int64][Gui]::SendMessageW($script:hwnd, 0x812E, [IntPtr]$manualIndex2, [IntPtr]0)
+$countBeforeAnalyze = [int][Gui]::SendMessageW($script:hwnd, 0x812D, [IntPtr]0, [IntPtr]0)
+Command 1200  # analizza di nuovo
+Start-Sleep -Seconds 2
+$countAfterAnalyze = [int][Gui]::SendMessageW($script:hwnd, 0x812D, [IntPtr]0, [IntPtr]0)
+$manualStillThere = $false
+for ($i = 0; $i -lt $countAfterAnalyze; $i++) {
+    $rs = [int64][Gui]::SendMessageW($script:hwnd, 0x812E, [IntPtr]$i, [IntPtr]0)
+    $re = [int64][Gui]::SendMessageW($script:hwnd, 0x812F, [IntPtr]$i, [IntPtr]0)
+    $en = [int][Gui]::SendMessageW($script:hwnd, 0x8130, [IntPtr]$i, [IntPtr]0)
+    if ([math]::Abs($rs - $manualStart2) -lt 200 -and $en -eq 0) { $manualStillThere = $true }
+}
+Check 'la nuova analisi conserva la regione manuale esclusa' $manualStillThere "regioni=$countAfterAnalyze manuale=$manualStart2"
+Command 1100  # Undo dell'intera analisi
+Start-Sleep -Milliseconds 300
+$countAfterUndo = [int][Gui]::SendMessageW($script:hwnd, 0x812D, [IntPtr]0, [IntPtr]0)
+Check 'Undo annulla la nuova analisi in un solo passo' ($countAfterUndo -eq $countBeforeAnalyze) "prima=$countBeforeAnalyze dopo=$countAfterUndo"
 
 # --- selettore cartelle moderno ----------------------------------------
 Command 2200  # Progetto -> Apri cartella

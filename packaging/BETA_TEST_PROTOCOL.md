@@ -1,4 +1,4 @@
-# Protocollo beta — BreathClick Studio 0.2.0-beta
+# Protocollo beta — BreathClick Studio 0.2.1-beta
 
 Scopo: verificare l'uso quotidiano professionale della release candidata e
 raccogliere prove riproducibili. Non è un test di laboratorio esaustivo e non
@@ -69,6 +69,73 @@ renderle larghe:
 - [ ] **Modifica confini...** corregge inizio/fine numericamente.
 - [ ] Pulsanti **Includi**, **Escludi**, **Attenua**, **Taglia**, **Dimezza**
       funzionano dal pannello.
+
+## 4ter. Selezione, Undo/Redo e regioni manuali
+
+- [ ] Clic su una regione: il bordo luminoso e le maniglie sono chiaramente
+      visibili anche con molte regioni; lo stato INCLUSO/ESCLUSO è leggibile.
+- [ ] `Ctrl+clic` su una seconda regione: la selezione multipla usa un colore
+      diverso ed è distinguibile.
+- [ ] Trascinare il centro: **un solo** `Ctrl+Z` riporta alla posizione e alla
+      durata precedenti; `Ctrl+Y` ripristina.
+- [ ] Trascinare un bordo: un solo Undo ripristina solo quel confine.
+- [ ] Con 600 eventi il trascinamento resta fluido; il pannello non "salta".
+- [ ] Aggiungere una regione manuale su un intervallo libero, escluderla e
+      verificare che la nuova analisi la conservi; Undo annulla l'intera analisi
+      in un passo.
+- [ ] Eliminazione definitiva solo dal comando esplicito; `Canc` continua a
+      escludere senza eliminare.
+
+## 4quater. Segui cursore
+
+- [ ] Con una vista zoomata, avviare la riproduzione con **Segui cursore**
+      attivo: la vista avanza e la testina resta visibile.
+- [ ] Disattivare il comando: la vista non viene più trascinata.
+- [ ] Spostare la vista manualmente durante la riproduzione: l'inseguimento si
+      disattiva invece di contrastare l'utente.
+- [ ] **Vai alla posizione di riproduzione** riporta la vista sulla testina.
+
+## 4quinquies. Impostazioni e anteprima
+
+- [ ] Aprire `F2`: il dialogo mostra i profili rapido e i parametri avanzati.
+- [ ] Modificare una soglia: l'anteprima locale Prima/Dopo aggiorna i conteggi
+      mantenuti/aggiunti/rimossi **senza** analizzare l'intero file.
+- [ ] **Annulla**: il progetto e le impostazioni confermate non cambiano.
+- [ ] **OK** salva; chiudere e riaprire il programma: i valori sono ricaricati.
+- [ ] **Applica** conferma senza chiudere; **Predefiniti** ripristina i valori.
+- [ ] Salvare un preset e ricaricarlo; il file `.bcpreset` è leggibile.
+- [ ] L'anteprima non aggiunge, sposta o elimina regioni del progetto.
+
+## 4sexies. Apprendimento
+
+- [ ] Su due registrazioni distinte, confermare esplicitamente almeno 6 respiri
+      e segnare almeno 6 falsi positivi con i comandi del menu Apprendimento.
+- [ ] **Impara dalle correzioni**: il profilo viene creato solo con esempi
+      validati e split per file; senza dati sufficienti il programma rifiuta
+      con un messaggio concreto.
+- [ ] Attivare il profilo; una nuova analisi usa il calibratore. **Ripristina
+      profilo generale** torna al modello base.
+- [ ] Verificare nella guida che i pesi ONNX non vengono modificati e che
+      un'inclusione/esclusione editoriale non diventa automaticamente una
+      label di training.
+- [ ] Riavviare: il profilo salvato viene ritrovato ma non attivato da solo.
+
+## 4bis. MP3, FLAC e codec
+
+- [ ] Aprire un MP3 reale: durata, sample rate, canali corretti; waveform e
+      rilevamento funzionanti.
+- [ ] Aprire una cartella mista WAV/MP3/FLAC: nessuna collisione di nome.
+- [ ] Esportare con **Stesso formato**: MP3→MP3, WAV→WAV, FLAC→WAV.
+- [ ] Scegliere esplicitamente MP3 CBR 128/192/256/320 e VBR Q0–Q9; verificare
+      il bitrate nel file risultante.
+- [ ] Verificare che la riesportazione MP3 sia dichiarata lossy e che il WAV
+      resti disponibile.
+- [ ] Controllare titolo/artista ID3 su MP3→MP3.
+- [ ] Rinominare `libmp3lame.dll`: `bc_studio.exe` deve avviarsi e importare
+      MP3; l'esportazione MP3 deve dare **un solo** messaggio, non errori a
+      raffica; l'esportazione WAV deve funzionare.
+- [ ] Estrarre lo ZIP in una cartella esterna e verificare che la DLL sia
+      accanto all'EXE; non usare DLL trovate solo nel PATH di sviluppo.
 
 ## 5. Zoom
 

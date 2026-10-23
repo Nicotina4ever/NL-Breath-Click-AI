@@ -23,8 +23,10 @@ set(CORE_SOURCES
     src/model/regions_json.cpp
     # editing
     src/edit/wav_io.cpp
+    src/edit/audio_io.cpp
     src/edit/region_editor.cpp
     src/edit/audio_document.cpp
+    src/learning/personal_profile.cpp
     # utilita'
     src/util/logger.cpp
     src/force_link.cpp
@@ -36,6 +38,9 @@ add_library(AI::Core ALIAS ai_breathclick_core)
 target_include_directories(ai_breathclick_core
     PUBLIC
         "${CMAKE_CURRENT_SOURCE_DIR}/include"
+    PRIVATE
+        "${CMAKE_SOURCE_DIR}/third_party/dr_libs"
+        "${CMAKE_SOURCE_DIR}/third_party/lame/include"
 )
 
 target_link_libraries(ai_breathclick_core PUBLIC kissfft)

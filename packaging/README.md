@@ -1,13 +1,36 @@
-# BreathClick Studio 0.2.0-beta
+# BreathClick Studio 0.2.1-beta
 
 Release candidata per Windows x64, con workflow multi-file per cartelle di
 spot. Il WAV originale non viene mai sovrascritto.
+
+
+## Novità della 0.2.1
+
+- Selezione molto più visibile: riempimento distinto, bordo luminoso, maniglie,
+  stato INCLUSO/ESCLUSO e colore diverso per la selezione multipla.
+- Undo/Redo reali e atomici: un trascinamento è **una sola** operazione, non
+  centinaia; funzionano anche per regioni manuali, esclusioni e modalità.
+- Regioni manuali complete: aggiunta, spostamento, confini, esclusione,
+  reinclusione ed eliminazione, con la stessa logica delle automatiche.
+- **Segui cursore** durante la riproduzione, con ON/OFF e blocco quando si
+  sposta la vista a mano.
+- Impostazioni di rilevamento persistenti con OK/Applica/Annulla, Predefiniti,
+  Salva/Carica preset e profili Conservativo/Bilanciato/Alta sensibilità.
+- **Anteprima locale** del rilevamento (10–20 s) con prima/dopo, conteggi
+  mantenuti/aggiunti/rimossi, ascolto della sola finestra e cache locale delle
+  analisi già viste.
+- Riconciliazione sicura: una nuova analisi conserva manuali ed esclusioni;
+  i conflitti ambigui vengono mostrati e non sovrascritti.
+- Prima versione reale di **apprendimento dalle correzioni**: etichette
+  esplicite, profilo personale con validazione indipendente e rollback.
+  I pesi ONNX di Respiro-en **non** vengono aggiornati automaticamente.
 
 ## Contenuto
 
 ```text
 bc_studio.exe                  applicazione GUI
 bc_studio_cli.exe              CLI offline
+libmp3lame.dll                 encoder MP3 opzionale (caricato on demand)
 onnxruntime.dll                runtime CPU
 msvcp140*.dll, vcruntime*.dll  runtime Visual C++
 models\generale\               modello Respiro-en e attribuzione
@@ -16,6 +39,7 @@ README.md                      questo file
 GUIDA_STUDIO.md                guida operativa
 LEGGIMI_AVVIO.txt              avvio rapido
 BETA_TEST_PROTOCOL.md          protocollo e checklist di collaudo
+CHANGELOG.md                   note di release 0.2.1
 THIRD_PARTY_NOTICES.md         attribuzioni
 SHA256SUMS.txt                 hash del pacchetto (fornito accanto allo ZIP)
 ```
@@ -25,12 +49,15 @@ SHA256SUMS.txt                 hash del pacchetto (fornito accanto allo ZIP)
 - Windows 10/11 x64.
 - Nessuna installazione aggiuntiva richiesta.
 - Il pacchetto è autosufficiente: estrarre lo ZIP in una cartella scrivibile.
+- WAV, MP3 e FLAC in ingresso; esportazione WAV PCM o MP3.
+- Se `libmp3lame.dll` viene rimossa, la GUI si avvia ancora e importa MP3;
+  solo l'esportazione MP3 mostra un singolo errore, mentre il WAV resta usabile.
 
 ## Avvio
 
 1. Estrarre lo ZIP in una cartella dedicata.
 2. Aprire `bc_studio.exe`.
-3. **Progetto → Apri cartella di WAV...** per importare gli spot.
+3. **Progetto → Apri cartella di WAV/MP3/FLAC...** per importare gli spot.
 4. Verificare la CLI aprendo un prompt nella cartella e digitando:
 
    ```powershell
@@ -46,7 +73,9 @@ Apri cartella (dialogo moderno di Windows)
   -> Analizza tutti (tutti gli eventi restano inclusi)
   -> Correggi solo le eccezioni con Canc/A, mouse, pannello contestuale
   -> Scegli Attenua / Taglia / Dimezza, per evento o modalita' globale
-  -> Zoom orizzontale/verticale e anteprima
+  -> Scegli formato esportazione (Stesso formato / WAV / MP3) e qualita'
+  -> Impostazioni (anteprima locale Prima/Dopo) e profili rapidi
+  -> Zoom orizzontale/verticale, segui cursore e anteprima
   -> Salva progetto
   -> Elabora ed esporta tutti (un solo riepilogo globale)
   -> Controlla breathclick_export_report.json
@@ -68,13 +97,15 @@ editoriali. L'autosalvataggio è in `%TEMP%\BreathClick` e si riprende dal menu
 
 ## Stato
 
-Versione **0.2.0-beta** (build aggiornata): workflow multi-file, progetto,
-inclusione automatica degli eventi con correzione delle sole eccezioni,
-pannello contestuale, selezione e trascinamento col mouse, zoom orizzontale e
-verticale, dialoghi cartelle moderni, riepilogo unico prima dell'esportazione,
-Taglia/Dimezza con crossfade configurabile e batch di progetto. La suite
-automatica copre GUI, mouse, scorciatoie, dialoghi, 600 eventi e 10 file reali.
-Restano da fare la prova su macchina Windows pulita e il giudizio d'ascolto.
+Versione **0.2.1-beta**: workflow multi-file e progetto, inclusione automatica
+degli eventi con correzione delle sole eccezioni, importazione WAV/MP3/FLAC ed
+esportazione WAV o MP3 (LAME, CBR/VBR), selezione visibile, Undo/Redo atomici,
+regioni manuali complete, segui cursore, impostazioni persistenti con anteprima
+locale e riconciliazione sicura, prima versione del profilo personale.
+La suite automatica è **26/26 CTest** e include GUI reale, rendering della
+selezione, 600 eventi, anteprima/settings, performance di ridisegno, 10 file
+reali e test di riconciliazione/apprendimento. Restano da fare la prova su
+macchina Windows pulita e il giudizio d'ascolto.
 
 Vedere `BETA_TEST_PROTOCOL.md` per il piano di prova e i criteri di uscita.
 

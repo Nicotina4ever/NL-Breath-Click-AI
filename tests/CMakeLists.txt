@@ -113,6 +113,72 @@ set_tests_properties(bc_feature_tests PROPERTIES
     TIMEOUT 120)
 
 # ---------------------------------------------------------------------------
+#  Codec: WAV -> MP3 -> PCM e sniffing per contenuto.
+# ---------------------------------------------------------------------------
+add_executable(bc_codec_tests test_codec.cpp)
+target_include_directories(bc_codec_tests PRIVATE
+    "${CMAKE_SOURCE_DIR}"
+    "${CMAKE_SOURCE_DIR}/core/include")
+target_link_libraries(bc_codec_tests PRIVATE ai_breathclick_core)
+if(MSVC)
+    target_link_options(bc_codec_tests PRIVATE "/WHOLEARCHIVE:ai_breathclick_core")
+endif()
+set_target_properties(bc_codec_tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+    FOLDER "tests")
+bc_deploy_runtime_dependencies(bc_codec_tests)
+add_test(NAME bc_codec_tests COMMAND bc_codec_tests)
+set_tests_properties(bc_codec_tests PROPERTIES
+    WORKING_DIRECTORY "$<TARGET_FILE_DIR:bc_codec_tests>"
+    TIMEOUT 120)
+
+# ---------------------------------------------------------------------------
+#  Apprendimento e riconciliazione: nessuna etichetta automatica.
+# ---------------------------------------------------------------------------
+add_executable(bc_learning_tests test_learning.cpp)
+target_include_directories(bc_learning_tests PRIVATE
+    "${CMAKE_SOURCE_DIR}"
+    "${CMAKE_SOURCE_DIR}/core/include")
+target_link_libraries(bc_learning_tests PRIVATE ai_breathclick_core)
+if(MSVC)
+    target_link_options(bc_learning_tests PRIVATE "/WHOLEARCHIVE:ai_breathclick_core")
+endif()
+set_target_properties(bc_learning_tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+    FOLDER "tests")
+bc_deploy_runtime_dependencies(bc_learning_tests)
+add_test(NAME bc_learning_tests COMMAND bc_learning_tests)
+set_tests_properties(bc_learning_tests PROPERTIES
+    WORKING_DIRECTORY "$<TARGET_FILE_DIR:bc_learning_tests>"
+    TIMEOUT 120)
+
+# ---------------------------------------------------------------------------
+#  Store impostazioni/preset: persistenza reale senza toccare AppData nei test.
+# ---------------------------------------------------------------------------
+add_executable(bc_settings_store_tests
+    test_detector_settings_store.cpp
+    "${CMAKE_SOURCE_DIR}/editor/detector_settings_store.cpp")
+target_include_directories(bc_settings_store_tests PRIVATE
+    "${CMAKE_SOURCE_DIR}"
+    "${CMAKE_SOURCE_DIR}/core/include"
+    "${CMAKE_SOURCE_DIR}/editor")
+target_link_libraries(bc_settings_store_tests PRIVATE ai_breathclick_core)
+set_target_properties(bc_settings_store_tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+    FOLDER "tests")
+bc_deploy_runtime_dependencies(bc_settings_store_tests)
+add_test(NAME bc_settings_store_tests COMMAND bc_settings_store_tests)
+set_tests_properties(bc_settings_store_tests PROPERTIES
+    WORKING_DIRECTORY "$<TARGET_FILE_DIR:bc_settings_store_tests>"
+    TIMEOUT 60)
+
+# ---------------------------------------------------------------------------
 #  Progetto multi-file: roundtrip, percorsi relativi e riscrittura atomica.
 # ---------------------------------------------------------------------------
 add_executable(bc_project_tests

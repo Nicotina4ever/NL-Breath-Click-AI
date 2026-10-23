@@ -145,3 +145,14 @@ con spazi. L'ultima cartella scelta viene ricordata.
   dispositivo predefinito di Windows. ASIO, Apollo e REAPER non vengono toccati.
 - Nessun training è stato avviato.
 - `.bcnproj.json` è schema 1 senza migrazione automatica.
+
+
+## Aggiornamento MP3/FLAC (build 0.2.0-beta)
+
+- Importazione WAV, MP3 e FLAC; cartelle miste.
+- Export default *Stesso formato dell'originale*, oppure WAV PCM24 o MP3
+  CBR 128/192/256/320 / VBR Q0-Q9.
+- `libmp3lame.dll` opzionale, caricata dinamicamente solo per esportare MP3;
+  la GUI si avvia e importa MP3 anche senza la DLL.
+- MP3→MP3 e' una nuova codifica lossy, dichiarata nel riepilogo.
+- FLAC solo in importazione; il default FLAC e' WAV PCM.
