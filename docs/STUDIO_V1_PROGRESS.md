@@ -26,7 +26,7 @@ invalidazione su edit/hop, cancellazione, 100 richieste rapide, ultima
 generazione, distruzione durante il lavoro. GUI: 100 cambi in **310 ms**;
 ridisegno 600 regioni **6,23 ms**. Non sono misure percettive o FPS audio.
 
-## Prossimi macro-traguardi
+## Checkpoint della ripresa (registro storico)
 
 Ripresa verificata: Release, **28/28 CTest desktop in 83,62 s**; primo tentativo
 27/28 per fixture densa con eventi non approvati, corretta usando le proposte
@@ -39,9 +39,8 @@ capture chiude il drag; Undo/Redo ed audio esportabile testati con 600 regioni.
 Ripristino di sessione distinto dall'editing umano per mantenere la provenienza.
 Il test progetto ora mantiene le asserzioni anche in Release.
 
-I punti sottostanti descrivono i difetti trovati; quelli del checkpoint sono
-corretti, da completare collegamento impostazioni, metriche del filtro effettivo,
-validazione degli input e prove finali da checkout/pacchetto separato.
+I punti sottostanti descrivono i difetti trovati allora. Sono stati corretti nei
+macro-traguardi successivi descritti sotto; non costituiscono lavoro residuo.
 
 - Apprendimento: soglia attualmente ottimizzata sulla validazione; baseline
   erroneamente chiamata modello generale, raccolta non filtra trainingEligible,
@@ -118,4 +117,33 @@ dopo Taglia+Dimezza e il salto di un intervallo rimosso; audio reale resta
 nel collaudo umano. In corso suite finale, poi nuovo archivio sorgente e ZIP.
 
 Suite finale delle correzioni: **29/29 in 73,70 s**, nessun salto; log
-`build/transport-ctest.log`. Nuova build separata/ZIP ancora da verificare.
+`build/transport-ctest.log`.
+
+## Chiusura tecnica della RC
+
+Commit binari `b100a2424b91609e9dbf64cc7f34182b01be588c`. Archivio Git nuovo,
+build Release da zero senza warning, 29/29 CTest desktop in **74,88 s**, nessun
+test saltato. Nessun dato privato nel checkout; dipendenze esterne condivise,
+111 hash conformi. Ridisegno 600 regioni **5,50 ms**, 100 cambi **300 ms**.
+Log finali `build/clean-configure.log`, `clean-build.log`, `clean-ctest.log`.
+I log della prima build/ZIP sono conservati separatamente come
+`build/clean-ctest-6d70e46.log` e `build/verify-rc-first-attempt.log`.
+
+Nuovo ZIP **verificato completamente**: 38 file, 33 dipendenze PE, manifest e
+versioni coerenti. PATH Windows e AppData/TEMP isolati, GUI/CLI presenti e
+codec assente. Pipeline/edit/review/batch e import/export WAV/MP3/FLAC stereo
+sintetici; MP3 senza encoder rifiutato senza produrre audio parziale.
+Sei suite GUI eseguite sui binari estratti: progetto, workflow, interazione
+(41/41), impostazioni, performance, eventi numerosi. **5,26 ms/ridisegno**,
+100 cambi **312 ms**. Log `build/verify-rc.log`, nessun errore residuo.
+
+ZIP: `dist/BreathClickStudio_1.0.0-rc.1.zip`, 19.782.211 byte;
+SHA-256 `39929691dfbf8b77877855e0ed05d118eed6680a20043707f629757f4f6a5651`.
+Baseline 0.2.1 invariata, vecchio tentativo RC in dist/history.
+Ultima correzione solo agli strumenti: default di verify_dependencies risolto
+dopo param per Windows PowerShell 5.1, verifica senza argomenti 111/111 passata.
+Nessuna variazione dei binari distribuiti. Dettagli in `RELEASE_VALIDATION.md`.
+
+Prossima azione: `COLLAUDO_RC.md` su ambiente e voci reali, senza ripetere
+l'audit o i test tecnici gia' eseguiti. Windows pulito/DPI/temi/uscita audio e
+calibratore con due registrazioni umane restano aperti. **Non e' 1.0 finale**.

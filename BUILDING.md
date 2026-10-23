@@ -61,7 +61,8 @@ in AI_Fiati o materiale_flat. Le prove generano file sotto TEMP isolato.
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package_studio.ps1 `
   -BuildDirectory "<build-separata>/bin/Release" `
-  -DependencyRoot "<dipendenze>" -ModelDirectory "<dipendenze>/models/generale"
+  -DependencyRoot "<dipendenze>" -ModelDirectory "<dipendenze>/models/generale" `
+  -SourceCommit "<commit-sorgente-dei-binari>"
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify_release.ps1 `
   -ZipPath dist/BreathClickStudio_1.0.0-rc.1.zip `
   -PythonExecutable "<python.exe>" -RunGuiTests
@@ -71,6 +72,8 @@ Il packager controlla versione PE e impronte delle dipendenze, usa una nuova
 cartella di staging e conserva le precedenti candidate in dist/history. Include
 solo binari, runtime, modello generale, documenti e licenze. I manifest registrano
 hash del contenuto e commit di provenienza. Nessun audio, dataset o profilo privato.
+Con binari da un archivio separato passare sempre `-SourceCommit`: il default
+e' HEAD del repository che esegue il packager e puo' essere successivo alla build.
 
 La verifica estrae lo ZIP, controlla gli hash e le dipendenze PE (VC++ incluso nel
 pacchetto), poi avvia GUI/CLI con PATH limitato a Windows e AppData/TEMP nuovi.

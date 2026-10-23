@@ -16,6 +16,8 @@ materiale reale vanno verificati dall'utente.
 - Contiene eseguibili, runtime ONNX/VC++, modello Respiro-en, README, guida,
   protocollo beta e testi di licenza.
 - Non dipende da `build/`, Python, REAPER o dal workspace di sviluppo.
+- Build pulita: 29/29 test; pacchetto estratto verificato con GUI/audio e codec
+  opzionale. Esiti, provenienza e limiti in [RELEASE_VALIDATION.md](docs/RELEASE_VALIDATION.md).
 
 ## Struttura del repository
 
@@ -32,7 +34,7 @@ reaper/               integrazione REAPER Next congelata (non attiva)
 docs/                 guida interna, report di sviluppo, documenti P1
 packaging/            testi della release candidata
 LICENSES/             testi delle licenze di terze parti
-dist/                 solo la release applicativa corrente
+dist/                 release corrente e candidate precedenti in history/
 third_party/          dipendenze locali, escluse da Git
 build/                output CMake, escluso da Git
 tools/                toolchain locale opzionale, escluso da Git

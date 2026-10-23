@@ -73,7 +73,7 @@ Il repository Git non contiene `third_party/`, il modello ONNX attivo ne'
 `dist/`. Ricreare le dipendenze come descritto in `BUILDING.md`:
 
 - `third_party/kissfft/` — sorgenti C + header + licenza BSD.
-- `third_party/dr_libs/` — header dr_wav/dr_mp3/dr_flac.
+- `third_party/dr_libs/` — header dr_mp3/dr_flac; WAV usa il lettore interno.
 - `third_party/lame/` — encoder MP3 opzionale (LGPL; sorgenti e offerta).
 - `third_party/onnxruntime/` — `onnxruntime.dll` + header API C, runtime MIT.
 - `models/generale/respiro-en-dinamico.onnx` e `.onnx.data` — modello

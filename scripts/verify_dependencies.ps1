@@ -1,9 +1,10 @@
 [CmdletBinding()]
 param(
-    [string]$DependencyRoot = (Split-Path -Parent $PSScriptRoot),
+    [string]$DependencyRoot = '',
     [string]$ModelDirectory = ''
 )
 $ErrorActionPreference = 'Stop'
+if (-not $DependencyRoot) { $DependencyRoot = Split-Path -Parent $PSScriptRoot }
 $manifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\docs\DEPENDENCIES.lock.json') -Raw | ConvertFrom-Json
 $base = [IO.Path]::GetFullPath($DependencyRoot).TrimEnd('\') + '\'
 foreach ($entry in $manifest.files) {
