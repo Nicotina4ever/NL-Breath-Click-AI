@@ -1,4 +1,4 @@
-# ============================================================================
+﻿# ============================================================================
 #  functional_test.ps1 - Verifica che i comandi dell'editor FUNZIONINO
 #
 #  Il vecchio smoke test controllava che la finestra si aprisse e che i
@@ -43,8 +43,9 @@ $BM_CLICK      = 0x00F5
 $WM_CLOSE      = 0x0010
 
 $root    = Split-Path -Parent $PSScriptRoot
-$editor  = Join-Path $root 'build\bin\Release\bc_editor.exe'
-$cli     = Join-Path $root 'build\bin\Release\bc_cli.exe'
+$testBin = if ($env:BC_TEST_BIN) { $env:BC_TEST_BIN } else { Join-Path $root 'build\bin\Release' }
+$editor  = Join-Path $testBin 'bc_editor.exe'
+$cli     = Join-Path $testBin 'bc_cli.exe'
 $work    = Join-Path $env:TEMP 'bc_functional_test'
 $wav     = Join-Path $work 'prova.wav'
 
@@ -70,7 +71,7 @@ Check "segnale di prova generato" $true
 # ---------------------------------------------------------------- avvio
 Write-Host ""
 Write-Host "Avvio l'editor sul file..." -ForegroundColor Cyan
-$proc = Start-Process -FilePath $editor -ArgumentList "`"$wav`"" -PassThru
+$proc = Start-Process -WindowStyle Normal -FilePath $editor -ArgumentList "`"$wav`"" -PassThru
 $hwnd = [IntPtr]::Zero
 for ($i = 0; $i -lt 40; $i++) {
     Start-Sleep -Milliseconds 250

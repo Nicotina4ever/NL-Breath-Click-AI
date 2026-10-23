@@ -1,17 +1,18 @@
-# BreathClick Studio 0.2.0-beta
+<!-- Esiti aggiornati in STATO_PROGETTO.md; criteri finali in docs/ACCEPTANCE_V1.md. -->
+# BreathClick Studio 1.0.0-rc.1
 
 Editor Windows offline per togliere respiri e click da registrazioni vocali.
 Non modifica mai il WAV originale: produce una copia con report e, quando
 richiesto, un piano versionato condivisibile.
 
-Questa è una **release candidata beta** per il collaudo manuale. Non è ancora
+Questa è una **release candidate** per il collaudo manuale. Non è ancora
 una distribuzione professionale certificata: installazione, ascolto e uso su
 materiale reale vanno verificati dall'utente.
 
 ## Release corrente
 
-- `dist\BreathClickStudio_0.2.0-beta.zip`
-- SHA-256 in `dist\SHA256SUMS.txt`
+- `dist\BreathClickStudio_1.0.0-rc.1.zip`
+- SHA-256 in `dist\BreathClickStudio_1.0.0-rc.1.zip.sha256`
 - Contiene eseguibili, runtime ONNX/VC++, modello Respiro-en, README, guida,
   protocollo beta e testi di licenza.
 - Non dipende da `build/`, Python, REAPER o dal workspace di sviluppo.

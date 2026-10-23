@@ -1,12 +1,13 @@
-# ============================================================================
+﻿# ============================================================================
 #  bulk_events_test.ps1 — 600 eventi automatici inclusi, esportati senza
 #  approvazioni individuali. Verifica il principio "rilieva, correggi le
 #  eccezioni, elabora".
 # ============================================================================
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$studio = Join-Path $root 'build\bin\Release\bc_studio.exe'
-$gen = Join-Path $root 'build\bin\Release\bc_cli.exe'
+$testBin = if ($env:BC_TEST_BIN) { $env:BC_TEST_BIN } else { Join-Path $root 'build\bin\Release' }
+$studio = Join-Path $testBin 'bc_studio.exe'
+$gen = Join-Path $testBin 'bc_cli.exe'
 $work = Join-Path $env:TEMP 'bc_bulk_events_test'
 if (Test-Path -LiteralPath $work) { Remove-Item -Recurse -Force $work }
 $inputDir = Join-Path $work 'input'
@@ -47,7 +48,7 @@ $session = [ordered]@{
 $sessionPath = Join-Path $work 'bulk.bcnstudio.json'
 $session | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $sessionPath -Encoding UTF8
 
-$process = Start-Process -FilePath $studio `
+$process = Start-Process -WindowStyle Hidden -FilePath $studio `
     -ArgumentList @('--session-export', "`"$sessionPath`"", "`"$outputDir`"") `
     -PassThru -Wait
 if ($process.ExitCode -ne 0) { throw "export bulk fallito: exit $($process.ExitCode)" }

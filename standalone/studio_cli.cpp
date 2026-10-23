@@ -1,3 +1,4 @@
+#include "version.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -888,6 +889,7 @@ int main(int argc, char** argv) {
     }
     const std::string command = argv[1];
     if (command == "selftest") return selftest();
+    if (command == "--version") { std::cout << "BreathClick Studio " << BC_STUDIO_VERSION << "\n"; return 0; }
     if (command == "session-selftest") return sessionSelftest();
     if (command == "review") return commandReview(argc, argv);
     if (command == "batch-review") return commandBatchReview(argc, argv);

@@ -19,7 +19,7 @@ target_include_directories(bc_studio_cli PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_SOURCE_DIR}"
     "${CMAKE_SOURCE_DIR}/core/include"
-    "${CMAKE_SOURCE_DIR}/third_party/onnxruntime/include")
+    "${THIRD_PARTY_DIR}/onnxruntime/include")
 
 target_compile_definitions(bc_studio_cli PRIVATE UNICODE _UNICODE)
 target_link_libraries(bc_studio_cli PRIVATE ai_breathclick_core)
@@ -59,7 +59,7 @@ target_include_directories(bc_studio PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_SOURCE_DIR}"
     "${CMAKE_SOURCE_DIR}/core/include"
-    "${CMAKE_SOURCE_DIR}/third_party/onnxruntime/include"
+    "${THIRD_PARTY_DIR}/onnxruntime/include"
     "${CMAKE_SOURCE_DIR}/editor")
 
 target_compile_definitions(bc_studio PRIVATE UNICODE _UNICODE)
@@ -79,9 +79,9 @@ bc_deploy_runtime_dependencies(bc_studio)
 
 
 # Porta accanto agli eseguibili il runtime ONNX e il modello Respiro-en.
-set(BC_ONNX_DLL "${CMAKE_SOURCE_DIR}/third_party/onnxruntime/onnxruntime.dll")
-set(BC_RESPIRO_MODEL "${CMAKE_SOURCE_DIR}/models/generale/respiro-en-dinamico.onnx")
-set(BC_RESPIRO_DATA "${CMAKE_SOURCE_DIR}/models/generale/respiro-en-dinamico.onnx.data")
+set(BC_ONNX_DLL "${THIRD_PARTY_DIR}/onnxruntime/onnxruntime.dll")
+set(BC_RESPIRO_MODEL "${BC_MODEL_DIR}/respiro-en-dinamico.onnx")
+set(BC_RESPIRO_DATA "${BC_MODEL_DIR}/respiro-en-dinamico.onnx.data")
 foreach(BC_TARGET bc_studio_cli bc_studio)
     if(EXISTS "${BC_ONNX_DLL}")
         add_custom_command(TARGET ${BC_TARGET} POST_BUILD
@@ -119,15 +119,28 @@ set(BC_STUDIO_TEST_WORK "$ENV{BC_STUDIO_WORK}" CACHE PATH
 if(NOT BC_STUDIO_TEST_WORK)
     set(BC_STUDIO_TEST_WORK "${CMAKE_SOURCE_DIR}/../AI_Fiati/_lavoro/breathclick_studio/2026-10-21")
 endif()
+if(BC_REQUIRE_RELEASE_TESTS)
+    if(NOT BC_PYTHON_EXECUTABLE)
+        message(FATAL_ERROR "Release tests require Python with NumPy and SoundFile")
+    endif()
+    execute_process(COMMAND "${CMAKE_COMMAND}" -E env PYTHONDONTWRITEBYTECODE=1
+        "${BC_PYTHON_EXECUTABLE}" -c "import numpy, soundfile"
+        RESULT_VARIABLE BC_PYTHON_TEST_STATUS)
+    if(NOT BC_PYTHON_TEST_STATUS EQUAL 0)
+        message(FATAL_ERROR "Release tests require working NumPy and SoundFile")
+    endif()
+endif()
 if(BC_PYTHON_EXECUTABLE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_studio_pipeline.py")
+    add_test(NAME bc_studio_portable_audio
+        COMMAND "${BC_PYTHON_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_portable_audio.py")
+    set_tests_properties(bc_studio_portable_audio PROPERTIES TIMEOUT 180)
     add_test(NAME bc_studio_pipeline_formats
         COMMAND "${BC_PYTHON_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_studio_pipeline.py")
     set_tests_properties(bc_studio_pipeline_formats PROPERTIES
         WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
         TIMEOUT 600)
-    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_review_end_to_end.py" AND
-       EXISTS "${BC_STUDIO_TEST_WORK}/input/1919.wav")
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_review_end_to_end.py")
         add_test(NAME bc_studio_review_e2e
             COMMAND "${BC_PYTHON_EXECUTABLE}"
                     "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_review_end_to_end.py")
@@ -135,8 +148,7 @@ if(BC_PYTHON_EXECUTABLE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_studi
             WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
             TIMEOUT 600)
     endif()
-    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_batch_review.py" AND
-       EXISTS "${BC_STUDIO_TEST_WORK}/input/1919.wav")
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_batch_review.py")
         add_test(NAME bc_studio_batch_review
             COMMAND "${BC_PYTHON_EXECUTABLE}"
                     "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_batch_review.py")
@@ -206,3 +218,18 @@ if(WIN32 AND EXISTS "${CMAKE_SOURCE_DIR}/editor/bulk_events_test.ps1")
         WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
         TIMEOUT 300)
 endif()
+
+# Test the selected build tree; never fall back to a pre-existing workspace binary.
+get_property(BC_DIRECTORY_TESTS DIRECTORY PROPERTY TESTS)
+foreach(BC_TEST IN LISTS BC_DIRECTORY_TESTS)
+    set_property(TEST ${BC_TEST} APPEND PROPERTY ENVIRONMENT
+        "BC_TEST_BIN=${CMAKE_BINARY_DIR}/bin/$<CONFIG>"
+        "BC_STUDIO_CLI=${CMAKE_BINARY_DIR}/bin/$<CONFIG>/bc_studio_cli.exe"
+        "BC_STUDIO_GEN=${CMAKE_BINARY_DIR}/bin/$<CONFIG>/bc_cli.exe"
+        "PYTHONDONTWRITEBYTECODE=1"
+        "BC_STUDIO_WORK=${BC_STUDIO_TEST_WORK}")
+    set_tests_properties(${BC_TEST} PROPERTIES FAIL_REGULAR_EXPRESSION "SKIP:;SKIPPED")
+    if(BC_TEST MATCHES "^(editor_|bc_studio_(project_gui|workflow|gui_interaction|performance|detection_settings|bulk_events|portable_audio))")
+        set_tests_properties(${BC_TEST} PROPERTIES RESOURCE_LOCK windows_gui)
+    endif()
+endforeach()

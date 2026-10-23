@@ -1,5 +1,15 @@
 # BreathClick Studio — Acceptance V1
 
+## Stato candidate 1.0.0-rc.1 (2026-10-23)
+
+Build Release e 29/29 CTest desktop passati; worker cancellabile/cache feature,
+calibratore indipendente, impostazioni/motore, persistenza e riconciliazione
+verificati. Build separata e nuovo ZIP in verifica; esiti definitivi in
+`../STATO_PROGETTO.md`. Le sezioni PASS 0.2.1 sottostanti conservano la baseline.
+Windows pulito, DPI/tema, follow audio reale, ascolto e profilo su due take reali
+restano aperti. Vedere `COLLAUDO_RC.md`.
+
+
 Criteri verificabili per arrivare dalla release candidata **0.2.1-beta** alla
 standalone **1.0**. Questo documento descrive cosa deve essere dimostrato, non
 promette che tutto sia gia' stato provato su una macchina pulita.
@@ -200,16 +210,16 @@ Legenda stato:
 
 La standalone 1.0 non si dichiara finche' non sono soddisfatti tutti:
 
-- [ ] build e 26/26 test su macchina Windows pulita (AC-01/AC-02);
+- [ ] build e tutti i 29 test su macchina Windows pulita (AC-01/AC-02);
 - [ ] ZIP estratto verificato con GUI/CLI e WAV/MP3/FLAC reali (AC-03/AC-04);
 - [ ] GUI verificata a DPI 125/150% e tema chiaro/scuro (AC-05);
 - [ ] Undo/Redo e regioni manuali verificati dall'utente su materiale reale
       (AC-06/AC-07);
 - [ ] performance e follow playhead misurati con audio reale (AC-08/AC-09);
-- [ ] anteprima con worker cancellabile e cache frame/probabilita'
+- [x] anteprima con worker cancellabile e cache frame/probabilita'
       (AC-11);
 - [ ] profilo personale end-to-end su due registrazioni reali (AC-12);
 - [ ] nessun test obbligatorio saltato e nessun limite nascosto;
 - [ ] nessun push/REAPER/originale modificato (AC-14).
 
-Fino ad allora la designazione corretta e' **release candidata 0.2.1-beta**.
+Fino ad allora la designazione corretta e' **release candidata 1.0.0-rc.1**.

@@ -12,7 +12,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from test_paths import CLI, INPUT, WORK
+from test_paths import CLI, GEN, INPUT, WORK
 PLANS = WORK / "review_plans"
 
 
@@ -25,11 +25,26 @@ def sha(path):
 
 
 def main():
-    if not all(os.path.exists(p) for p in (CLI, INPUT, PLANS)):
-        print("SKIP: CLI o dati non disponibili")
-        return 0
-    before = {n: sha(os.path.join(INPUT, n)) for n in os.listdir(INPUT) if n.endswith(".wav")}
+    global INPUT, PLANS
+    if not os.path.exists(CLI):
+        raise RuntimeError(f"CLI required: {CLI}")
     temp = tempfile.mkdtemp(prefix="bc_batch_review_")
+    if not all(os.path.exists(p) for p in (INPUT, PLANS)):
+        from pathlib import Path
+        INPUT, PLANS = Path(temp) / "input", Path(temp) / "plans"
+        INPUT.mkdir(); PLANS.mkdir()
+        for index in range(4):
+            source = INPUT / f"synthetic_{index}.wav"
+            subprocess.run([GEN, "gen-test", source, "--quiet"], check=True, capture_output=True)
+            if index < 2:
+                plan = {"schema": 2, "source": str(source), "sample_rate": 48000,
+                        "channels": 1, "reduction_db": -12, "fade_ms": 0,
+                        "events": [{"start": 48000, "end": 60000, "approved": True,
+                                    "enabled": True, "mode": "attenuate",
+                                    "decision_source": "review_harness", "training_eligible": False}]}
+                (PLANS / f"synthetic_{index}.plan.json").write_text(json.dumps(plan), encoding="utf-8")
+        print("Fixture: synthetic reviewed queue (no private plans required)")
+    before = {n: sha(os.path.join(INPUT, n)) for n in os.listdir(INPUT) if n.endswith(".wav")}
     try:
         result = subprocess.run(
             [CLI, "batch-review", INPUT, "--out-dir", temp, "--plans", PLANS],

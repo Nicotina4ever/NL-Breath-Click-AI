@@ -1,10 +1,10 @@
-# BreathClick Studio 0.2.1-beta
+# BreathClick Studio 1.0.0-rc.1
 
 Release candidata per Windows x64, con workflow multi-file per cartelle di
 spot. Il WAV originale non viene mai sovrascritto.
 
 
-## Novità della 0.2.1
+## Novità della candidata 1.0
 
 - Selezione molto più visibile: riempimento distinto, bordo luminoso, maniglie,
   stato INCLUSO/ESCLUSO e colore diverso per la selezione multipla.
@@ -17,8 +17,7 @@ spot. Il WAV originale non viene mai sovrascritto.
 - Impostazioni di rilevamento persistenti con OK/Applica/Annulla, Predefiniti,
   Salva/Carica preset e profili Conservativo/Bilanciato/Alta sensibilità.
 - **Anteprima locale** del rilevamento (10–20 s) con prima/dopo, conteggi
-  mantenuti/aggiunti/rimossi, ascolto della sola finestra e cache locale delle
-  analisi già viste.
+  mantenuti/aggiunti/rimossi, ascolto della sola finestra e cache delle feature in memoria e cancellazione dei lavori superati.
 - Riconciliazione sicura: una nuova analisi conserva manuali ed esclusioni;
   i conflitti ambigui vengono mostrati e non sovrascritti.
 - Prima versione reale di **apprendimento dalle correzioni**: etichette
@@ -39,9 +38,9 @@ README.md                      questo file
 GUIDA_STUDIO.md                guida operativa
 LEGGIMI_AVVIO.txt              avvio rapido
 BETA_TEST_PROTOCOL.md          protocollo e checklist di collaudo
-CHANGELOG.md                   note di release 0.2.1
+CHANGELOG.md                   note della release candidate
 THIRD_PARTY_NOTICES.md         attribuzioni
-SHA256SUMS.txt                 hash del pacchetto (fornito accanto allo ZIP)
+BreathClickStudio_1.0.0-rc.1.zip.sha256                 hash del pacchetto (fornito accanto allo ZIP)
 ```
 
 ## Requisiti
@@ -97,15 +96,16 @@ editoriali. L'autosalvataggio è in `%TEMP%\BreathClick` e si riprende dal menu
 
 ## Stato
 
-Versione **0.2.1-beta**: workflow multi-file e progetto, inclusione automatica
+Versione **1.0.0-rc.1**: workflow multi-file e progetto, inclusione automatica
 degli eventi con correzione delle sole eccezioni, importazione WAV/MP3/FLAC ed
 esportazione WAV o MP3 (LAME, CBR/VBR), selezione visibile, Undo/Redo atomici,
 regioni manuali complete, segui cursore, impostazioni persistenti con anteprima
 locale e riconciliazione sicura, prima versione del profilo personale.
-La suite automatica è **26/26 CTest** e include GUI reale, rendering della
-selezione, 600 eventi, anteprima/settings, performance di ridisegno, 10 file
-reali e test di riconciliazione/apprendimento. Restano da fare la prova su
-macchina Windows pulita e il giudizio d'ascolto.
+La suite di release registra **29 CTest**: automazione Win32 della GUI,
+600 eventi, cronologia, errori di salvataggio, calibratore e audio sintetico
+WAV/MP3/FLAC. Gli esiti effettivi sono nel changelog e nel registro progetto.
+Restano da completare Windows pulito, DPI/tema, uscita audio reale e ascolto.
+Il collaudo breve e' in `COLLAUDO_RC.md`.
 
 Vedere `BETA_TEST_PROTOCOL.md` per il piano di prova e i criteri di uscita.
 

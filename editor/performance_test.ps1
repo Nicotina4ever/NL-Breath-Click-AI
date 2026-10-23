@@ -1,4 +1,4 @@
-# ============================================================================
+﻿# ============================================================================
 #  performance_test.ps1 — misura il ridisegno Win32 reale con 600 eventi.
 #
 #  Il trascinamento e la sua correttezza sono coperti dal test GUI reale
@@ -16,8 +16,9 @@ public class PerfGui {
 }
 "@
 $root = Split-Path -Parent $PSScriptRoot
-$studio = Join-Path $root 'build\bin\Release\bc_studio.exe'
-$gen = Join-Path $root 'build\bin\Release\bc_cli.exe'
+$testBin = if ($env:BC_TEST_BIN) { $env:BC_TEST_BIN } else { Join-Path $root 'build\bin\Release' }
+$studio = Join-Path $testBin 'bc_studio.exe'
+$gen = Join-Path $testBin 'bc_cli.exe'
 $work = Join-Path $env:TEMP ('bc_perf_test_' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force $work | Out-Null
 $wav = Join-Path $work 'fixture.wav'
@@ -43,7 +44,7 @@ $session = [ordered]@{
 $sessionPath = Join-Path $work 'perf.bcnstudio.json'
 $session | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $sessionPath -Encoding UTF8
 
-$proc = Start-Process -FilePath $studio -ArgumentList @('--session', "`"$sessionPath`"") -PassThru
+$proc = Start-Process -WindowStyle Normal -FilePath $studio -ArgumentList @('--session', "`"$sessionPath`"") -PassThru
 $hwnd = [IntPtr]::Zero
 for ($i = 0; $i -lt 50; $i++) {
     Start-Sleep -Milliseconds 200

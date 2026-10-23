@@ -1,4 +1,4 @@
-# ============================================================================
+﻿# ============================================================================
 #  workflow_test.ps1 — import -> analizza tutti -> approva -> esporta tutti.
 #
 #  Tre WAV sintetici, nessun audio utente, nessun REAPER. Verifica il flusso
@@ -7,8 +7,9 @@
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
-$studio = Join-Path $root 'build\bin\Release\bc_studio.exe'
-$gen = Join-Path $root 'build\bin\Release\bc_cli.exe'
+$testBin = if ($env:BC_TEST_BIN) { $env:BC_TEST_BIN } else { Join-Path $root 'build\bin\Release' }
+$studio = Join-Path $testBin 'bc_studio.exe'
+$gen = Join-Path $testBin 'bc_cli.exe'
 $work = Join-Path $env:TEMP 'bc_workflow_test'
 if (Test-Path -LiteralPath $work) { Remove-Item -Recurse -Force $work }
 $inputDir = Join-Path $work 'input'
@@ -37,7 +38,7 @@ for ($i = 1; $i -le 3; $i++) {
 
 $arguments = @('--workflow-test', "`"$outputDir`"")
 foreach ($wav in $inputs) { $arguments += "`"$wav`"" }
-$process = Start-Process -FilePath $studio -ArgumentList $arguments -PassThru -Wait
+$process = Start-Process -WindowStyle Hidden -FilePath $studio -ArgumentList $arguments -PassThru -Wait
 if ($process.ExitCode -ne 0) { throw "bc_studio --workflow-test ha restituito $($process.ExitCode)" }
 
 $outputs = @(Get-ChildItem -LiteralPath $outputDir -Filter '*_breathclick.wav')

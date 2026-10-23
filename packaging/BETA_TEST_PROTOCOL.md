@@ -1,4 +1,4 @@
-# Protocollo beta — BreathClick Studio 0.2.1-beta
+# Protocollo beta — BreathClick Studio 1.0.0-rc.1
 
 Scopo: verificare l'uso quotidiano professionale della release candidata e
 raccogliere prove riproducibili. Non è un test di laboratorio esaustivo e non
@@ -16,7 +16,7 @@ sostituisce il giudizio d'ascolto.
 ## 1. Installazione e avvio
 
 - [ ] Estrarre il pacchetto in una cartella nuova.
-- [ ] Verificare lo SHA-256 con `SHA256SUMS.txt`.
+- [ ] Verificare lo SHA-256 con `BreathClickStudio_1.0.0-rc.1.zip.sha256`.
 - [ ] Avviare `bc_studio.exe`: finestra visibile, nessun errore.
 - [ ] Eseguire `bc_studio_cli.exe selftest`: esito OK.
 - [ ] Verificare che `bc_studio_cli.exe --help` non richieda Python o REAPER.

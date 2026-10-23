@@ -42,8 +42,8 @@ target_include_directories(ai_breathclick_core
     PUBLIC
         "${CMAKE_CURRENT_SOURCE_DIR}/include"
     PRIVATE
-        "${CMAKE_SOURCE_DIR}/third_party/dr_libs"
-        "${CMAKE_SOURCE_DIR}/third_party/lame/include"
+        "${THIRD_PARTY_DIR}/dr_libs"
+        "${THIRD_PARTY_DIR}/lame/include"
 )
 
 target_link_libraries(ai_breathclick_core PUBLIC kissfft)

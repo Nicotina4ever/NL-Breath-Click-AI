@@ -1,4 +1,4 @@
-# ============================================================================
+﻿# ============================================================================
 #  test_tracce.ps1 - La multi-traccia funziona?
 #
 #  L'editor accetta piu' file: ognuno diventa una traccia. Il dialogo di
@@ -38,8 +38,9 @@ $WM_COMMAND     = 0x0111
 $WM_CLOSE       = 0x0010
 
 $root   = Split-Path -Parent $PSScriptRoot
-$editor = Join-Path $root 'build\bin\Release\bc_editor.exe'
-$cli    = Join-Path $root 'build\bin\Release\bc_cli.exe'
+$testBin = if ($env:BC_TEST_BIN) { $env:BC_TEST_BIN } else { Join-Path $root 'build\bin\Release' }
+$editor = Join-Path $testBin 'bc_editor.exe'
+$cli    = Join-Path $testBin 'bc_cli.exe'
 $wa     = Join-Path $env:TEMP 'bc_track_a.wav'
 $wb     = Join-Path $env:TEMP 'bc_track_b.wav'
 
@@ -47,7 +48,7 @@ $wb     = Join-Path $env:TEMP 'bc_track_b.wav'
 & $cli gen-test $wb --quiet 2>&1 | Out-Null
 
 # Due file, due tracce.
-$proc = Start-Process -FilePath $editor -ArgumentList "`"$wa`" `"$wb`"" -PassThru
+$proc = Start-Process -WindowStyle Normal -FilePath $editor -ArgumentList "`"$wa`" `"$wb`"" -PassThru
 $hwnd = [IntPtr]::Zero
 for ($i = 0; $i -lt 40; $i++) {
     Start-Sleep -Milliseconds 250

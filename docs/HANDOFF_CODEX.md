@@ -1,3 +1,10 @@
+# Handoff corrente — Studio 1.0.0-rc.1
+
+Proseguire da `../STATO_PROGETTO.md` e `STUDIO_V1_PROGRESS.md`, branch
+`codex/studio-v1`. Presa in carico completata; non ripetere l'audit 0.2.1.
+Comandi aggiornati in `../BUILDING.md`, dipendenze in `DEPENDENCIES.lock.json`.
+La cronologia seguente descrive il checkpoint 0.2.1, non lo stato corrente.
+
 # Handoff Codex — BreathClick Studio 0.2.1-beta
 
 Data del handoff: 2026-10-23. Questo documento descrive il progetto **reale**

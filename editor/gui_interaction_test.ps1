@@ -1,4 +1,4 @@
-# ============================================================================
+﻿# ============================================================================
 #  gui_interaction_test.ps1 — collaudo della GUI con mouse e tastiera reali.
 #
 #  Apre una sessione con due respiri noti, clicca una regione, trascina centro
@@ -9,8 +9,9 @@
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
-$studio = Join-Path $root 'build\bin\Release\bc_studio.exe'
-$gen = Join-Path $root 'build\bin\Release\bc_cli.exe'
+$testBin = if ($env:BC_TEST_BIN) { $env:BC_TEST_BIN } else { Join-Path $root 'build\bin\Release' }
+$studio = Join-Path $testBin 'bc_studio.exe'
+$gen = Join-Path $testBin 'bc_cli.exe'
 $work = Join-Path $env:TEMP 'bc_gui_interaction_test'
 if (Test-Path -LiteralPath $work) { Remove-Item -Recurse -Force $work }
 New-Item -ItemType Directory -Force $work | Out-Null
@@ -190,7 +191,7 @@ function ClickControl($hwnd) {
     Start-Sleep -Milliseconds 250
 }
 
-$proc = Start-Process -FilePath $studio -ArgumentList @('--session', "`"$sessionPath`"") -PassThru
+$proc = Start-Process -WindowStyle Normal -FilePath $studio -ArgumentList @('--session', "`"$sessionPath`"") -PassThru
 $script:hwnd = [IntPtr]::Zero
 $script:procId = $proc.Id
 $script:dialogHandle = [IntPtr]::Zero

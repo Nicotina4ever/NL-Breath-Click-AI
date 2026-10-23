@@ -1,4 +1,4 @@
-# Guida operativa — BreathClick Studio 0.2.1-beta
+# Guida operativa — BreathClick Studio 1.0.0-rc.1
 
 Questa guida descrive la versione consegnata. Non copre REAPER, training o
 strumenti di sviluppo. Il WAV originale non viene mai modificato.
@@ -137,9 +137,11 @@ Aprire **Rilevamento → Impostazioni di rilevamento...** (oppure `F2`).
   il confronto **Prima/Dopo** e i conteggi mantenuti/aggiunti/rimossi.
   **Ascolta anteprima** riproduce la finestra locale senza toccare il progetto;
   lo stesso pulsante la ferma.
-- Le analisi dell'anteprima sono messe in una cache locale (fino a 8
-  combinazioni file/finestra/parametri): tornando su una combinazione già
-  calcolata non viene ripetuta l'analisi.
+- L'analisi locale gira in background; cambi rapidi annullano i risultati
+  superati. La cache delle feature resta in memoria finche' il dialogo e' aperto.
+  Ascolta Prima riproduce l'originale; Ascolta Dopo applica attenuazione e
+  riparazione click correnti alle proposte DSP. Per Taglia/Dimezza usa l'anteprima
+  del risultato nel workflow principale.
 - Finché non si preme **OK** o **Applica**, parametri e anteprima sono
   temporanei e il progetto non cambia. **Annulla** riporta alla configurazione
   confermata in precedenza.
@@ -255,3 +257,10 @@ REAPER non vengono aperti né modificati.
 - Salvare il progetto prima di un batch lungo.
 - Controllare `breathclick_export_report.json` e i `.edit.json`.
 - Annotare gli errori con numero di file, tasto, stato e messaggio.
+
+Le impostazioni confermate aggiornano progetto e default globali; riaprire un
+progetto o una sessione ripristina i suoi valori senza riscrivere i default.
+Il calibratore usa un file separato per valutare miss e falsi positivi; non
+recupera automaticamente respiri mancati. Le copie dello stesso audio non
+valgono come registrazioni indipendenti. Le generazioni di sessione precedenti
+restano nella cartella .breathclick_sessions: non sono audio originali.

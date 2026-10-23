@@ -14,7 +14,7 @@ import numpy as np
 import soundfile as sf
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from test_paths import CLI, INPUT, WORK
+from test_paths import CLI, GEN, INPUT, WORK
 from riff_strict import parse as parse_riff
 
 SOURCE = INPUT / "1919.wav"
@@ -37,11 +37,22 @@ def map_original(report, sample):
 
 
 def main():
-    if not os.path.exists(SOURCE) or not os.path.exists(CLI):
-        print("SKIP: sorgente 1919 o CLI non disponibili")
-        return 0
-    original_hash = sha(SOURCE)
+    global SOURCE, REJECT_SECONDS
+    if not os.path.exists(CLI):
+        raise RuntimeError(f"CLI required: {CLI}")
     temp = tempfile.mkdtemp(prefix="bc_review_e2e_")
+    if not os.path.exists(SOURCE):
+        SOURCE = os.path.join(temp, "synthetic.wav")
+        subprocess.run([GEN, "gen-test", SOURCE, "--quiet"], check=True, capture_output=True)
+        proposals = os.path.join(temp, "proposals.json")
+        subprocess.run([CLI, "analyze", SOURCE, "--detector", "dsp", "--json", proposals], check=True, capture_output=True)
+        with open(proposals, encoding="utf-8") as stream:
+            proposal = json.load(stream)["events"][0]
+        REJECT_SECONDS = (proposal["start_s"] + proposal["end_s"]) / 2
+        print("Fixture: synthetic review (no private recording required)")
+    else:
+        print("Fixture: existing prepared recording, read only")
+    original_hash = sha(SOURCE)
     try:
         result = subprocess.run(
             [CLI, "review", SOURCE, "--reject", str(REJECT_SECONDS),

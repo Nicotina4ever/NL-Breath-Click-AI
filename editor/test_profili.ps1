@@ -1,4 +1,4 @@
-# ============================================================================
+﻿# ============================================================================
 #  test_profili.ps1 - I profili di modello funzionano?
 #
 #  Un profilo e' un assetto di rilevamento salvato con un nome. Il profilo
@@ -33,12 +33,13 @@ $WM_COMMAND  = 0x0111
 $WM_CLOSE    = 0x0010
 
 $root   = Split-Path -Parent $PSScriptRoot
-$editor = Join-Path $root 'build\bin\Release\bc_editor.exe'
-$cli    = Join-Path $root 'build\bin\Release\bc_cli.exe'
+$testBin = if ($env:BC_TEST_BIN) { $env:BC_TEST_BIN } else { Join-Path $root 'build\bin\Release' }
+$editor = Join-Path $testBin 'bc_editor.exe'
+$cli    = Join-Path $testBin 'bc_cli.exe'
 $wav    = Join-Path $env:TEMP 'bc_profili.wav'
 & $cli gen-test $wav --quiet 2>&1 | Out-Null
 
-$proc = Start-Process -FilePath $editor -ArgumentList "`"$wav`"" -PassThru
+$proc = Start-Process -WindowStyle Normal -FilePath $editor -ArgumentList "`"$wav`"" -PassThru
 $hwnd = [IntPtr]::Zero
 for ($i = 0; $i -lt 40; $i++) {
     Start-Sleep -Milliseconds 250
@@ -72,7 +73,7 @@ Check "all'avvio si parte dal profilo base" ($testo1 -match 'profilo: base') "st
 # appena si aggiunge un profilo, quindi il test non deve sapere quale sia il
 # secondo: deve solo verificare che il cambio avvenga e che il nome mostrato
 # sia uno di quelli realmente presenti.
-$cartellaModelli = Join-Path $root 'build\bin\Release\models'
+$cartellaModelli = Join-Path $testBin 'models'
 $disponibili = @(Get-ChildItem $cartellaModelli -Directory -ErrorAction SilentlyContinue |
                  ForEach-Object { $_.Name })
 Write-Host "        profili trovati: $($disponibili -join ', ')" -ForegroundColor DarkGray

@@ -17,7 +17,7 @@ sono la fonte autorevole.
 ## 1. Radice Git e struttura
 
 - Radice Git effettiva: `K:/AI/Auto_Editing/AI_BreathClick`.
-- Branch di sviluppo: `studio-breathclick`.
+- Branch di sviluppo: `codex/studio-v1`; baseline `studio-breathclick` invariata.
 - Non inizializzare un secondo repository e non eseguire `git add .` dalla
   radice del workspace.
 - `core/` — motore condiviso DSP, rilevamento, audio I/O, editing e learning.
@@ -84,8 +84,8 @@ file. Non copiare o modificare i dati protetti esterni; documenta il percorso.
 
 ## 5. Stato corrente e regola di consegna
 
-Versione applicativa **0.2.1-beta**; ZIP corrente
-`dist/BreathClickStudio_0.2.1-beta.zip` (hash riportato in
+Versione applicativa **1.0.0-rc.1**; ZIP corrente
+`dist/BreathClickStudio_1.0.0-rc.1.zip` (hash riportato in
 `STATO_PROGETTO.md`). Il checkpoint locale Git e' l'ultimo commit del branch;
 `dist/` e' ignorato e va rigenerato con
 `scripts/package_studio.ps1`.
@@ -103,3 +103,7 @@ suite e non rifattorizzare l'architettura. I componenti gia' isolabili sono
 `standalone/studio_*`; la GUI Win32, i percorsi AppData e le dipendenze
 binarie/ONNX dovranno essere isolate prima dell'integrazione. Dettagli in
 `docs/HANDOFF_CODEX.md`.
+
+Per la candidate: `BUILDING.md` descrive la build separata e la configurazione
+`BC_REQUIRE_RELEASE_TESTS=ON` (29 test). Esiti correnti in STATO; non chiamare
+1.0 finale una candidate senza i collaudi reali di docs/COLLAUDO_RC.md.

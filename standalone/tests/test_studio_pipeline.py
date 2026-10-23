@@ -18,9 +18,8 @@ import soundfile as sf
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from riff_strict import parse as parse_riff
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-CLI = os.path.join(ROOT, "build", "bin", "Release", "bc_studio_cli.exe")
-GEN = os.path.join(ROOT, "build", "bin", "Release", "bc_cli.exe")
+from test_paths import CLI, GEN
+
 
 
 def sha(path):

@@ -1,4 +1,4 @@
-# ============================================================================
+﻿# ============================================================================
 #  verify_release.ps1 — verifica la distribuzione, non solo il build tree.
 #
 #  Uso:
@@ -16,7 +16,9 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$ZipPath,
     [switch]$StaticOnly,
-    [switch]$KeepTemp
+    [switch]$KeepTemp = $true,
+    [string]$PythonExecutable = '',
+    [switch]$RunGuiTests
 )
 
 $ErrorActionPreference = 'Stop'
@@ -36,6 +38,9 @@ Expand-Archive -LiteralPath $zip -DestinationPath $extract
 $required = @(
     'bc_studio.exe',
     'bc_studio_cli.exe',
+    'bc_cli.exe',
+    'PACKAGE_MANIFEST.json',
+    'models\generale\respiro-en-dinamico.onnx.data',
     'libmp3lame.dll',
     'onnxruntime.dll',
     'msvcp140.dll',
@@ -52,6 +57,16 @@ foreach ($relative in $required) {
     if (-not (Test-Path -LiteralPath $path)) {
         throw "File obbligatorio assente nel pacchetto: $relative"
     }
+}
+
+# Verify the exact package payload before launching it.
+$manifest = Get-Content -LiteralPath (Join-Path $extract 'PACKAGE_MANIFEST.json') -Raw | ConvertFrom-Json
+$extractPrefix = [IO.Path]::GetFullPath($extract).TrimEnd('\') + '\'
+foreach ($entry in $manifest) {
+    $payload = [IO.Path]::GetFullPath((Join-Path $extract $entry.path))
+    if (-not $payload.StartsWith($extractPrefix, [StringComparison]::OrdinalIgnoreCase)) { throw 'Manifest path outside extraction' }
+    if (-not (Test-Path -LiteralPath $payload -PathType Leaf) -or
+        (Get-FileHash -LiteralPath $payload -Algorithm SHA256).Hash -ne $entry.sha256) { throw "Package hash mismatch: $($entry.path)" }
 }
 
 $dumpbin = Get-Command dumpbin.exe -ErrorAction SilentlyContinue
@@ -114,20 +129,41 @@ foreach ($exe in @(Get-ChildItem $extract -Filter '*.exe')) {
 
 # Ogni dipendenza non di sistema deve essere nel pacchetto o in Windows.
 foreach ($dep in $allDeps.Keys) {
+    if ($dep -match '^(msvcp|vcruntime|concrt|vccorlib)') {
+        if (-not (Test-Path -LiteralPath (Join-Path $extract $dep))) { throw "VC++ dependency missing from package: $dep" }
+        continue
+    }
     if ($systemNames -contains $dep -or $systemDlls.ContainsKey($dep) -or $dep -like 'api-ms-win-*') { continue }
     if (-not (Test-Path -LiteralPath (Join-Path $extract $dep))) {
         throw "Dipendenza non risolta nel pacchetto: $dep (richiesta da $($allDeps[$dep] -join ', '))"
     }
 }
+# Native programs run with only Windows in PATH and a fresh user state.
+$savedEnvironment = @{}
+foreach ($name in @('PATH','APPDATA','TEMP','TMP','BC_TEST_BIN','BC_STUDIO_CLI','BC_STUDIO_GEN','BC_STUDIO_INPUT','BC_STUDIO_WORK','PYTHONDONTWRITEBYTECODE')) {
+    $savedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
+}
+try {
+    $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+    $env:APPDATA = Join-Path $work 'appdata'
+    $env:TEMP = Join-Path $work 'temp'
+    $env:TMP = $env:TEMP
+    New-Item -ItemType Directory -Force -Path $env:APPDATA,$env:TEMP | Out-Null
+    $env:BC_TEST_BIN = $extract
+    $env:BC_STUDIO_CLI = Join-Path $extract 'bc_studio_cli.exe'
+    $env:BC_STUDIO_GEN = Join-Path $extract 'bc_cli.exe'
+    $env:BC_STUDIO_INPUT = $null
+    $env:BC_STUDIO_WORK = Join-Path $work 'no_private_fixtures'
+    $env:PYTHONDONTWRITEBYTECODE = '1'
 # La CLI deve partire dalla cartella estratta, senza PATH di sviluppo.
 $cli = Join-Path $extract 'bc_studio_cli.exe'
-$cliProcess = Start-Process -FilePath $cli -ArgumentList 'selftest' -WorkingDirectory $extract -PassThru -Wait
+$cliProcess = Start-Process -WindowStyle Hidden -FilePath $cli -ArgumentList 'selftest' -WorkingDirectory $extract -PassThru -Wait
 if ($cliProcess.ExitCode -ne 0) { throw "bc_studio_cli selftest fallito (exit $($cliProcess.ExitCode))" }
 
 if (-not $StaticOnly) {
     # Avvio GUI con il codec presente.
     $gui = Join-Path $extract 'bc_studio.exe'
-    $guiProcess = Start-Process -FilePath $gui -WorkingDirectory $extract -PassThru
+    $guiProcess = Start-Process -WindowStyle Normal -FilePath $gui -WorkingDirectory $extract -PassThru
     Start-Sleep -Seconds 3
     $guiProcess.Refresh()
     if ($guiProcess.HasExited) { throw "GUI terminata subito (exit $($guiProcess.ExitCode))" }
@@ -138,7 +174,7 @@ if (-not $StaticOnly) {
     # un messaggio al momento dell'esportazione.
     $noDll = Join-Path $work 'package_without_mp3lame'
     Copy-Item -LiteralPath $extract -Destination $noDll -Recurse
-    Remove-Item -LiteralPath (Join-Path $noDll 'libmp3lame.dll') -Force
+    Rename-Item -LiteralPath (Join-Path $noDll 'libmp3lame.dll') -NewName 'libmp3lame.disabled'
     $guiNo = Start-Process -FilePath (Join-Path $noDll 'bc_studio.exe') -WorkingDirectory $noDll -PassThru
     Start-Sleep -Seconds 3
     $guiNo.Refresh()
@@ -147,7 +183,33 @@ if (-not $StaticOnly) {
     Stop-Process -Id $guiNo.Id -Force
 }
 
+if ($PythonExecutable) {
+    $python = [IO.Path]::GetFullPath($PythonExecutable)
+    if (-not (Test-Path -LiteralPath $python)) { throw "Validation Python missing: $python" }
+    foreach ($test in @('test_studio_pipeline.py','test_edit_engine.py','test_review_end_to_end.py','test_batch_review.py','test_portable_audio.py')) {
+        & $python (Join-Path $root "standalone\tests\$test")
+        if ($LASTEXITCODE -ne 0) { throw "Extracted package workflow failed: $test" }
+    }
+    if (-not $StaticOnly) {
+        $env:BC_TEST_BIN = $noDll
+        $env:BC_STUDIO_CLI = Join-Path $noDll 'bc_studio_cli.exe'
+        & $python (Join-Path $root 'standalone\tests\test_portable_audio.py') --codec-absent
+        if ($LASTEXITCODE -ne 0) { throw 'Optional-codec workflow failed' }
+        $env:BC_TEST_BIN = $extract
+        $env:BC_STUDIO_CLI = Join-Path $extract 'bc_studio_cli.exe'
+    }
+}
+if ($RunGuiTests -and -not $StaticOnly) {
+    foreach ($test in @('project_test.ps1','workflow_test.ps1','gui_interaction_test.ps1','detection_settings_test.ps1','performance_test.ps1','bulk_events_test.ps1')) {
+        & (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "editor\$test")
+        if ($LASTEXITCODE -ne 0) { throw "Extracted package GUI test failed: $test" }
+    }
+}
+} finally {
+    foreach ($name in $savedEnvironment.Keys) { [Environment]::SetEnvironmentVariable($name, $savedEnvironment[$name], 'Process') }
+}
+
 $files = Get-ChildItem $extract -Recurse -File
 Write-Host ("RELEASE VERIFY OK: {0} file, {1} dipendenze PE controllate" -f $files.Count, $allDeps.Count)
 Write-Host ("ZIP: {0}" -f $zip)
-if (-not $KeepTemp) { Remove-Item -LiteralPath $work -Recurse -Force }
+Write-Host "Validation artifacts retained: $work"

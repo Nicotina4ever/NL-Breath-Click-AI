@@ -80,3 +80,18 @@ gruppi di operazioni audio e cancellazione della transazione ripristinano i
 campioni. Il drag riusa lo snapshot di cronologia e rinvia render/autosave;
 autosave ripetuto solo quando ci sono modifiche nuove. Conflitti preservati
 e conteggi conservati nella barra di stato. Prossimo: build separata e RC.
+
+## Preparazione release candidate
+
+Versione GUI/CLI/PE unificata a **1.0.0-rc.1**. Dipendenze esterne fissate in
+`DEPENDENCIES.lock.json`: 111 file verificati, nessuna sostituzione/download.
+Test con binari espliciti; review/batch generano fixture sintetiche se quelle
+private non sono disponibili; nessun SKIP puo' risultare PASS di release.
+Nuovo test nativo su WAV/MP3/FLAC stereo e session/export; suite **29/29 in
+73,74 s** (`build/rc-final-ctest.log`). Ridisegno 600 regioni 5,79 ms;
+100 richieste GUI 364 ms. Il primo avvio del nuovo test ha evidenziato il path
+moduli del Python incorporato, corretto prima della suite finale.
+
+Prossimo: commit RC, archivio sorgente separato, build/test con dipendenze
+condivise in sola lettura e fixture vuote, poi package/verify con PATH e AppData
+isolati. `BUILDING.md` contiene i comandi; `COLLAUDO_RC.md` solo prove umane.

@@ -18,7 +18,7 @@ add_executable(bc_persistence_tests test_persistence.cpp
     "${CMAKE_SOURCE_DIR}/standalone/studio_engine.cpp"
     "${CMAKE_SOURCE_DIR}/standalone/respiro_onnx.cpp")
 target_include_directories(bc_persistence_tests PRIVATE "${CMAKE_SOURCE_DIR}"
-    "${CMAKE_SOURCE_DIR}/third_party/onnxruntime/include")
+    "${THIRD_PARTY_DIR}/onnxruntime/include")
 target_link_libraries(bc_persistence_tests PRIVATE ai_breathclick_core)
 set_target_properties(bc_persistence_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 add_test(NAME bc_persistence_tests COMMAND bc_persistence_tests)

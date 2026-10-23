@@ -22,8 +22,9 @@ public class DsGui {
 }
 "@
 $root = Split-Path -Parent $PSScriptRoot
-$studio = Join-Path $root 'build\bin\Release\bc_studio.exe'
-$gen = Join-Path $root 'build\bin\Release\bc_cli.exe'
+$testBin = if ($env:BC_TEST_BIN) { $env:BC_TEST_BIN } else { Join-Path $root 'build\bin\Release' }
+$studio = Join-Path $testBin 'bc_studio.exe'
+$gen = Join-Path $testBin 'bc_cli.exe'
 if (-not (Test-Path $studio) -or -not (Test-Path $gen)) { throw 'build non trovata' }
 $work = Join-Path $env:TEMP ('bc_settings_test_' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force $work | Out-Null
@@ -58,7 +59,7 @@ function FindDialog($pidValue) {
     return [IntPtr]::Zero
 }
 function StartStudio() {
-    $proc = Start-Process -FilePath $studio -ArgumentList @("`"$wav`"") -PassThru
+    $proc = Start-Process -WindowStyle Normal -FilePath $studio -ArgumentList @("`"$wav`"") -PassThru
     for ($i = 0; $i -lt 40; $i++) {
         Start-Sleep -Milliseconds 200
         $proc.Refresh()

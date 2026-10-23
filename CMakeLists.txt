@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(AI_BreathClick
-    VERSION 0.2.0
+    VERSION 1.0.0
     DESCRIPTION "Riduzione automatica di respiri e click in registrazioni vocali"
     LANGUAGES C CXX)
 
@@ -25,7 +25,12 @@ enable_testing()
 #  I percorsi possono essere sovrascritti da variabili d'ambiente, cosi' il
 #  progetto si compila anche se le dipendenze sono altrove.
 # ============================================================================
-set(THIRD_PARTY_DIR "${CMAKE_SOURCE_DIR}/third_party")
+set(THIRD_PARTY_DIR "${CMAKE_SOURCE_DIR}/third_party" CACHE PATH "Dipendenze esterne verificate")
+set(BC_MODEL_DIR "${CMAKE_SOURCE_DIR}/models/generale" CACHE PATH "Modello Respiro-en verificato")
+set(BC_STUDIO_VERSION "${PROJECT_VERSION}-rc.1")
+configure_file(shared/version.h.in "${CMAKE_BINARY_DIR}/generated/version.h" @ONLY)
+include_directories("${CMAKE_BINARY_DIR}/generated")
+option(BC_REQUIRE_RELEASE_TESTS "Richiedi tutte le dipendenze dei test di release" OFF)
 
 # ============================================================================
 #  Opzioni
@@ -40,6 +45,10 @@ option(BC_BUILD_CLI       "Compila la CLI offline e le utilita' di test" ON)
 option(BC_BUILD_EDITOR    "Compila la GUI/editor condivisa"             ON)
 option(BC_BUILD_STUDIO    "Compila BreathClick Studio"                 ON)
 option(BC_BUILD_TESTS     "Compila i test"                              ON)
+
+if(BC_REQUIRE_RELEASE_TESTS AND (NOT BC_BUILD_CLI OR NOT BC_BUILD_EDITOR OR NOT BC_BUILD_STUDIO OR NOT BC_BUILD_TESTS))
+    message(FATAL_ERROR "Release validation requires CLI, editor, Studio and all tests")
+endif()
 
 if(NOT BC_BUILD_CLI AND NOT BC_BUILD_STUDIO)
     message(FATAL_ERROR "Nessun componente selezionato: abilitare almeno BC_BUILD_CLI o BC_BUILD_STUDIO")
@@ -68,18 +77,7 @@ endif()
 set_target_properties(kissfft PROPERTIES FOLDER "third_party")
 
 # ============================================================================
-add_subdirectory(third_party/lame)
-# Il codec MP3 e' opzionale: l'applicazione non lo importa all'avvio.
-# La DLL viene comunque costruita e copiata accanto agli eseguibili.
-foreach(bc_codec_target bc_studio bc_studio_cli bc_editor)
-    if(TARGET ${bc_codec_target} AND TARGET mp3lame)
-        add_dependencies(${bc_codec_target} mp3lame)
-        add_custom_command(TARGET ${bc_codec_target} POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                    "$<TARGET_FILE:mp3lame>" "$<TARGET_FILE_DIR:${bc_codec_target}>"
-            COMMENT "Copia codec MP3 accanto all'eseguibile")
-    endif()
-endforeach()
+add_subdirectory("${THIRD_PARTY_DIR}/lame" "${CMAKE_BINARY_DIR}/third_party/lame")
 
 # ============================================================================
 add_subdirectory(core)
@@ -100,6 +98,12 @@ if(BC_BUILD_TESTS)
     add_subdirectory(tests)
 endif()
 
+foreach(bc_codec_target bc_studio bc_studio_cli bc_editor bc_codec_tests)
+    if(TARGET ${bc_codec_target} AND TARGET mp3lame)
+        add_dependencies(${bc_codec_target} mp3lame)
+    endif()
+endforeach()
+
 # ============================================================================
 #  Opzioni di compilazione
 # ============================================================================
@@ -115,7 +119,7 @@ endif()
 # ============================================================================
 message(STATUS "")
 message(STATUS "================ Riepilogo configurazione ================")
-message(STATUS "  Versione          : ${PROJECT_VERSION}")
+message(STATUS "  Versione          : ${BC_STUDIO_VERSION}")
 message(STATUS "  CLI offline       : ${BC_BUILD_CLI}")
 message(STATUS "  Editor waveform   : ${BC_BUILD_EDITOR}")
 message(STATUS "  Test              : ${BC_BUILD_TESTS}")

@@ -1,132 +1,85 @@
-# BreathClick Studio release package.
-# Creates the current ZIP in dist/ and moves a previous ZIP to _backup/releases.
-# Never deletes sources, models, WAV files or the previous ZIP.
+﻿# Build a version-checked portable candidate from an explicitly selected build.
 [CmdletBinding()]
 param(
-    [string]$Version = '0.2.1-beta',
+    [string]$Version = '1.0.0-rc.1',
+    [string]$BuildDirectory = '',
+    [string]$DependencyRoot = '',
+    [string]$ModelDirectory = '',
     [string]$RuntimeDirectory = ''
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$build = Join-Path $root 'build\bin\Release'
-$stage = Join-Path $root "build\package_studio_$Version"
-$zip = Join-Path $root "dist\BreathClickStudio_$Version.zip"
-$backupRoot = Join-Path (Split-Path $root -Parent) '_backup'
-
-$required = @(
-    (Join-Path $build 'bc_studio.exe'),
-    (Join-Path $build 'bc_studio_cli.exe'),
-    (Join-Path $build 'libmp3lame.dll'),
-    (Join-Path $root 'third_party\onnxruntime\onnxruntime.dll'),
-    (Join-Path $root 'models\generale\respiro-en-dinamico.onnx'),
-    (Join-Path $root 'models\generale\respiro-en-dinamico.onnx.data'),
-    (Join-Path $root 'models\generale\manifest_respiro-en.json'),
-    (Join-Path $root 'models\generale\ATTRIBUZIONE.txt'),
-    (Join-Path $root 'packaging\README.md'),
-    (Join-Path $root 'packaging\GUIDA_STUDIO.md'),
-    (Join-Path $root 'packaging\LEGGIMI_AVVIO.txt'),
-    (Join-Path $root 'packaging\BETA_TEST_PROTOCOL.md'),
-    (Join-Path $root 'docs\RELEASE_0.2.1-beta.md'),
-    (Join-Path $root 'THIRD_PARTY_NOTICES.md'),
-    (Join-Path $root 'LICENSES\ONNX-Runtime-MIT.txt'),
-    (Join-Path $root 'LICENSES\Respiro-en-MIT.txt'),
-    (Join-Path $root 'LICENSES\kissfft-BSD-3-Clause.txt'),
-    (Join-Path $root 'LICENSES\Microsoft-VC-Runtime.txt')
-)
-foreach ($path in $required) {
-    if (-not (Test-Path -LiteralPath $path)) { throw "File richiesto mancante: $path" }
+if (-not $BuildDirectory) { $BuildDirectory = Join-Path $root 'build\bin\Release' }
+if (-not $DependencyRoot) { $DependencyRoot = $root }
+if (-not $ModelDirectory) { $ModelDirectory = Join-Path $root 'models\generale' }
+$build = [IO.Path]::GetFullPath($BuildDirectory)
+& (Join-Path $PSScriptRoot 'verify_dependencies.ps1') -DependencyRoot $DependencyRoot -ModelDirectory $ModelDirectory
+$exe = Join-Path $build 'bc_studio.exe'
+if (-not (Test-Path -LiteralPath $exe)) { throw "Missing build: $exe" }
+$builtVersion = (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion
+if ($builtVersion -ne $Version) { throw "Version mismatch: binary=$builtVersion package=$Version" }
+$stage = Join-Path $root ('build\package_studio_' + $Version + '_' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $stage | Out-Null
+$files = @{}
+foreach ($name in @('bc_studio.exe','bc_studio_cli.exe','bc_cli.exe','libmp3lame.dll','onnxruntime.dll')) {
+    $files[$name] = Join-Path $build $name
 }
-
-if (Test-Path -LiteralPath $stage) {
-    $oldStage = Join-Path $backupRoot "staging\package_studio_$Version`_$(Get-Date -Format 'yyyyMMdd_HHmmss')"
-    New-Item -ItemType Directory -Force -Path (Split-Path $oldStage -Parent) | Out-Null
-    Move-Item -LiteralPath $stage -Destination $oldStage
+foreach ($name in @('respiro-en-dinamico.onnx','respiro-en-dinamico.onnx.data')) {
+    $files["models\generale\$name"] = Join-Path $ModelDirectory $name
 }
-New-Item -ItemType Directory -Force -Path $stage | Out-Null
-New-Item -ItemType Directory -Force -Path (Join-Path $stage 'models\generale') | Out-Null
-New-Item -ItemType Directory -Force -Path (Join-Path $stage 'LICENSES') | Out-Null
-
-Copy-Item (Join-Path $build 'bc_studio.exe') $stage
-Copy-Item (Join-Path $build 'bc_studio_cli.exe') $stage
-Copy-Item (Join-Path $build 'libmp3lame.dll') $stage
-Copy-Item (Join-Path $root 'third_party\onnxruntime\onnxruntime.dll') $stage
-foreach ($name in @('respiro-en-dinamico.onnx', 'respiro-en-dinamico.onnx.data',
-                    'manifest_respiro-en.json', 'ATTRIBUZIONE.txt')) {
-    Copy-Item (Join-Path $root "models\generale\$name") (Join-Path $stage 'models\generale')
+foreach ($name in @('manifest_respiro-en.json','ATTRIBUZIONE.txt')) {
+    $files["models\generale\$name"] = Join-Path $root "models\generale\$name"
 }
-
-Copy-Item (Join-Path $root 'packaging\README.md') (Join-Path $stage 'README.md') -Force
-Copy-Item (Join-Path $root 'packaging\GUIDA_STUDIO.md') (Join-Path $stage 'GUIDA_STUDIO.md') -Force
-Copy-Item (Join-Path $root 'packaging\LEGGIMI_AVVIO.txt') (Join-Path $stage 'LEGGIMI_AVVIO.txt') -Force
-Copy-Item (Join-Path $root 'packaging\BETA_TEST_PROTOCOL.md') (Join-Path $stage 'BETA_TEST_PROTOCOL.md') -Force
-Copy-Item (Join-Path $root 'docs\RELEASE_0.2.1-beta.md') (Join-Path $stage 'CHANGELOG.md') -Force
-Copy-Item (Join-Path $root 'THIRD_PARTY_NOTICES.md') $stage -Force
-Copy-Item (Join-Path $root 'LICENSES\*') (Join-Path $stage 'LICENSES') -Recurse -Force
-"BreathClick Studio $Version (selezione/Undo, anteprima, apprendimento, WAV+MP3+FLAC, LAME MP3 export)" | Set-Content (Join-Path $stage 'VERSION.txt') -Encoding UTF8
-
-# Microsoft VC++ runtime: copy from the installed redistributable.
-$runtimeCandidates = @()
-if ($RuntimeDirectory) { $runtimeCandidates += $RuntimeDirectory }
-$vswhere = 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe'
-if (Test-Path $vswhere) {
-    $vs = (& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath) | Select-Object -First 1
-    if ($vs) {
-        $redist = Join-Path $vs 'VC\Redist\MSVC'
-        if (Test-Path $redist) {
-            $runtimeCandidates += Get-ChildItem $redist -Directory |
-                Sort-Object Name -Descending |
-                ForEach-Object { Join-Path $_.FullName 'x64\Microsoft.VC143.CRT' }
-        }
-    }
+foreach ($name in @('README.md','GUIDA_STUDIO.md','LEGGIMI_AVVIO.txt','BETA_TEST_PROTOCOL.md')) {
+    $files[$name] = Join-Path $root "packaging\$name"
 }
-$runtimeCopied = $false
-foreach ($candidate in $runtimeCandidates) {
-    if (Test-Path -LiteralPath $candidate) {
-        $dlls = Get-ChildItem $candidate -Filter '*.dll'
-        if ($dlls.Count -gt 0) {
-            $dlls | Copy-Item -Destination $stage -Force
-            $runtimeCopied = $true
-            break
-        }
-    }
+$files['CHANGELOG.md'] = Join-Path $root "docs\RELEASE_$Version.md"
+$files['COLLAUDO_RC.md'] = Join-Path $root 'docs\COLLAUDO_RC.md'
+$files['THIRD_PARTY_NOTICES.md'] = Join-Path $root 'THIRD_PARTY_NOTICES.md'
+$files['DEPENDENCIES.lock.json'] = Join-Path $root 'docs\DEPENDENCIES.lock.json'
+foreach ($license in Get-ChildItem -LiteralPath (Join-Path $root 'LICENSES') -File) {
+    $files["LICENSES\$($license.Name)"] = $license.FullName
 }
-if (-not $runtimeCopied) {
-    throw 'Runtime VC++ non trovato. Usare -RuntimeDirectory con la cartella Microsoft.VC143.CRT.'
+foreach ($entry in $files.GetEnumerator()) {
+    if (-not (Test-Path -LiteralPath $entry.Value -PathType Leaf)) { throw "Missing package input: $($entry.Value)" }
+    $target = Join-Path $stage $entry.Key
+    New-Item -ItemType Directory -Force -Path (Split-Path $target -Parent) | Out-Null
+    Copy-Item -LiteralPath $entry.Value -Destination $target
 }
-
-# Move the previous ZIP outside the repository without deleting it.
+# Runtime is copied from the installed VS redistributable, never from PATH.
+if (-not $RuntimeDirectory) {
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+    $install = (& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath) | Select-Object -First 1
+    $redist = Get-ChildItem -LiteralPath (Join-Path $install 'VC\Redist\MSVC') -Directory | Sort-Object Name -Descending | Select-Object -First 1
+    $RuntimeDirectory = Join-Path $redist.FullName 'x64\Microsoft.VC143.CRT'
+}
+$dlls = @(Get-ChildItem -LiteralPath $RuntimeDirectory -Filter '*.dll')
+if ($dlls.Count -eq 0) { throw 'VC++ redistributable not found; provide -RuntimeDirectory' }
+$dlls | Copy-Item -Destination $stage
+Set-Content -LiteralPath (Join-Path $stage 'VERSION.txt') -Value "BreathClick Studio $Version - release candidate" -Encoding UTF8
+$revision = (& git -C $root rev-parse HEAD).Trim()
+$buildInfo = [ordered]@{ version = $Version; source_commit = $revision; configuration = 'Release';
+    platform = 'Windows x64'; onnx_runtime = (Get-Item -LiteralPath (Join-Path $build 'onnxruntime.dll')).VersionInfo.FileVersion }
+$buildInfo | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $stage 'BUILD_INFO.json') -Encoding UTF8
+$manifest = foreach ($file in Get-ChildItem -LiteralPath $stage -File -Recurse | Sort-Object FullName) {
+    [ordered]@{ path = $file.FullName.Substring($stage.Length + 1).Replace('\','/'); bytes = $file.Length;
+        sha256 = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
+}
+ConvertTo-Json -InputObject @($manifest) -Depth 4 | Set-Content -LiteralPath (Join-Path $stage 'PACKAGE_MANIFEST.json') -Encoding UTF8
+$dist = Join-Path $root 'dist'
+New-Item -ItemType Directory -Force -Path $dist | Out-Null
+$zip = Join-Path $dist "BreathClickStudio_$Version.zip"
+$pending = Join-Path $dist ("BreathClickStudio_$Version.pending_" + [guid]::NewGuid().ToString('N') + '.zip')
+Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $pending -CompressionLevel Optimal
 if (Test-Path -LiteralPath $zip) {
-    $releaseArchive = Join-Path $backupRoot 'releases'
-    New-Item -ItemType Directory -Force -Path $releaseArchive | Out-Null
-    $dest = Join-Path $releaseArchive (Split-Path $zip -Leaf)
-    $i = 1
-    while (Test-Path -LiteralPath $dest) {
-        $dest = Join-Path $releaseArchive ("$([System.IO.Path]::GetFileNameWithoutExtension($zip))__$i.zip")
-        $i++
-    }
-    Move-Item -LiteralPath $zip -Destination $dest
-    Write-Host "ZIP precedente spostato in: $dest"
+    $history = Join-Path $dist 'history'
+    New-Item -ItemType Directory -Force -Path $history | Out-Null
+    $old = Join-Path $history ("BreathClickStudio_$Version`_" + [guid]::NewGuid().ToString('N') + '.zip')
+    Move-Item -LiteralPath $zip -Destination $old
 }
-if (-not (Test-Path -LiteralPath (Join-Path $root 'dist'))) {
-    New-Item -ItemType Directory -Force -Path (Join-Path $root 'dist') | Out-Null
-}
-Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -CompressionLevel Optimal
-$hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-"$hash  $(Split-Path $zip -Leaf)" | Set-Content (Join-Path $root 'dist\SHA256SUMS.txt') -Encoding ASCII
-@"
-BreathClick Studio $Version
-Release candidate per Windows x64.
-
-ZIP: $(Split-Path $zip -Leaf)
-SHA-256: $hash
-
-Contenuto: applicazione GUI, CLI, libmp3lame.dll (encoder MP3 opzionale),
-runtime ONNX/VC++, modello Respiro-en, README, guida, protocollo beta e licenze.
-Importazione WAV/MP3/FLAC; esportazione WAV o MP3 (Stesso formato/WAV/MP3).
-Nessuna dipendenza da Python, REAPER, build/ o dal workspace di sviluppo.
-"@ | Set-Content (Join-Path $root 'dist\README_RELEASE.txt') -Encoding UTF8
-Write-Host "Pacchetto: $zip"
-Write-Host "SHA-256:  $hash"
-
-# Verifica statica della distribuzione: file obbligatori e dipendenze PE.
-& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'scripts\verify_release.ps1') -ZipPath $zip -StaticOnly
+Move-Item -LiteralPath $pending -Destination $zip
+$hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+"$hash  $(Split-Path $zip -Leaf)" | Set-Content -LiteralPath "$zip.sha256" -Encoding ASCII
+Write-Host "PACKAGE OK: $zip"
+Write-Host "SHA256: $hash"
+Write-Host "Stage retained: $stage"

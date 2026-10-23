@@ -33,7 +33,7 @@ target_include_directories(bc_editor PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_SOURCE_DIR}/core/include"
     "${CMAKE_SOURCE_DIR}/standalone"
-    "${CMAKE_SOURCE_DIR}/third_party/onnxruntime/include")
+    "${THIRD_PARTY_DIR}/onnxruntime/include")
 
 target_link_libraries(bc_editor PRIVATE ai_breathclick_core)
 
@@ -116,3 +116,17 @@ if(BC_BUILD_CLI AND WIN32)
         TIMEOUT 180
         FOLDER "editor")
 endif()
+
+# Test the selected build tree; never fall back to a pre-existing workspace binary.
+get_property(BC_DIRECTORY_TESTS DIRECTORY PROPERTY TESTS)
+foreach(BC_TEST IN LISTS BC_DIRECTORY_TESTS)
+    set_property(TEST ${BC_TEST} APPEND PROPERTY ENVIRONMENT
+        "BC_TEST_BIN=${CMAKE_BINARY_DIR}/bin/$<CONFIG>"
+        "BC_STUDIO_CLI=${CMAKE_BINARY_DIR}/bin/$<CONFIG>/bc_studio_cli.exe"
+        "BC_STUDIO_GEN=${CMAKE_BINARY_DIR}/bin/$<CONFIG>/bc_cli.exe"
+        "PYTHONDONTWRITEBYTECODE=1")
+    set_tests_properties(${BC_TEST} PROPERTIES FAIL_REGULAR_EXPRESSION "SKIP:;SKIPPED")
+    if(BC_TEST MATCHES "^(editor_|bc_studio_(project_gui|workflow|gui_interaction|performance|detection_settings|bulk_events|portable_audio))")
+        set_tests_properties(${BC_TEST} PROPERTIES RESOURCE_LOCK windows_gui)
+    endif()
+endforeach()

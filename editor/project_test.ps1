@@ -1,4 +1,4 @@
-# ============================================================================
+﻿# ============================================================================
 #  project_test.ps1 — prova di progetto multi-file senza pilotare dialoghi.
 #
 #  Crea due WAV sintetici, chiede a bc_studio di salvare un progetto, lo
@@ -8,8 +8,9 @@
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
-$studio = Join-Path $root 'build\bin\Release\bc_studio.exe'
-$gen = Join-Path $root 'build\bin\Release\bc_cli.exe'
+$testBin = if ($env:BC_TEST_BIN) { $env:BC_TEST_BIN } else { Join-Path $root 'build\bin\Release' }
+$studio = Join-Path $testBin 'bc_studio.exe'
+$gen = Join-Path $testBin 'bc_cli.exe'
 $work = Join-Path $env:TEMP 'bc_project_gui_test'
 if (Test-Path -LiteralPath $work) { Remove-Item -Recurse -Force $work }
 New-Item -ItemType Directory -Force $work | Out-Null
@@ -33,7 +34,7 @@ $hash1 = Hash $wav1
 $hash2 = Hash $wav2
 $project = Join-Path $work 'sessione.bcnproj.json'
 
-$process = Start-Process -FilePath $studio `
+$process = Start-Process -WindowStyle Hidden -FilePath $studio `
     -ArgumentList @('--project-test', "`"$wav1`"", "`"$wav2`"", "`"$project`"") `
     -PassThru -Wait
 if ($process.ExitCode -ne 0) { throw "bc_studio --project-test ha restituito $($process.ExitCode)" }
