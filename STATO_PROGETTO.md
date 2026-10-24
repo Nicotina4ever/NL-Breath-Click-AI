@@ -95,3 +95,44 @@ Prossima azione: collaudo percettivo dell'utente su copie di voce e Windows
 pulito; DPI/temi e catene FX complesse restano da valutare. Il pacchetto resta
 **release candidate**, senza dichiarare la 1.0 finale.
 Avvio prova: `reaper/Apri_NL_Breath_Click_Studio.cmd`; nessuna seconda portable.
+
+
+## In corso - prima pre-release indipendente, 25 ottobre 2026
+
+Sorgente pubblico candidato (non ancora pubblicato/taggato):
+**2a4bd436af2b8e9ccf4b66883e53b75289afb389**, su public/main.
+Build da esportazione Git pubblica pulita PASS, pesi personali assenti.
+CLI espone protocollo JSON v1 e commit compilato; packager controlla provenienza.
+ZIP standalone e REAPER autonomi, bootstrap ReaPack con SHA-256 e installazione
+atomica, indice generabile con multihash ReaPack 1220. Licenze verificate:
+Respiro-en MIT upstream ea478afd..., notizie complete ORT incluse, LAME source
+in entrambi i pacchetti, CRT Microsoft da Redist. ReaPack 1.2.6 ufficiale
+installato SOLO in portable/UserPlugins per la prova; nessuna seconda portable.
+
+Build unica temporanea: build/release_validation/compile; sorgente esportato
+in source nello stesso perimetro. Primi 33 CTest PASS (117,70 s); nuova suite
+sul candidato finale in ctest_final.log, in corso. Test indipendenti del
+candidato precedente: DSP/Fusion/edit PASS su entrambi, installer primo uso
+idempotente e SHA errato rifiutato. Correzioni harness per Python embedded e
+hash .NET senza dipendenze di autoload PowerShell. Ultimo giro include
+protezione file utente non gestiti nell'installer ZIP.
+
+Riprendere da independence_final.log e ctest_final.log. Poi installare lo ZIP
+nella portable, run_isolated con PackageDirectory e integration.lua, verificare
+GUI/audio del pacchetto estratto. Pubblicare sorgente/annotated tag v1.0.0-rc.2
++ due ZIP, checksum, runtime-release.json. Generare index.xml sul main con URL
+immutabili e verificare ReaPack reale e download HTTPS. Push/tag/pre-release
+espressamente autorizzati dall'utente; nessuna nuova conferma necessaria.
+Dopo pubblicazione: portabilita' motore/worker e CI Linux/macOS, senza dichiarare
+una GUI nativa multipiattaforma gia' disponibile. Non accumulare le build di prova.
+
+
+Prepubblicazione: candidato finale **2a4bd436af2b8e9ccf4b66883e53b75289afb389**.
+**33/33 CTest finali PASS, 119,32 s**, zero salti. independence_final.json PASS:
+entrambi gli ZIP con PATH isolato, DSP/Fusion/edit, sorgenti intatti, backend
+primo uso idempotente, SHA errato rifiutato e file utente non gestiti preservati.
+Standalone estratta: sette suite GUI e audio, codec presente/assente PASS,
+110 file / 33 dipendenze PE; estrazione rimossa dallo script. ZIP REAPER
+installata nella portable: 103 controlli reali e PCM conservato 0.0 PASS.
+Pacchetti finali in dist, stesso commit verificato dalla CLI. Prossimo: push
+sorgente, annotated tag e pre-release autorizzati; poi indice/test ReaPack.
