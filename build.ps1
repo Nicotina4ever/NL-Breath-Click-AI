@@ -42,12 +42,18 @@ Write-Host "Radice: $root"
 
 if ($Clean -and (Test-Path -LiteralPath $build)) {
     $stamp = Get-Date -Format 'yyyy-MM-dd_HHmmss'
-    $archiveRoot = Join-Path (Split-Path $root -Parent) '_backup\build_archivio'
+    $archiveRoot = Join-Path (Split-Path $root -Parent) 'da eliminare\BreathClick\build_archivio'
     $archive = Join-Path $archiveRoot "$stamp\vecchie_build"
     New-Item -ItemType Directory -Force -Path $archive | Out-Null
     $dst = Join-Path $archive 'build'
     $i = 1
     while (Test-Path -LiteralPath $dst) { $dst = Join-Path $archive "build__$i"; $i++ }
+    $resolvedBuild = (Resolve-Path -LiteralPath $build).Path
+    $resolvedArchive = [IO.Path]::GetFullPath($dst)
+    if ($resolvedBuild -ne (Join-Path $root 'build') -or
+        -not $resolvedArchive.StartsWith(([IO.Path]::GetFullPath($archiveRoot) + '\'), [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Percorso di archiviazione build non valido'
+    }
     Move-Item -LiteralPath $build -Destination $dst
     @(
         'Archivio build creata da build.ps1 -Clean.',
@@ -59,13 +65,16 @@ if ($Clean -and (Test-Path -LiteralPath $build)) {
     Write-Host "Build precedente archiviata in $dst" -ForegroundColor Yellow
 }
 
-& $cmake -S $root -B $build -G 'Visual Studio 17 2022' -A x64
+$configureOptions = @()
+if ($Test -and $Config -eq 'Release') { $configureOptions += '-DBC_REQUIRE_RELEASE_TESTS=ON' }
+& $cmake -S $root -B $build -G 'Visual Studio 17 2022' -A x64 @configureOptions
 if ($LASTEXITCODE -ne 0) { throw 'Configurazione CMake fallita' }
 & $cmake --build $build --config $Config
 if ($LASTEXITCODE -ne 0) { throw 'Compilazione fallita' }
 
 if ($Test) {
-    & $cmake -E chdir $build ctest -C $Config --output-on-failure
+    $ctest = Join-Path (Split-Path $cmake -Parent) 'ctest.exe'
+    & $ctest --test-dir $build -C $Config --output-on-failure
     if ($LASTEXITCODE -ne 0) { throw 'Alcuni test sono falliti' }
 }
 

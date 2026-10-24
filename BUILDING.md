@@ -5,6 +5,10 @@ Windows 10/11 x64, Visual Studio 2022 con C++/Windows SDK, CMake 3.28.6
 nativo non lo usa. Per generare fixture MP3 il validatore usa SoundFile 0.14.0
 con supporto MPEG_LAYER_III. Nessuna dipendenza viene scaricata automaticamente.
 
+Motore, ONNX, sessioni e progetti sono compilati una sola volta nel target
+`BreathClick::StudioEngine`, condiviso da GUI, CLI e test. Archivio e istruzioni
+di ripristino del riordino corrente: `docs/RIORDINO_2026-10-24.md`.
+
 ## Dipendenze esterne fissate
 
 `docs/DEPENDENCIES.lock.json` contiene dimensione e SHA-256 di **111 file**:

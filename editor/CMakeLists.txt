@@ -13,12 +13,8 @@ set(EDITOR_SOURCES
     detection_preview_worker.cpp
     waveform_view.cpp
     audio_player.cpp
-    "${CMAKE_SOURCE_DIR}/standalone/studio_engine.cpp"
-    "${CMAKE_SOURCE_DIR}/standalone/respiro_onnx.cpp"
-    "${CMAKE_SOURCE_DIR}/standalone/studio_session.cpp"
     "${CMAKE_SOURCE_DIR}/standalone/studio_dialogs.cpp"
-    "${CMAKE_SOURCE_DIR}/standalone/studio_batch.cpp"
-    "${CMAKE_SOURCE_DIR}/standalone/studio_project.cpp")
+    "${CMAKE_SOURCE_DIR}/standalone/studio_batch.cpp")
 
 # L'icona e' una risorsa Windows: senza il file .rc l'eseguibile resta con
 # quella predefinita di sistema.
@@ -35,7 +31,7 @@ target_include_directories(bc_editor PRIVATE
     "${CMAKE_SOURCE_DIR}/standalone"
     "${THIRD_PARTY_DIR}/onnxruntime/include")
 
-target_link_libraries(bc_editor PRIVATE ai_breathclick_core)
+target_link_libraries(bc_editor PRIVATE BreathClick::StudioEngine)
 
 if(MSVC)
     target_link_options(bc_editor PRIVATE "/WHOLEARCHIVE:ai_breathclick_core")

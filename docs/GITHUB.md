@@ -1,5 +1,8 @@
 # GitHub — stato e preflight
 
+Documento storico del 21 ottobre 2026; remoto e snapshot non riverificati
+durante il riordino del 24 ottobre. Nessuna pubblicazione autorizzata o eseguita.
+
 ## Remoto
 
 - URL: https://github.com/Nicotina4ever/NL-Breath-Click-AI.git

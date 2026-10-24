@@ -4,6 +4,20 @@ Aggiornato 2026-10-24. Branch `codex/studio-v1`. RC2 aggiornata, **non 1.0
 finale**. Build, suite complete e nuovo ZIP estratto verificati; candidate pronta al collaudo umano.
 Riprendere da questo stato, senza ripetere audit o implementazioni concluse.
 
+## Riordino del 24 ottobre — checkpoint prima del packaging
+
+Completati spostamenti reversibili: 6.192 file / 2.293.358.022 byte in
+`K:\AI\Auto_Editing\da eliminare\BreathClick\2026-10-24_cleanup`, con manifest
+completo e SHA-256 verificati. Nessuna cancellazione o dipendenza canonica
+rimossa. Git, modelli, originali, dati e copie professionali conservati.
+Motore/sessioni/progetti compilati una sola volta in BreathClick::StudioEngine
+(4 unita' invece di 20); build.ps1 usa CTest locale e archivio ufficiale.
+Release riuscita, **31/31 CTest in 107,00 s**, zero salti, dipendenze 111/111;
+rebuild dopo rimozione vecchi intermedi e configurazione CLI minima riuscite.
+Dettagli in docs/RIORDINO_2026-10-24.md. Prossimo: generare/verificare lo ZIP
+con i binari di questo checkpoint, conservare il precedente RC2 e registrare
+provenienza/hash finali. I dati della consegna sotto sono quelli pre-riordino.
+
 ## Consegna e checkpoint
 
 - Binari: `96af725c2d7aee56490897ff4f9ef202285b3145`, checkpoint locale dopo

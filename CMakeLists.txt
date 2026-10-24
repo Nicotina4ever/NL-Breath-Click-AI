@@ -90,6 +90,9 @@ else()
 endif()
 
 add_subdirectory(core)
+if(BC_BUILD_EDITOR OR BC_BUILD_STUDIO OR BC_BUILD_TESTS)
+    add_subdirectory(standalone/engine)
+endif()
 
 if(BC_BUILD_CLI)
     add_subdirectory(cli)

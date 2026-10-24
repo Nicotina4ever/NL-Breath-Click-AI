@@ -3,17 +3,8 @@
 # ============================================================================
 project(bc_studio LANGUAGES CXX)
 
-set(STUDIO_ENGINE_SOURCES
-    studio_engine.cpp
-    studio_engine.h
-    respiro_onnx.cpp
-    respiro_onnx.h)
-
 # --- CLI: pipeline testabile senza GUI -------------------------------------
-add_executable(bc_studio_cli
-    studio_cli.cpp
-    studio_session.cpp
-    ${STUDIO_ENGINE_SOURCES})
+add_executable(bc_studio_cli studio_cli.cpp)
 
 target_include_directories(bc_studio_cli PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
@@ -22,7 +13,7 @@ target_include_directories(bc_studio_cli PRIVATE
     "${THIRD_PARTY_DIR}/onnxruntime/include")
 
 target_compile_definitions(bc_studio_cli PRIVATE UNICODE _UNICODE)
-target_link_libraries(bc_studio_cli PRIVATE ai_breathclick_core)
+target_link_libraries(bc_studio_cli PRIVATE BreathClick::StudioEngine)
 if(WIN32)
     target_link_libraries(bc_studio_cli PRIVATE bcrypt)
 endif()
@@ -41,15 +32,11 @@ add_executable(bc_studio WIN32
     studio_main.cpp
     studio_dialogs.cpp
     studio_batch.cpp
-    studio_session.cpp
-    studio_project.cpp
-    studio_project.h
     "${CMAKE_SOURCE_DIR}/editor/editor_project.cpp"
     "${CMAKE_SOURCE_DIR}/editor/editor_region_panel.cpp"
     "${CMAKE_SOURCE_DIR}/editor/detector_settings_store.cpp"
     "${CMAKE_SOURCE_DIR}/editor/detection_preview.cpp"
     "${CMAKE_SOURCE_DIR}/editor/detection_preview_worker.cpp"
-    ${STUDIO_ENGINE_SOURCES}
     "${CMAKE_SOURCE_DIR}/editor/editor_window.cpp"
     "${CMAKE_SOURCE_DIR}/editor/waveform_view.cpp"
     "${CMAKE_SOURCE_DIR}/editor/audio_player.cpp"
@@ -63,7 +50,7 @@ target_include_directories(bc_studio PRIVATE
     "${CMAKE_SOURCE_DIR}/editor")
 
 target_compile_definitions(bc_studio PRIVATE UNICODE _UNICODE)
-target_link_libraries(bc_studio PRIVATE ai_breathclick_core)
+target_link_libraries(bc_studio PRIVATE BreathClick::StudioEngine)
 if(WIN32)
     target_link_libraries(bc_studio PRIVATE comctl32 comdlg32 winmm bcrypt shell32 ole32)
 endif()
