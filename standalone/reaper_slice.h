@@ -1,0 +1,4 @@
+#pragma once
+// CLI boundary only; decoding/rendering remain in Core/StudioEngine.
+int commandSlice(int argc, char** argv);
+int commandVerifySource(int argc, char** argv);

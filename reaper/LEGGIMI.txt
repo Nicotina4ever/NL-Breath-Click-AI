@@ -1,3 +1,39 @@
+BREATHCLICK STUDIO - REAPER PREVIEW (0.1)
+=======================================
+
+AVVIO DELLA VERSIONE CORRENTE
+Apri Apri_BreathClick_Prova.cmd: riusa UNA portable e UN profilo dedicati in
+build/reaper_sandbox/portable, con progetto sintetico gia' collaudato.
+Non installa niente nel REAPER professionale. Pannello: BreathClickStudio.lua,
+anche nell'elenco Azioni del solo profilo di prova. Non serve ReaImGui o SWS.
+
+1. Salva il progetto di prova e seleziona gli item/take audio.
+2. Analizza (Fusion o DSP); REAPER resta disponibile durante il worker.
+3. Correggi i bordi A/B nei marcatori della take o con Bordi; Ctrl/Shift nel
+   pannello selezionano piu' eventi. Spazio ascolta, Canc esclude.
+4. Da selezione aggiunge un intervento manuale dall'intervallo temporale.
+5. Scegli Attenua, Silenzia, Taglia o Dimezza e Applica incluse.
+6. Originale/Elaborato confrontano le take con la durata corretta. Ctrl+Z di
+   REAPER annulla il batch in una sola operazione; gli originali non cambiano.
+
+Conservare BreathClick Media insieme al progetto. Tracce non selezionate,
+marker e regioni di progetto non vengono spostati; Taglia/Dimezza accorciano
+soltanto gli item scelti. Revisione e correzioni sono salvate nelle take del RPP,
+non diventano automaticamente esempi verificati di training.
+
+Limiti preview: REAPER 7.82 Windows x64; rate 1, niente stretch/section/reverse
+o take envelope preesistenti (non vengono appiattiti). Le FX di traccia restano
+intatte; le FX take vengono copiate tramite API, da collaudare sulla catena reale.
+Usare copie di voce per l'ascolto professionale. La CLI della vecchia RC2 non ha
+il bridge: il pannello usa build/bin/Release/bc_studio_cli.exe e il modello
+generale gia' disponibile, senza duplicarlo. Protocollo motore verificato.
+
+Stato, test riproducibili e limiti: docs/REAPER_PROGRESS.md.
+
+DOCUMENTAZIONE STORICA P1 (BreathClickNext.lua, pannello precedente)
+================================================================
+Le istruzioni sotto si riferiscono soltanto a P1, non al pannello Studio.
+
 ============================================================================
   BreathClick Next - P1 (REAPER)
 ============================================================================

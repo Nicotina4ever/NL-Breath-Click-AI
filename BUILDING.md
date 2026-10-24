@@ -9,6 +9,15 @@ Motore, ONNX, sessioni e progetti sono compilati una sola volta nel target
 `BreathClick::StudioEngine`, condiviso da GUI, CLI e test. Archivio e istruzioni
 di ripristino del riordino corrente: `docs/RIORDINO_2026-10-24.md`.
 
+Sul branch REAPER i test sono **34**: ai 31 Studio si aggiungono P1 mock,
+contratti Lua e bridge nativo. Serve anche Lupa/Lua 5.4 nell'interprete di test;
+non e' una dipendenza runtime. `BC_BUILD_REAPER_TESTS=OFF` esclude questi test
+per configurazioni parziali, non per il checkpoint di integrazione.
+Il collaudo REAPER reale usa una sola portable/profilo sotto
+`build/reaper_sandbox/portable`; le esecuzioni sono serializzate dal runner
+`reaper/tests/run_isolated.ps1`, con soli progetti/media sintetici nei run.
+Avvio dell'ambiente preparato: `reaper/Apri_BreathClick_Prova.cmd`.
+
 ## Dipendenze esterne fissate
 
 `docs/DEPENDENCIES.lock.json` contiene dimensione e SHA-256 di **111 file**:

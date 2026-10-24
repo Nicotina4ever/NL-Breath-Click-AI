@@ -4,7 +4,7 @@
 project(bc_studio LANGUAGES CXX)
 
 # --- CLI: pipeline testabile senza GUI -------------------------------------
-add_executable(bc_studio_cli studio_cli.cpp)
+add_executable(bc_studio_cli studio_cli.cpp reaper_slice.cpp)
 
 target_include_directories(bc_studio_cli PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"

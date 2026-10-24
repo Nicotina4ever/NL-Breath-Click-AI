@@ -19,7 +19,8 @@ Nelle riprese leggere lo stato corrente e il progresso del traguardo attivo
 ## 1. Radice Git e struttura
 
 - Radice Git effettiva: `K:/AI/Auto_Editing/AI_BreathClick`.
-- Branch di sviluppo: `codex/studio-v1`; baseline `studio-breathclick` invariata.
+- Studio RC2 conservata su `codex/studio-v1`; integrazione corrente su
+  `codex/reaper-integration`. Baseline `studio-breathclick` invariata.
 - Non inizializzare un secondo repository e non eseguire `git add .` dalla
   radice del workspace.
 - `core/` — motore condiviso DSP, rilevamento, audio I/O, editing e learning.
@@ -39,6 +40,10 @@ Nelle riprese leggere lo stato corrente e il progresso del traguardo attivo
   esterne gia' predisposte. Dataset, annotazioni, pesi, backup e strumenti
   condivisi esterni non vanno riscritti o riordinati durante lo sviluppo.
 - REAPER: mock, test e progetti sacrificabili in isolamento sono consentiti.
+  Usare una sola portable e un solo profilo condivisi in
+  `build/reaper_sandbox/portable`: i run contengono solo fixture, progetti e
+  report. Non ricopiare REAPER per ogni probe; serializzare gli avvii con il
+  runner `reaper/tests/run_isolated.ps1`.
   Non intervenire sull'installazione professionale, su progetti reali o sulle
   configurazioni audio globali senza autorizzazione esplicita.
 - Nessuna operazione distruttiva o pulizia massiva senza autorizzazione.
@@ -117,5 +122,6 @@ binarie/ONNX dovranno essere isolate prima dell'integrazione. Dettagli in
 `docs/HANDOFF_CODEX.md`.
 
 Per la candidate: `BUILDING.md` descrive la build separata e la configurazione
-`BC_REQUIRE_RELEASE_TESTS=ON` (31 test). Esiti correnti in STATO; non chiamare
+`BC_REQUIRE_RELEASE_TESTS=ON` (34 test sul branch REAPER, inclusi tre adapter test
+con Lupa/Lua 5.4; 31 sul checkpoint Studio). Esiti correnti in STATO; non chiamare
 1.0 finale una candidate senza i collaudi reali di docs/COLLAUDO_RC.md.

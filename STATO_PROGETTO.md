@@ -1,5 +1,13 @@
 # STATO — BreathClick Studio 1.0.0-rc.2
 
+**Lavoro attivo: integrazione REAPER**, branch `codex/reaper-integration` da
+f39ae11. Riprendere da `docs/REAPER_PROGRESS.md`, senza ricopiare portable:
+un solo runtime/profilo in build/reaper_sandbox/portable, test serializzati.
+Prima integrazione concreta gia' passata su REAPER reale (48 controlli).
+GUI mouse/tastiera e verifica PCM concluse: 49 controlli REAPER, 13 GUI reali,
+34/34 CTest in 109,61 s. In chiusura build da archivio Git e launcher preview.
+La consegna standalone e i checkpoint sotto restano conservati sul branch Studio.
+
 Aggiornato 2026-10-24. Branch `codex/studio-v1`. RC2 aggiornata, **non 1.0
 finale**. Build, suite complete e nuovo ZIP estratto verificati; candidate pronta al collaudo umano.
 Riprendere da questo stato, senza ripetere audit o implementazioni concluse.

@@ -13,6 +13,7 @@
 #include "shared/utf8_console.h"
 #include "studio_engine.h"
 #include "studio_session.h"
+#include "reaper_slice.h"
 #include "core/edit/audio_io.h"
 
 namespace {
@@ -46,6 +47,9 @@ void usage() {
         "  bc_studio_cli edit <file.wav> --out-dir <cartella> [--plan <plan.json>]\n"
         "                       [--mode attenuate|cut|halve] [--keep-fraction 0..1]\n"
         "  bc_studio_cli probe <file.wav|file.mp3|file.flac>\n\n"
+        "  bc_studio_cli slice <audio> --out <nuovo.wav> --start <s> --duration <s>\n"
+        "  bc_studio_cli verify-source <audio> --sha256 <hash>\n\n"
+        "  bc_studio_cli capabilities\n\n"
         "OPZIONI\n"
         "  --reduction-db <dB>   attenuazione respiri (default -12)\n"
         "  --fade-ms <ms>        fade di attacco/rilascio (default 15)\n"
@@ -899,6 +903,12 @@ static int runStudioCli(int argc, char** argv) {
     if (command == "batch-review") return commandBatchReview(argc, argv);
     if (command == "plan") return commandPlan(argc, argv);
     if (command == "edit") return commandEdit(argc, argv);
+    if (command == "slice") return commandSlice(argc, argv);
+    if (command == "verify-source") return commandVerifySource(argc, argv);
+    if (command == "capabilities") {
+        std::cout << "{\"reaper_bridge\":1,\"edit_plan_schema\":2}\n";
+        return 0;
+    }
     if (command == "probe") {
         if (argc < 3) { usage(); return 2; }
         bc::AudioBuffer audio;

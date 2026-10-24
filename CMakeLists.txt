@@ -45,6 +45,7 @@ option(BC_BUILD_CLI       "Compila la CLI offline e le utilita' di test" ON)
 option(BC_BUILD_EDITOR    "Compila la GUI/editor condivisa"             ON)
 option(BC_BUILD_STUDIO    "Compila BreathClick Studio"                 ON)
 option(BC_BUILD_TESTS     "Compila i test"                              ON)
+option(BC_BUILD_REAPER_TESTS "Verifica adapter REAPER con mock Lua e bridge audio" ON)
 
 if(BC_REQUIRE_RELEASE_TESTS AND (NOT BC_BUILD_CLI OR NOT BC_BUILD_EDITOR OR NOT BC_BUILD_STUDIO OR NOT BC_BUILD_TESTS))
     message(FATAL_ERROR "Release validation requires CLI, editor, Studio and all tests")
@@ -108,6 +109,9 @@ endif()
 
 if(BC_BUILD_TESTS)
     add_subdirectory(tests)
+    if(BC_BUILD_REAPER_TESTS)
+        add_subdirectory(reaper/tests)
+    endif()
 endif()
 
 foreach(bc_codec_target bc_studio bc_studio_cli bc_editor bc_codec_tests)

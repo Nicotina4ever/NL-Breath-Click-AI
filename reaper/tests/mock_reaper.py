@@ -295,6 +295,11 @@ class MockReaper:
             return item.len
         raise KeyError(key)
 
+    def GetSetMediaItemTakeInfo_String(self, take, key, value, set_new):
+        if key == "GUID" and not set_new:
+            return True, take.guid
+        return False, ""
+
     def GetMediaItemTakeInfo_Value(self, take, key):
         if key == "D_STARTOFFS":
             return take.offset

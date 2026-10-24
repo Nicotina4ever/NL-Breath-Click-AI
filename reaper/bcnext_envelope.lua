@@ -133,6 +133,10 @@ end
 --  Creazione con azioni native: identita' e proprietario verificati.
 -- ---------------------------------------------------------------------------
 local function guid_take_da_chunk(item, indice)
+    local take = reaper.GetMediaItemTake(item, indice)
+    if take and reaper.GetSetMediaItemTakeInfo_String then
+        return B.guid_take(take, item, indice)
+    end
     local chunk, errore = B.leggi_chunk_item(item)
     if not chunk then return nil, errore end
     local info = B.info_take_da_chunk(chunk)

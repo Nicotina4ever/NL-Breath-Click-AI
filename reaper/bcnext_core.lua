@@ -192,6 +192,19 @@ function B.indice_take_attiva(item)
     return nil
 end
 
+-- Native GUIDs include the first take of multi-take items (whose chunk has
+-- no TAKE wrapper). Keep the historical parser only for old API mocks.
+function B.guid_take(take, item, indice)
+    if reaper.GetSetMediaItemTakeInfo_String then
+        local ok, guid = reaper.GetSetMediaItemTakeInfo_String(take, 'GUID', '', false)
+        if ok and guid and guid ~= '' then return guid end
+        return nil -- a failed native identity read must never guess from a chunk
+    end
+    local chunk = B.leggi_chunk_item(item)
+    local info = chunk and B.info_take_da_chunk(chunk) or {}
+    return info[indice + 1] and info[indice + 1].guid or nil
+end
+
 function B.percorso_sorgente(take)
     if not take then return nil end
     local sorgente = reaper.GetMediaItemTake_Source(take)
@@ -245,7 +258,7 @@ function B.snapshot(item)
     local take_info = B.info_take_da_chunk(chunk)
     local indice = B.indice_take_attiva(item)
     if not indice then return nil, "take attiva non determinabile" end
-    local take_guid = take_info[indice + 1] and take_info[indice + 1].guid or nil
+    local take_guid = B.guid_take(take, item, indice)
     if not take_guid then
         return nil, "GUID della take attiva non leggibile: P1 non puo' garantire l'identita'"
     end
@@ -342,7 +355,7 @@ function B.verifica_snapshot(s)
         return false, "l'item e' stato sostituito: rifai l'anteprima"
     end
     local info = B.info_take_da_chunk(chunk)
-    local guid_corrente = info[indice + 1] and info[indice + 1].guid or nil
+    local guid_corrente = B.guid_take(take, item, indice)
     if guid_corrente ~= s.take_guid then
         return false, "la take attiva e' cambiata: rifai l'anteprima"
     end
