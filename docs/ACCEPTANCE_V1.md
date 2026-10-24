@@ -5,8 +5,9 @@
 RC2: Release e **31/31 CTest desktop in 102,39 s**, nessun test saltato.
 Verifica numerica sulle copie dei due collaudi passata. Funzioni e 14 prove
 richieste mappate in `RC2_ACCEPTANCE.md`; registro in `RC2_PROGRESS.md`.
-Build da archivio sorgente e ZIP RC2 ancora da verificare; non dichiararli
-passati prima degli esiti in `RELEASE_VALIDATION.md`. RC1 conservata.
+Archivio Git separato: Release senza warning, 31/31 in 103,42 s; ZIP estratto
+verificato (38 file/33 dipendenze PE, GUI/audio e codec opzionale).
+Provenienza e hash in `RELEASE_VALIDATION.md`; RC1 conservata.
 Restano ascolto professionale, Windows pulito, DPI/temi e profilo su voci
 indipendenti con label sufficienti. Vedere `COLLAUDO_RC2.md`.
 

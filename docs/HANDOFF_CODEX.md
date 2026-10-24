@@ -1,7 +1,8 @@
-# Handoff corrente — Studio 1.0.0-rc.1
+# Handoff corrente — Studio 1.0.0-rc.2
 
 Proseguire da `../STATO_PROGETTO.md` e `STUDIO_V1_PROGRESS.md`, branch
-`codex/studio-v1`. Presa in carico completata; non ripetere l'audit 0.2.1.
+`codex/studio-v1`. RC2 completata da f92bc2b: leggere RC2_PROGRESS.md e RELEASE_VALIDATION.md.
+Non ripetere audit o sviluppo conclusi; prossimo passo COLLAUDO_RC2.md.
 Comandi aggiornati in `../BUILDING.md`, dipendenze in `DEPENDENCIES.lock.json`.
 La cronologia seguente descrive il checkpoint 0.2.1, non lo stato corrente.
 

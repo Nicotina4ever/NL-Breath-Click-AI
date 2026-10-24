@@ -1,5 +1,10 @@
 # RC2 — stato di lavoro 2026-10-24
 
+**Conclusa**: ZIP RC2 verificato, binari dal commit `f92bc2b`.
+SHA-256 `3062cc5ae5f3f6f4b52b915d51ffdf50385d94e58af18316f5d5e3fa0ff165fb`.
+Stato attuale in `../STATO_PROGETTO.md`, prove finali in RELEASE_VALIDATION.md.
+Le voci "in corso/prossimo" sottostanti sono il registro storico dei passaggi.
+
 Missione completa in `MISSION_RC2.md`; base `08585f6`, tag locale
 `studio-1.0.0-rc.1`, branch `codex/studio-v1`. ZIP RC1 preservato:
 `39929691dfbf8b77877855e0ed05d118eed6680a20043707f629757f4f6a5651`.
@@ -90,3 +95,22 @@ Build separata/pacchetto ancora da provare: prossimo passo dopo il commit.
 
 Nessun ascolto percettivo professionale eseguito dall'agente. DPI/tema reali
 diversi dal desktop disponibile e Windows pulito restano da dichiarare.
+
+## Chiusura RC2
+
+- Checkpoint sorgente/binari `f92bc2b35cbeadb116b7a97bda69c912619be080`, creato
+  solo dopo Release e 31/31 CTest verdi. Archivio Git distinto senza file
+  ignorati: build da zero senza warning, **31/31 in 103,42 s**, nessun salto.
+- ZIP ricavato da quei binari: 19.816.032 byte, hash riportato sopra. Verifica
+  completa riuscita: 38 file, 33 dipendenze PE, PCM/codec/CLI e sette suite GUI
+  anche sul pacchetto estratto; encoder LAME presente e assente. 5,46 ms per
+  ridisegno di 600 regioni, 100 cambi 293 ms; non sono prestazioni audio.
+- Hash del payload e binari confrontati con la build pulita. Sei originali
+  audio/plan/edit ancora identici alle copie; RC1 e branch baseline invariati.
+  Nessun audio o sessione privata nel pacchetto. Dipendenze 111/111 conformi.
+- Log finali: build/rc2-clean-configure.log, rc2-clean-build.log,
+  rc2-clean-ctest.log, rc2-package.log, rc2-verify.log. Matrice e comandi in
+  RC2_ACCEPTANCE.md e ../BUILDING.md. La chiusura successiva e' solo documentale.
+- Prossima azione: COLLAUDO_RC2.md, soltanto ascolto/ambiente reale e dati
+  verificati sufficienti per il profilo. Non riaprire audit o implementazione
+  senza un difetto nuovo. Non chiamare 1.0 definitiva questa RC.

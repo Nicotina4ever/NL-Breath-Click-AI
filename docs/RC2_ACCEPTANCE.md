@@ -29,8 +29,8 @@ solo stati JSON.
 
 Risultati del workspace: 31/31 in 102,39 s; 600 regioni 5,61 ms/ridisegno e
 100 cambi impostazioni in 300 ms. Nessun test obbligatorio saltato. Build da
-archivio e ZIP hanno esiti separati in RELEASE_VALIDATION.md; fino ad allora
-non considerarli automaticamente verdi.
+archivio: 31/31 in 103,42 s; ZIP: sette suite GUI e workflow audio passati,
+38 file/33 dipendenze PE. Provenienza e hash in RELEASE_VALIDATION.md.
 
 Per i collaudi reali: il recovery piu' recente contiene A 62/34/28 e B 27/14/13.
 I piani originari omettono correttamente gli esclusi; i tre confirmed di B
