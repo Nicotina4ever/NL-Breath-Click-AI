@@ -1,34 +1,24 @@
-# Pubblicazione preparata, push non autorizzato
+# Pubblicazione GitHub
 
-Remoto: https://github.com/Nicotina4ever/NL-Breath-Click-AI.git
-Il main letto il 24 ottobre 2026 e' 6e65433: un solo README iniziale.
-Il ramo locale public/main e' **5b47a75ce04c9258ace21b994dea198a798e34a9**, creato sopra quel commit con il solo albero
-corrente verificato, senza gli antenati privati dei branch di sviluppo.
-Non si riscrive la cronologia locale e non si usa force.
+Repository: https://github.com/Nicotina4ever/NL-Breath-Click-AI
+`main` pubblicato e verificato: **fc82a45fb1ff8c8e7332cab3db9c0e053a1a27d4**.
+Prima pubblicazione MPL: 47f4f09939630e82ef119bc007fc9b0b38b0ac13.
+Licenza del progetto: **Mozilla Public License 2.0 (MPL-2.0)**, autorizzata
+esplicitamente dall'autore. Licenze e attribuzioni terze parti conservate.
 
-Esclusi: audio anche sintetico, dataset, pesi legacy/personali, ONNX, DLL,
-cache, build, pacchetti, output e documenti interni di avanzamento.
-Inclusi: standalone e REAPER correnti, test necessari, sorgenti delle
-dipendenze fissati, guide, licenze e proposta MIT per il codice BreathClick.
-La licenza e' parte del contenuto da approvare prima della pubblicazione.
+Push fast-forward di `public/main` sul solo `main`, senza force, tag o binari.
+Il README remoto originale rimane nella storia. I branch e gli antenati
+privati di sviluppo rimangono locali. La prima credenziale Windows non aveva
+accesso; e' stata usata l'identita' Nicotina4ever gia' disponibile, senza
+cambiare configurazioni globali o esporre credenziali.
 
-Verifiche richieste: elenco e dimensioni di ogni oggetto raggiungibile dal
-ramo pubblico; ricerca segreti e riferimenti privati; nessun antenato locale
-privato; build/test da checkout pulito con artefatti esterni condivisi.
-Report tecnici locali sotto build/workspace_cleanup, non nel ramo pubblico.
+Verifica oggetti raggiungibili: 287 file, tre commit, 4.835.621 byte di blob,
+nessun problema rilevato. Esclusi audio, dataset, pesi, ONNX, DLL, build,
+output, segreti e documenti interni. Report: build/workspace_cleanup/public_audit.json.
+Le modifiche MPL erano documentali: 148 intestazioni SPDX, testo ufficiale
+Mozilla e attribuzioni; nessun codice eseguibile modificato in quel checkpoint.
 
-Comando destinato all'approvazione, da ricontrollare sul remoto prima di usarlo:
-`git -c push.followTags=false push origin refs/heads/public/main:refs/heads/main`
-Nessun altro branch, tag, ZIP o runtime viene pubblicato con quel comando.
-
-## Verifica conclusa
-
-287 file, circa 3,94 MiB di blob raggiungibili; due commit. Scan di tutti gli
-oggetti PASS, pesi privati esclusi anche per identificativo blob. Checkout
-pulito Release e 33/33 CTest PASS; package finale GUI/audio PASS. Ramo pubblico
-e binari condividono il medesimo sorgente C++; gli ultimi ritocchi riguardano
-documentazione e packaging, verificato eseguendo lo script effettivo.
-
-Tutti i branch di sviluppo rimangono locali. Nessun push gia' eseguito.
-L'autorizzazione richiesta comprende la proposta MIT in LICENSE e il solo
-aggiornamento fast-forward di main, senza tag, release binarie o force.
+Nome NL Breath Click Studio e Informazioni pubblicati in standalone e REAPER:
+versione, Nicola Lanci Voice Over, info@nicolalanci.com, www.nicolalanci.com.
+Release PASS; 33/33 CTest, 102 controlli REAPER reale e PCM delta 0.0.
+Pacchetto locale con MPL verificato: 109 file / 33 dipendenze PE; non pubblicato.
