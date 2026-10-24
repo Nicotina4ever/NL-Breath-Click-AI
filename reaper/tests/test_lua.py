@@ -30,4 +30,17 @@ assert bridge.map_frame(report, 8) == (8, False)
 assert bridge.map_frame(report, 12) == (10, True)
 assert bridge.map_frame(report, 18) == (13, False)
 assert bridge.map_frame(report, 25) == (20, True)  # native TimeMap endpoint convention
+lua.globals()['adapter'] = bridge
+lua.execute('''
+local stopped, repeat_value = nil, 0
+reaper = {
+ EnumProjects=function(i) if i==0 then return 'projectA' elseif i==1 or i==-1 then return 'projectB' end end,
+ GetPlayStateEx=function(p) assert(p=='projectA'); return 1 end,
+ OnStopButtonEx=function(p) stopped=p end,
+ GetSetRepeatEx=function(p,v) assert(p=='projectA'); if v~=-1 then repeat_value=v end; return repeat_value end
+}
+adapter.preview_project='projectA'; adapter.preview_repeat=1; adapter.preview_end=10
+adapter.stop_preview()
+assert(stopped=='projectA' and repeat_value==1 and adapter.preview_end==nil)
+''')
 print('LUA ADAPTER OK: syntax, strict JSON/Unicode, marker mapping; no REAPER/audio simulation claimed')

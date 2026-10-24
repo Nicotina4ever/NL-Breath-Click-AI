@@ -189,6 +189,27 @@ function X.add_manual()
             fade_ms=state.plan.fade_ms,keep_fraction=0.5,bcs_id=guid(),bcs_edited=true,score=1}
     end)
 end
+function X.stop_preview()
+    local project=X.preview_project
+    if project then
+        local i=0
+        while true do
+            local candidate=reaper.EnumProjects(i,''); if not candidate then break end
+            if candidate==project then
+                local state=reaper.GetPlayStateEx(project)
+                if (state&4)==0 then
+                    if state~=0 then reaper.OnStopButtonEx(project) end
+                    if X.preview_repeat~=nil and reaper.GetSetRepeatEx(project,-1)==0 then
+                        reaper.GetSetRepeatEx(project,X.preview_repeat)
+                    end
+                end
+                break
+            end
+            i=i+1
+        end
+    end
+    X.preview_end=nil; X.preview_project=nil; X.preview_repeat=nil
+end
 function X.select_event(index,play)
     local ctx=X.context(); check(ctx and ctx.state,'Nessuna analisi')
     local event=ctx.state.plan.events[index]; check(event,'Seleziona un evento')
@@ -197,7 +218,12 @@ function X.select_event(index,play)
     local a,b=pos+event.start/sr,pos+event['end']/sr
     reaper.GetSet_LoopTimeRange2(0,true,false,a,b,false)
     reaper.SetEditCurPos(math.max(pos,a-0.15),true,false)
-    if play then X.preview_end=b+0.15; X.preview_project=current_project(); reaper.OnPlayButton() end
+    if play then
+        X.preview_end=b+0.15; X.preview_project=current_project()
+        X.preview_repeat=reaper.GetSetRepeatEx(X.preview_project,-1)
+        reaper.GetSetRepeatEx(X.preview_project,0)
+        reaper.OnPlayButtonEx(X.preview_project)
+    end
 end
 local function quote(value)
     check(not value:find('[\r\n"]'),'Percorso non valido per il launcher')
@@ -383,9 +409,9 @@ function X.cancel()
     X.status='Annullamento in corso...'
 end
 function X.tick()
-    if X.preview_end and current_project()==X.preview_project then
-        if reaper.GetPlayState()==0 then X.preview_end=nil
-        elseif reaper.GetPlayPosition()>=X.preview_end then reaper.OnStopButton(); X.preview_end=nil end
+    if X.preview_end then
+        if current_project()~=X.preview_project or reaper.GetPlayState()==0 or
+            reaper.GetPlayPosition()>=X.preview_end then X.stop_preview() end
     end
     if not X.busy then return end
     local ok,err=xpcall(function()
@@ -412,6 +438,7 @@ function X.tick()
 end
 function X.compare(processed)
     check(not X.busy,'Attendi il lavoro corrente')
+    if X.preview_end then X.stop_preview() end
     local ctx=X.context(); check(ctx and ctx.state and ctx.state.last_result,'Nessun elaborato disponibile')
     local target=processed and reaper.GetMediaItemTakeByGUID(0,ctx.state.last_result.take_guid) or ctx.take
     check(target and reaper.GetMediaItemTake_Item(target)==ctx.item,'Take confronto mancante')

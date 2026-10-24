@@ -10,7 +10,8 @@ anche nell'elenco Azioni del solo profilo di prova. Non serve ReaImGui o SWS.
 1. Salva il progetto di prova e seleziona gli item/take audio.
 2. Analizza (Fusion o DSP); REAPER resta disponibile durante il worker.
 3. Correggi i bordi A/B nei marcatori della take o con Bordi; Ctrl/Shift nel
-   pannello selezionano piu' eventi. Spazio ascolta, Canc esclude.
+   pannello selezionano piu' eventi. Spazio avvia/ferma l'ascolto, Canc esclude.
+   L'ascolto locale disabilita temporaneamente Repeat e lo ripristina allo stop.
 4. Da selezione aggiunge un intervento manuale dall'intervallo temporale.
 5. Scegli Attenua, Silenzia, Taglia o Dimezza e Applica incluse.
 6. Originale/Elaborato confrontano le take con la durata corretta. Ctrl+Z di

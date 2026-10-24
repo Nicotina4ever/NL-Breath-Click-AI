@@ -39,6 +39,11 @@ function UI.action(name)
             X.save_settings()
         end
     elseif name=='Ascolta' then
+        assert((reaper.GetPlayState()&4)==0,'Registrazione in corso: usa il trasporto REAPER')
+        if reaper.GetPlayState()~=0 then
+            if X.preview_end then X.stop_preview() else reaper.OnStopButton() end
+            return
+        end
         local index; for i in pairs(UI.selected) do index=index and math.min(index,i) or i end
         X.select_event(index,true)
     elseif name=='Bordi...' then
@@ -140,7 +145,7 @@ end
 function UI.open()
     X.load_settings()
     gfx.init('BreathClick Studio - REAPER preview',920,630,0)
-    reaper.atexit(function() X.cancel(); if X.preview_end then reaper.OnStopButton() end; gfx.quit() end)
+    reaper.atexit(function() X.cancel(); X.stop_preview(); gfx.quit() end)
     local function frame()
         local ok,keep=xpcall(UI.draw,debug.traceback)
         if ok and keep then reaper.defer(frame)

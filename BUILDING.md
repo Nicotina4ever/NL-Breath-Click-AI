@@ -13,6 +13,9 @@ Sul branch REAPER i test sono **34**: ai 31 Studio si aggiungono P1 mock,
 contratti Lua e bridge nativo. Serve anche Lupa/Lua 5.4 nell'interprete di test;
 non e' una dipendenza runtime. `BC_BUILD_REAPER_TESTS=OFF` esclude questi test
 per configurazioni parziali, non per il checkpoint di integrazione.
+I test GUI richiedono una sessione Windows interattiva e il permesso di
+ispezionare/pilotare le finestre dei propri processi. In un contesto ristretto
+che non espone gli HWND, un errore dell'harness non prova un difetto della GUI.
 Il collaudo REAPER reale usa una sola portable/profilo sotto
 `build/reaper_sandbox/portable`; le esecuzioni sono serializzate dal runner
 `reaper/tests/run_isolated.ps1`, con soli progetti/media sintetici nei run.

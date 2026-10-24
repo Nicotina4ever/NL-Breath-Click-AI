@@ -3,9 +3,13 @@
 **Lavoro attivo: integrazione REAPER**, branch `codex/reaper-integration` da
 f39ae11. Riprendere da `docs/REAPER_PROGRESS.md`, senza ricopiare portable:
 un solo runtime/profilo in build/reaper_sandbox/portable, test serializzati.
-Prima integrazione concreta gia' passata su REAPER reale (48 controlli).
-GUI mouse/tastiera e verifica PCM concluse: 49 controlli REAPER, 13 GUI reali,
-34/34 CTest in 109,61 s. In chiusura build da archivio Git e launcher preview.
+Prima integrazione concreta gia' passata su REAPER reale: 49 controlli API,
+15 GUI con mouse/tastiera, verifica PCM dei quattro modi. Checkpoint `06db67b`;
+Release pulita da archivio Git: 34/34 CTest in 109,96 s, nessun salto.
+Suite workspace finale dopo fix ascolto/Repeat: 34/34 in 108,94 s, nessun salto.
+Launcher verificato due volte: stessa istanza, runtime immutato, pannello aperto
+nella portable di prova (PID 30480). Entrata: reaper/Apri_BreathClick_Prova.cmd.
+In chiusura checkpoint finale; poi ascolto di copie di voce e catena FX reale.
 La consegna standalone e i checkpoint sotto restano conservati sul branch Studio.
 
 Aggiornato 2026-10-24. Branch `codex/studio-v1`. RC2 aggiornata, **non 1.0

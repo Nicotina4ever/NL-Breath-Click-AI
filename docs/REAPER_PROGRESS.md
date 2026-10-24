@@ -42,13 +42,19 @@ e `build/reaper-audio.log`: Attenua/Silenzia 216.000 frame, delta esterno **0.0*
 errore sul gain del nucleo **0.0**; Taglia 194.400 e Dimezza 205.200 frame,
 segmenti conservati identici all'originale. Nessuna misura percettiva dichiarata.
 
-Suite workspace: **34/34 CTest in 109,61 s**, nessun salto. Dopo handshake
-capabilities del motore ripetuti i tre test adapter: 3/3 in 2,93 s. Gli ZIP
-standalone RC1/RC2 non vengono rigenerati o sostituiti da questa preview.
+Suite workspace finale: **34/34 CTest in 108,94 s**, nessun salto, dopo la
+correzione ascolto/Repeat. Log `build/reaper-final-ctest.log`. Una ripetizione
+nel contesto ristretto non esponeva le finestre a sei harness GUI: fallimento
+conservato in `build/reaper-final-ctest-restricted.log`, non contato come PASS;
+gli stessi test sono passati nel contesto interattivo autorizzato.
+Gli ZIP standalone RC1/RC2 non vengono rigenerati o sostituiti da questa preview.
 
-GUI `runs/gui_03`: **13 verifiche da mouse/tastiera reali**, PASS. Silenzia,
-checkbox, Ctrl+Z, Space/ascolto con stop, A/B, Analizza e Applica e Undo; catture
-PrintWindow del solo pannello. Log `build/reaper-gui.log`. Tentativi precedenti
+GUI finale `runs/gui_04`: **15 verifiche da mouse/tastiera reali**, PASS. Silenzia,
+checkbox, Ctrl+Z, Space avvia/ferma, ascolto con Repeat attivo e ripristinato,
+A/B, Analizza e Applica e Undo; catture PrintWindow del solo pannello.
+Log `build/reaper-gui-final.log`. Lo stop e la chiusura del pannello agiscono
+solo sul progetto proprietario dell'ascolto; contratto coperto anche dal test Lua.
+Tentativi precedenti
 non sono PASS: corretti ciclo defer unico nel test, focus restituito all'arrange
 durante stop e screenshot vincolato alla finestra (prima cattura non valida).
 
@@ -57,8 +63,18 @@ progetto sintetico collaudato indicato in build/reaper_sandbox/preview.json;
 se gia' aperta mostra l'istanza esistente. Il pannello viene registrato solo
 nelle Azioni del profilo di prova. Nessun Python necessario per usarlo.
 
-In chiusura: checkpoint locale, build da archivio Git con dipendenze condivise
-e avvio effettivo del launcher. Prossimo: ascolto di voce copiata nell'ambiente
+Checkpoint iniziale `06db67bbbf1f51ad03cc66abddad9e83b56860d4`.
+Build Release pulita da archivio Git di questo checkpoint, dipendenze canoniche
+condivise e profilo temporaneo: **34/34 CTest in 109,96 s**, nessun salto.
+Log `build/reaper-clean-{configure,build,ctest}.log`. La successiva correzione
+Lua dell'ascolto e' verificata da GUI 04 e dalla suite workspace finale.
+111/111 dipendenze verificate; hash RC1/RC2 e branch Studio/P1 invariati.
+
+Launcher avviato realmente e richiamato una seconda volta: **una sola istanza,
+stesso PID 30480**, pannello e progetto visibili; hash runtime invariati.
+Report `build/reaper-preview-validation.json`. Portable lasciata aperta per
+il collaudo; chiuderla prima di altri test automatici che usano il profilo.
+In chiusura: checkpoint finale. Prossimo: ascolto di voce copiata nell'ambiente
 di prova, senza ripetere i test tecnici automatizzati.
 
 Riferimenti API verificati: https://www.reaper.fm/sdk/reascript/reascripthelp.html
