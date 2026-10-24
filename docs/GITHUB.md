@@ -1,24 +1,26 @@
-# Pubblicazione GitHub
+# Pubblicazione GitHub — registro locale
 
-Repository: https://github.com/Nicotina4ever/NL-Breath-Click-AI
-`main` pubblicato e verificato: **fc82a45fb1ff8c8e7332cab3db9c0e053a1a27d4**.
-Prima pubblicazione MPL: 47f4f09939630e82ef119bc007fc9b0b38b0ac13.
-Licenza del progetto: **Mozilla Public License 2.0 (MPL-2.0)**, autorizzata
-esplicitamente dall'autore. Licenze e attribuzioni terze parti conservate.
+Repository https://github.com/Nicotina4ever/NL-Breath-Click-AI
+Main pubblico: **86a0f256e695b8c5740f3ffd60e6914d3432f9c5**.
+Release https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/tag/v1.0.0-rc.2
+Tag annotato: **2a4bd436af2b8e9ccf4b66883e53b75289afb389**.
+MPL-2.0; due ZIP indipendenti, sette asset con digest GitHub/locali identici.
+Index ReaPack su main punta ai sorgenti immutabili e al manifest release.
 
-Push fast-forward di `public/main` sul solo `main`, senza force, tag o binari.
-Il README remoto originale rimane nella storia. I branch e gli antenati
-privati di sviluppo rimangono locali. La prima credenziale Windows non aveva
-accesso; e' stata usata l'identita' Nicotina4ever gia' disponibile, senza
-cambiare configurazioni globali o esporre credenziali.
+Pubblicazione/tag/pre-release autorizzati espressamente. Push fast-forward,
+nessuna storia privata pubblicata, nessuna riscrittura di main o dei branch
+locali. Usata identita' Nicotina4ever tramite Credential Manager in memoria:
+nessun segreto in file o log, nessuna configurazione globale cambiata.
+Gate sull'intera storia raggiungibile finale: 313 file, 8 commit, 5.834.888
+byte di blob, zero problemi. Esclusi i quattro documenti interni, audio,
+dataset, pesi privati, ONNX, binari, output/cache. Rapporti in
+build/release_validation/ci_public_audit.json e ci_final.json.
 
-Verifica oggetti raggiungibili: 287 file, tre commit, 4.835.621 byte di blob,
-nessun problema rilevato. Esclusi audio, dataset, pesi, ONNX, DLL, build,
-output, segreti e documenti interni. Report: build/workspace_cleanup/public_audit.json.
-Le modifiche MPL erano documentali: 148 intestazioni SPDX, testo ufficiale
-Mozilla e attribuzioni; nessun codice eseguibile modificato in quel checkpoint.
+CI https://github.com/Nicotina4ever/NL-Breath-Click-AI/actions/runs/40144002673
+sullo stesso commit promosso a main: Windows 22/22, macOS/Linux 21/21,
+AI/Fusion e consumer SDK reali, nessun test saltato. Windows locale completo
+35/35; release del tag 33/33, GUI/pacchetti/REAPER reale verificati separatamente.
 
-Nome NL Breath Click Studio e Informazioni pubblicati in standalone e REAPER:
-versione, Nicola Lanci Voice Over, info@nicolalanci.com, www.nicolalanci.com.
-Release PASS; 33/33 CTest, 102 controlli REAPER reale e PCM delta 0.0.
-Pacchetto locale con MPL verificato: 109 file / 33 dipendenze PE; non pubblicato.
+Il main successivo al tag include SDK e portabilita' nativa headless.
+Non sostituire gli ZIP immutabili con binari di sorgenti successivi.
+Sviluppo locale 3de8f1a; dettagli e prossima azione in STATO_PROGETTO.md.
