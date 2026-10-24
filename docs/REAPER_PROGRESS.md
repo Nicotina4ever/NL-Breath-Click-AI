@@ -2,7 +2,7 @@
 
 Branch `codex/reaper-integration`. La preview diretta 0.2 riusa Core,
 StudioEngine, ONNX e calibratore della standalone. Nessun deploy professionale,
-push o sostituzione delle ZIP RC1/RC2. Checkpoint codice da registrare dopo commit.
+push o sostituzione delle ZIP RC1/RC2. Checkpoint editing: `5660823082aaf16f34263135425f7dc828ed0828`.
 
 ## Risultato e prova rapida
 
@@ -53,6 +53,14 @@ Conservare BreathClick Media insieme al RPP.
   stato salvato al rilascio. Silenzia, Undo, esclusione, etichette, Spazio,
   Repeat, Dimezza, sync, A/B e rianalisi conservano stato e selezione.
 - Demo preparata e verificata: `runs/direct_demo_01/result.json`.
+- Launcher avviato due volte: stesso PID **33300**, una sola istanza, pannello
+  visibile e tre proposte BC01/BC02/BC03; `build/reaper-direct-launcher-validation.json`
+  e cattura `build/reaper-direct-launcher.png`. Lasciato aperto per la prova.
+  Hash runtime verificati ad ogni avvio; AppData, Temp e CommonProgramFiles
+  del solo processo rimangono nel profilo isolato, senza scansione VST globale.
+- Dipendenze **111/111** riconfermate, nessun download; SHA ZIP RC1/RC2 e
+  riferimenti Studio/P1 invariati. Parser PowerShell PASS; tre test REAPER CTest
+  ripetuti dopo gli ultimi ritocchi all'harness: 3/3 PASS (3,94 s).
 
 GUI `_03/_04` erano gia' passate (20 controlli ciascuna). `_05` scaduta su
 Silenzia; `_06` interrotta dal puntatore condiviso. `_07` esperimento fallito:

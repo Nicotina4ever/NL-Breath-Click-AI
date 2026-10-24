@@ -38,6 +38,10 @@ public class BcsPreviewWindow {
         return
     }
     $env:APPDATA=Join-Path $portable 'appdata'; $env:LOCALAPPDATA=Join-Path $portable 'localappdata'
+    $env:CommonProgramFiles=Join-Path $portable 'empty_common'
+    $env:CommonProgramW6432=$env:CommonProgramFiles
+    ${env:CommonProgramFiles(x86)}=$env:CommonProgramFiles
+    New-Item -ItemType Directory -Path (Join-Path $env:CommonProgramFiles 'VST3') -Force|Out-Null
     $env:TEMP=Join-Path $portable 'temp';$env:TMP=$env:TEMP
     New-Item -ItemType Directory -Path $env:TEMP -Force|Out-Null
     $arguments='-newinst -nosplash -cfgfile "'+(Join-Path $portable 'reaper.ini')+'" "'+$project+'" "'+(Join-Path $PSScriptRoot 'preview_bootstrap.lua')+'"'

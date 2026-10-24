@@ -1,6 +1,6 @@
 # Lavoro attivo - REAPER editing diretto pronto al collaudo
 
-Branch `codex/reaper-integration`; checkpoint codice da registrare dopo commit.
+Branch `codex/reaper-integration`; checkpoint editing `5660823082aaf16f34263135425f7dc828ed0828`.
 Registro corrente e prova breve: `docs/REAPER_PROGRESS.md`.
 Build Release PASS; **34/34 CTest**, nessun salto, 110,71 s.
 REAPER reale `direct_11`: **100 controlli PASS**; audio conservato delta **0.0**.
@@ -10,8 +10,8 @@ Tre Dimezza cumulativi: 8 -> 7,75 -> 7,50 -> 7,25 s, stessa take/traccia.
 Launcher: `reaper/Apri_BreathClick_Prova.cmd`, demo sintetica con tre intervalli,
 un item, una take, una traccia e nessun esempio di training.
 Una sola portable, niente deploy professionale; ZIP RC1/RC2 e rami preservati.
-Prossimo: verifica finale launcher, commit locale, prova dell'utente e ascolto
-su copie di voce/catene FX reali. I checkpoint sotto sono quelli precedenti.
+Launcher verificato due avvii: stesso PID 33300, pannello visibile sulla demo.
+Prossimo: prova dell'utente e ascolto su copie di voce/catene FX reali. I checkpoint sotto sono quelli precedenti.
 
 # STATO — BreathClick Studio 1.0.0-rc.2
 
