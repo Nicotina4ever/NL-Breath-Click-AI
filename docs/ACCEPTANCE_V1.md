@@ -1,27 +1,7 @@
-# BreathClick Studio — Acceptance V1
+# Criteri per BreathClick Studio 1.0
 
-## Stato candidate 1.0.0-rc.2 (2026-10-24)
-
-RC2: Release e **31/31 CTest desktop in 102,39 s**, nessun test saltato.
-Verifica numerica sulle copie dei due collaudi passata. Funzioni e 14 prove
-richieste mappate in `RC2_ACCEPTANCE.md`; registro in `RC2_PROGRESS.md`.
-Archivio Git separato: Release senza warning, 31/31 in 103,42 s; ZIP estratto
-verificato (38 file/33 dipendenze PE, GUI/audio e codec opzionale).
-Provenienza e hash in `RELEASE_VALIDATION.md`; RC1 conservata.
-Restano ascolto professionale, Windows pulito, DPI/temi e profilo su voci
-indipendenti con label sufficienti. Vedere `COLLAUDO_RC2.md`.
-
-Criteri verificabili per arrivare dalla release candidata **0.2.1-beta** alla
-standalone **1.0**. Questo documento descrive cosa deve essere dimostrato, non
-promette che tutto sia gia' stato provato su una macchina pulita.
-
-Legenda stato:
-
-- **PASS RC** — verificato sulla RC con prove tecniche eseguite il 2026-10-23;
-  non implica collaudo percettivo o Windows pulito.
-- **PARZIALE** — implementato e testato in modo indiretto o su ambiente di
-  sviluppo, manca una prova richiesta per 1.0.
-- **APERTO** — non ancora verificato.
+La versione corrente resta una candidate. Verifiche attuali e collaudo umano
+in TESTING.md. I criteri sotto rimangono le condizioni di uscita della 1.0.
 
 ## AC-01 Build riproducibile
 
@@ -123,7 +103,7 @@ Legenda stato:
   usata; nessun full redraw a ogni movimento.
 - Evidenza: `bc_studio_performance` misura il ridisegno con 600 regioni;
   5,50 ms nella build nuova, 5,26 ms nel pacchetto estratto. Drag con snapshot
-  riusato e render/autosave rinviati. Ambiente registrato in `RELEASE_VALIDATION.md`.
+  riusato e render/autosave rinviati. Ambiente registrato in `TESTING.md`.
 - Stato: **PARZIALE**: la metrica esiste e passa la soglia prudente, ma non e'
   una prova FPS su hardware/audio reali; per 1.0 registrare macchina,
   risoluzione, DPI, numero eventi e tempi.
@@ -208,8 +188,8 @@ Legenda stato:
 
 ## AC-15 Documentazione e dipendenze
 
-- Criterio: `AGENTS.md`, `docs/HANDOFF_CODEX.md`, `docs/ACCEPTANCE_V1.md`,
-  `STATO_PROGETTO.md`, `BUILDING.md` consentono a un nuovo agente di compilare
+- Criterio: `README.md`, `BUILDING.md`, `docs/ACCEPTANCE_V1.md`,
+  `docs/TESTING.md`, `BUILDING.md` consentono a un nuovo sviluppatore di compilare
   e testare senza storia conversazionale; dipendenze esterne e percorsi
   protetti sono espliciti.
 - Stato: **PASS RC**, build da archivio Git separato e packaging verificati;

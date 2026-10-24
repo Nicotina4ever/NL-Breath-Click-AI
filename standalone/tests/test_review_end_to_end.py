@@ -1,4 +1,4 @@
-"""Test end-to-end della revisione 1919: analizza, rifiuta 10,036, salva e
+"""Test end-to-end della revisione: analizza, rifiuta 10,036, salva e
 riapre la sessione, esporta Attenua/Taglia/Dimezza e verifica che il contenuto
 rifiutato resti identico usando la TimeMap (non i timecode del file tagliato).
 """
@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 import numpy as np
 import soundfile as sf
@@ -17,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_paths import CLI, GEN, INPUT, WORK
 from riff_strict import parse as parse_riff
 
-SOURCE = INPUT / "1919.wav"
+SOURCE = Path(os.environ.get("BC_REVIEW_SOURCE", str(INPUT / "review_input.wav")))
 REJECT_SECONDS = 10.036
 
 

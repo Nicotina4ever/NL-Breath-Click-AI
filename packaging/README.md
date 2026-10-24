@@ -37,7 +37,7 @@ LICENSES\                      testi delle licenze di terze parti
 README.md                      questo file
 GUIDA_STUDIO.md                guida operativa
 LEGGIMI_AVVIO.txt              avvio rapido
-BETA_TEST_PROTOCOL.md          protocollo e checklist di collaudo
+TESTING.md          protocollo e checklist di collaudo
 CHANGELOG.md                   note della release candidate
 THIRD_PARTY_NOTICES.md         attribuzioni
 BreathClickStudio_1.0.0-rc.2.zip.sha256                 hash del pacchetto (fornito accanto allo ZIP)
@@ -105,9 +105,9 @@ La suite di release registra **31 CTest**: automazione Win32 della GUI,
 600 eventi, cronologia, errori di salvataggio, calibratore e audio sintetico
 WAV/MP3/FLAC. Gli esiti effettivi sono nel changelog e nel registro progetto.
 Restano da completare Windows pulito, DPI/tema, uscita audio reale e ascolto.
-Il collaudo breve e' in `COLLAUDO_RC.md`.
+Il collaudo breve e' in `TESTING.md`.
 
-Vedere `BETA_TEST_PROTOCOL.md` per il piano di prova e i criteri di uscita.
+Vedere `TESTING.md` per il piano di prova e i criteri di uscita.
 
 ## Licenze
 

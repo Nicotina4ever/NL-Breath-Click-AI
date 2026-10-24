@@ -48,24 +48,10 @@ restano l'ascolto professionale dell'utente e il collaudo su Windows pulito.
   intervalli sovrapposti impediscono la creazione del calibratore. L'export
   non altera provenienza o cronologia delle decisioni.
 
-Collaudi ricostruiti sulle copie: **A 62 = 34 incluse + 28 escluse**, **B 27 =
-14 incluse + 13 escluse**. I 13 falsi positivi di B sono salvati in sessione;
-i tre confirmed del piano sono respiri mancati positivi. Gli intervalli
-inclusi coincidono con quelli dei piani originari. Durata invariata in Attenua
-e delta campioni esterni agli interventi pari a zero su entrambi. Fusion
-eseguita: 12.706/4.642 frame con impostazioni CLI di prova. I conteggi non
-misurano accuratezza e non vanno confrontati con la GUI revisionata che
-comprende click e modifiche manuali.
+## Integrazione e sorgente corrente
 
-Test riproducibili nel repository: bc_rc2_tests, bc_studio_rc2_gui e
-standalone/tests/audit_professional_rc2.py (solo copie locali non distribuite).
-La release registra 31 CTest; esiti finali, provenienza e hash in
-STATO_PROGETTO.md e docs/RELEASE_VALIDATION.md del repository. Nessuna
-registrazione privata nel pacchetto. Seguire COLLAUDO_RC.md per il solo
-ascolto/uso reale: non occorre ripetere i controlli tecnici automatizzati.
-
-Nessun fine-tuning, nessun peso ONNX modificato o miglioramento percettivo
-dichiarato. Restano Windows pulito, DPI/temi diversi dal banco a 96 DPI e
-profilo con label sufficienti su registrazioni indipendenti. Limiti audio:
-dispositivo Windows predefinito, FLAC solo input, bext TimeReference originale
-dopo i tagli. La RC1 e' conservata separatamente.
+Editing diretto REAPER sulla stessa take, TimeMap cumulativa, Compatta/Sync,
+correzione confini, etichette e calibratore Core. Vedere reaper/LEGGIMI.txt.
+Sorgenti delle dipendenze inclusi, pesi privati legacy opzionali ed esclusi;
+packaging senza copie storiche automatiche, sorgenti LAME nel pacchetto.
+Verifiche correnti e limiti: TESTING.md.

@@ -226,6 +226,16 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
         return result;
     }
 
+    if (settings.detectBreath && settings.useBreathModel && !embeddedLegacyModelsAvailable()) {
+        const bool loaded = settings.usaReteNeurale
+            ? (settings.usaReteDaFile && settings.retePesi.caricati)
+            : settings.modelWeights.caricati;
+        if (!loaded) {
+            result.error = "Modello legacy privato non disponibile: caricare un profilo o usare DSP/Fusion";
+            return result;
+        }
+    }
+
     const int fftSize = std::max(128, settings.fftSize);
     const int hopSize = std::max(16, std::min(settings.hopSize, fftSize));
 

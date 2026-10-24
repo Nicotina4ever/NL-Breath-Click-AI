@@ -31,13 +31,18 @@ foreach ($name in @('respiro-en-dinamico.onnx','respiro-en-dinamico.onnx.data'))
 foreach ($name in @('manifest_respiro-en.json','ATTRIBUZIONE.txt')) {
     $files["models\generale\$name"] = Join-Path $root "models\generale\$name"
 }
-foreach ($name in @('README.md','GUIDA_STUDIO.md','LEGGIMI_AVVIO.txt','BETA_TEST_PROTOCOL.md')) {
+foreach ($name in @('README.md','LEGGIMI_AVVIO.txt')) {
     $files[$name] = Join-Path $root "packaging\$name"
 }
+$files['GUIDA_STUDIO.md'] = Join-Path $root 'docs\USER_GUIDE.md'
+$files['TESTING.md'] = Join-Path $root 'docs\TESTING.md'
+$files['LICENSE'] = Join-Path $root 'LICENSE'
 $files['CHANGELOG.md'] = Join-Path $root "docs\RELEASE_$Version.md"
-$files['COLLAUDO_RC.md'] = Join-Path $root 'docs\COLLAUDO_RC.md'
 $files['THIRD_PARTY_NOTICES.md'] = Join-Path $root 'THIRD_PARTY_NOTICES.md'
 $files['DEPENDENCIES.lock.json'] = Join-Path $root 'docs\DEPENDENCIES.lock.json'
+foreach ($source in Get-ChildItem -LiteralPath (Join-Path $DependencyRoot 'third_party\lame') -File -Recurse) {
+    $files['sources\lame\'+$source.FullName.Substring((Join-Path $DependencyRoot 'third_party\lame').Length+1)] = $source.FullName
+}
 foreach ($license in Get-ChildItem -LiteralPath (Join-Path $root 'LICENSES') -File) {
     $files["LICENSES\$($license.Name)"] = $license.FullName
 }
@@ -87,15 +92,15 @@ New-Item -ItemType Directory -Force -Path $dist | Out-Null
 $zip = Join-Path $dist "BreathClickStudio_$Version.zip"
 $pending = Join-Path $dist ("BreathClickStudio_$Version.pending_" + [guid]::NewGuid().ToString('N') + '.zip')
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $pending -CompressionLevel Optimal
-if (Test-Path -LiteralPath $zip) {
-    $history = Join-Path $dist 'history'
-    New-Item -ItemType Directory -Force -Path $history | Out-Null
-    $old = Join-Path $history ("BreathClickStudio_$Version`_" + [guid]::NewGuid().ToString('N') + '.zip')
-    Move-Item -LiteralPath $zip -Destination $old
-}
-Move-Item -LiteralPath $pending -Destination $zip
+# Replace only after the pending archive is complete; no backup/history copy.
+if (Test-Path -LiteralPath $zip) { [IO.File]::Replace($pending,$zip,[NullString]::Value) }
+else { Move-Item -LiteralPath $pending -Destination $zip }
 $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
 "$hash  $(Split-Path $zip -Leaf)" | Set-Content -LiteralPath "$zip.sha256" -Encoding ASCII
 Write-Host "PACKAGE OK: $zip"
 Write-Host "SHA256: $hash"
-Write-Host "Stage retained: $stage"
+$stagePath=[IO.Path]::GetFullPath($stage)
+$stageRoot=[IO.Path]::GetFullPath((Join-Path $root 'build'))+'\'
+if(-not $stagePath.StartsWith($stageRoot,[StringComparison]::OrdinalIgnoreCase)){throw 'Invalid staging cleanup path'}
+Remove-Item -LiteralPath $stagePath -Recurse -Force
+Write-Host 'Temporary stage removed after packaging'

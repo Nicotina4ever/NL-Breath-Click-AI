@@ -7,12 +7,11 @@ execute_process(COMMAND "${BC_PYTHON_EXECUTABLE}" -c "import numpy, soundfile; f
 if(NOT BC_REAPER_TEST_DEPS EQUAL 0)
     message(FATAL_ERROR "REAPER tests require NumPy, SoundFile and Lupa/Lua 5.4; no packages are installed automatically")
 endif()
-add_test(NAME bc_reaper_p1_mock COMMAND "${BC_PYTHON_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_p1.py")
 add_test(NAME bc_reaper_lua COMMAND "${BC_PYTHON_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_lua.py")
 if(BC_BUILD_STUDIO)
     add_test(NAME bc_reaper_bridge COMMAND "${BC_PYTHON_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_bridge.py")
     set_tests_properties(bc_reaper_bridge PROPERTIES
         ENVIRONMENT "BC_TEST_BIN=${CMAKE_BINARY_DIR}/bin/$<CONFIG>;PYTHONDONTWRITEBYTECODE=1" TIMEOUT 120)
 endif()
-set_tests_properties(bc_reaper_p1_mock bc_reaper_lua PROPERTIES
+set_tests_properties(bc_reaper_lua PROPERTIES
     ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1" TIMEOUT 60)

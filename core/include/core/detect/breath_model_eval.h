@@ -1,25 +1,8 @@
 // ============================================================================
 //  breath_model_eval.h - Pesi del modello e loro applicazione
 //
-//  I pesi possono venire da DUE posti:
-//
-//    1. breath_model.h   costanti compilate nel binario. E' il ripiego: c'e'
-//                        sempre, non serve nessun file, funziona su
-//                        un'installazione appena fatta.
-//
-//    2. pesi.json        dentro la cartella di un profilo. Si carica a
-//                        runtime, quindi si possono avere PIU' MODELLI e
-//                        sceglierli dal menu senza ricompilare niente.
-//
-//  Perche' i pesi a runtime e non solo compilati
-//  --------------------------------------------
-//  Con i pesi solo compilati, "scegli il modello" non esiste: cambiare
-//  modello vorrebbe dire ricompilare il programma. Mettendoli in un file, un
-//  modello e' una cartella che si puo' copiare, provare, esportare o buttare
-//  via senza toccare il codice.
-//
-//  Il modello addestrato resta piccolissimo: quattordici pesi, quattordici
-//  medie, quattordici deviazioni, un'intercetta. Meno di 1 KB.
+//  Profili da file oppure coefficienti legacy privati opzionali.
+//  La build pubblica non incorpora pesi addestrati su dati dell'utente.
 // ============================================================================
 #pragma once
 
@@ -30,12 +13,26 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#include <limits>
 
-#include "core/detect/breath_model.h"
-#include "core/detect/breath_model_net.h"
-#include "core/detect/breath_model_net_narrow.h"
+// Private legacy coefficients are optional build inputs, never public source.
+#ifdef BC_PRIVATE_LEGACY_MODELS
+#include <breath_model.h>
+#include <breath_model_net.h>
+#include <breath_model_net_narrow.h>
+#else
+namespace bc { namespace breath_model { constexpr int kFeatureCount = 14; }
+namespace breath_net { constexpr int kIngressi = 14; } }
+#endif
 
 namespace bc {
+inline constexpr bool embeddedLegacyModelsAvailable() {
+#ifdef BC_PRIVATE_LEGACY_MODELS
+    return true;
+#else
+    return false;
+#endif
+}
 
 // Le 14 grandezze di un segmento, nello stesso ordine dell'addestramento.
 struct BreathSegmentFeatures {
@@ -90,9 +87,10 @@ struct BreathNetWeights {
     std::string origine;
 };
 
-// I pesi compilati in breath_model.h. E' il ripiego sempre disponibile.
+// Coefficienti incorporati solo se esplicitamente abilitati in una build privata.
 inline BreathModelWeights pesiIncorporati() {
     BreathModelWeights w;
+    #ifdef BC_PRIVATE_LEGACY_MODELS
     for (int i = 0; i < breath_model::kFeatureCount; ++i) {
         w.media[i] = breath_model::kMedia[i];
         w.deviazione[i] = breath_model::kDeviazione[i];
@@ -101,6 +99,9 @@ inline BreathModelWeights pesiIncorporati() {
     w.intercetta = breath_model::kIntercetta;
     w.origine = "incorporato";
     w.nome = "base";
+    #else
+    w.origine = "legacy non disponibile: caricare un profilo personale";
+    #endif
     w.caricati = false;
     return w;
 }
@@ -108,6 +109,7 @@ inline BreathModelWeights pesiIncorporati() {
 // Probabilita' che il segmento sia un fiato, secondo questi pesi.
 inline float breathModelProbability(const BreathModelWeights& w,
                                     const BreathSegmentFeatures& f) {
+    if (!embeddedLegacyModelsAvailable() && !w.caricati) return std::numeric_limits<float>::quiet_NaN();
     const float valori[breath_model::kFeatureCount] = {
         f.durataMs, f.flatMedia, f.harmMedia, f.dbMedia,
         f.centMedia, f.centMin, f.centMax, f.zcrMedia,
@@ -300,6 +302,7 @@ inline BreathModelWeights caricaPesi(const std::string& percorso,
 //  tonale che la retta scambia per voce.
 // ---------------------------------------------------------------------------
 inline float reteProbability(const BreathSegmentFeatures& f) {
+#ifdef BC_PRIVATE_LEGACY_MODELS
     const float valori[breath_net::kIngressi] = {
         f.durataMs, f.flatMedia, f.harmMedia, f.dbMedia,
         f.centMedia, f.centMin, f.centMax, f.zcrMedia,
@@ -335,6 +338,9 @@ inline float reteProbability(const BreathSegmentFeatures& f) {
     }
     const float e = std::exp(somma);
     return e / (1.0f + e);
+#else
+    (void)f; return std::numeric_limits<float>::quiet_NaN();
+#endif
 }
 
 
@@ -348,6 +354,7 @@ inline float reteProbability(const BreathSegmentFeatures& f) {
 //  fra i due modelli e' onesto.
 // ---------------------------------------------------------------------------
 inline float reteProbabilityNarrow(const BreathSegmentFeatures& f) {
+#ifdef BC_PRIVATE_LEGACY_MODELS
     const float valori[breath_net_narrow::kIngressi] = {
         f.durataMs, f.flatMedia, f.harmMedia, f.dbMedia,
         f.centMedia, f.centMin, f.centMax, f.zcrMedia,
@@ -380,6 +387,9 @@ inline float reteProbabilityNarrow(const BreathSegmentFeatures& f) {
     }
     const float e = std::exp(somma);
     return e / (1.0f + e);
+#else
+    (void)f; return std::numeric_limits<float>::quiet_NaN();
+#endif
 }
 
 

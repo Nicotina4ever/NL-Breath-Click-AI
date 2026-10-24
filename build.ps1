@@ -3,7 +3,7 @@
 #
 #  .\build.ps1                 configura e compila Release
 #  .\build.ps1 -Test           compila ed esegue CTest
-#  .\build.ps1 -Clean          archivia la build precedente (non la cancella)
+#  .\build.ps1 -Clean          pulisce i target CMake, preservando portable e dati di prova
 #  .\build.ps1 -Package        crea/aggiorna il pacchetto in dist
 #
 #  Non richiede CMake o Visual Studio nel PATH: usa il toolchain locale in
@@ -40,29 +40,11 @@ if (-not $cmake) {
 Write-Host "BreathClick Studio — build $Config" -ForegroundColor Cyan
 Write-Host "Radice: $root"
 
-if ($Clean -and (Test-Path -LiteralPath $build)) {
-    $stamp = Get-Date -Format 'yyyy-MM-dd_HHmmss'
-    $archiveRoot = Join-Path (Split-Path $root -Parent) 'da eliminare\BreathClick\build_archivio'
-    $archive = Join-Path $archiveRoot "$stamp\vecchie_build"
-    New-Item -ItemType Directory -Force -Path $archive | Out-Null
-    $dst = Join-Path $archive 'build'
-    $i = 1
-    while (Test-Path -LiteralPath $dst) { $dst = Join-Path $archive "build__$i"; $i++ }
-    $resolvedBuild = (Resolve-Path -LiteralPath $build).Path
-    $resolvedArchive = [IO.Path]::GetFullPath($dst)
-    if ($resolvedBuild -ne (Join-Path $root 'build') -or
-        -not $resolvedArchive.StartsWith(([IO.Path]::GetFullPath($archiveRoot) + '\'), [StringComparison]::OrdinalIgnoreCase)) {
-        throw 'Percorso di archiviazione build non valido'
-    }
-    Move-Item -LiteralPath $build -Destination $dst
-    @(
-        'Archivio build creata da build.ps1 -Clean.',
-        "Percorso originale: $build",
-        "Nuovo percorso: $dst",
-        'Ripristino: spostare la cartella al percorso originale.',
-        'Nessun file cancellato.'
-    ) | Set-Content -LiteralPath (Join-Path $dst '_RIPRISTINO.txt') -Encoding UTF8
-    Write-Host "Build precedente archiviata in $dst" -ForegroundColor Yellow
+if ($Clean -and (Test-Path -LiteralPath (Join-Path $build 'CMakeCache.txt'))) {
+    # Clean generated targets only. Keep the single REAPER portable and user
+    # validation/recovery data in build; do not archive or duplicate the tree.
+    & $cmake --build $build --config $Config --target clean
+    if ($LASTEXITCODE -ne 0) { throw 'Pulizia target CMake fallita' }
 }
 
 $configureOptions = @()

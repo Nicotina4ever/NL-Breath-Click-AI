@@ -1,138 +1,68 @@
-<!-- Esiti aggiornati in STATO_PROGETTO.md; criteri finali in docs/ACCEPTANCE_V1.md. -->
-# BreathClick Studio 1.0.0-rc.2
+# BreathClick Studio
 
-Editor Windows offline per togliere respiri e click da registrazioni vocali.
-Non modifica mai il WAV originale: produce una copia con report e, quando
-richiesto, un piano versionato condivisibile.
+Editor audio offline Windows e integrazione REAPER per respiri e click nel
+doppiaggio e nello speakeraggio. Standalone **1.0.0-rc.2**, REAPER **0.2 preview**.
+Ascolto professionale e prova su Windows pulito restano necessari per la 1.0.
 
-Questa è una **release candidate** per il collaudo manuale. Non è ancora
-una distribuzione professionale certificata: installazione, ascolto e uso su
-materiale reale vanno verificati dall'utente.
+## Funzioni
 
-## Release corrente
+- WAV/MP3/FLAC in ingresso; DSP, Respiro-en ONNX e Fusion.
+- Regioni manuali, selezione multipla, bordi modificabili, Undo/Redo.
+- Attenua, Silenzia, Taglia e Dimezza; A/B, export WAV/MP3, batch e report.
+- Progetti/sessioni e TimeMap cumulativa in campioni.
+- REAPER: applicazione immediata al singolo respiro sulla stessa take/traccia;
+  Compatta voce oppure Mantieni sincronizzazione, senza doppie tracce permanenti.
+- Calibratore personale Core condiviso: etichette esplicite e registrazioni
+  indipendenti per training/validazione. Nessun fine-tuning automatico ONNX.
 
-- `dist\BreathClickStudio_1.0.0-rc.2.zip`
-- SHA-256 in `dist\BreathClickStudio_1.0.0-rc.2.zip.sha256`
-- Contiene eseguibili, runtime ONNX/VC++, modello Respiro-en, README, guida,
-  protocollo beta e testi di licenza.
-- Non dipende da `build/`, Python, REAPER o dal workspace di sviluppo.
-- Build pulita: 31/31 test; pacchetto estratto verificato con GUI/audio e codec
-  opzionale. Esiti, provenienza e limiti in [RELEASE_VALIDATION.md](docs/RELEASE_VALIDATION.md).
-
-## Struttura del repository
-
-```text
-core/                 motore audio condiviso (WAV, DSP, document, regioni)
-standalone/           GUI, CLI, EditPlan/TimeMap, batch revisionato, test Python
-editor/               GUI Win32 condivisa
-cli/                  bc_cli, utilità usata dai test
-tests/                test C++ del motore
-models/generale/      documentazione e manifest del modello Respiro-en
-models/base|addestrato|esempio_trattato/
-                      profili storici protetti, usati dai test dell'editor
-reaper/               integrazione REAPER Next congelata (non attiva)
-docs/                 guida interna, report di sviluppo, documenti P1
-packaging/            testi della release candidata
-LICENSES/             testi delle licenze di terze parti
-dist/                 release corrente e candidate precedenti in history/
-third_party/          dipendenze locali, escluse da Git
-build/                output CMake, escluso da Git
-tools/                toolchain locale opzionale, escluso da Git
-```
-
-Audio originale, annotazioni, dataset, pesi e materiale privato restano fuori
-dal repository.
+Gli originali su disco rimangono intatti. Conservare i media generati insieme
+ai progetti. Esclusione editoriale e label di training sono decisioni distinte.
 
 ## Compilazione
 
-Prerequisiti: Windows x64, Visual Studio 2022 con C++ e CMake. Le dipendenze
-locali (`third_party/`) e il modello ONNX non sono in Git: vedere
-[BUILDING.md](BUILDING.md) per ricostruire un checkout pulito.
-
-```powershell
-.\build.ps1 -Test
-```
-
-oppure, dalla radice:
+Windows x64, Visual Studio 2022 C++/Windows SDK, CMake 3.28.6 o successivo.
+I sorgenti delle dipendenze sono inclusi. La configurazione predefinita include
+i test e richiede Python con `tests/requirements.txt`. Per compilare la sola
+applicazione senza i test passare `-DBC_BUILD_TESTS=OFF`.
 
 ```powershell
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release
-ctest --test-dir build -C Release --output-on-failure
-```
-
-I binari sono in `build\bin\Release\`. Python serve solo ai test script, non
-al runtime.
-
-## Avvio
-
-```powershell
 build\bin\Release\bc_studio.exe
-build\bin\Release\bc_studio_cli.exe selftest
 ```
 
-Flusso GUI:
+La build DSP non richiede modelli privati. DLL ONNX e modello generale sono
+artefatti esterni opzionali, con hash fissati; per Fusion, test completi e
+packaging seguire [BUILDING.md](BUILDING.md).
 
-`Analizza → Rivedi e correggi → Scegli modalità → Anteprima → Applica → Esporta`
+## Utilizzo
 
-Dopo l’analisi gli eventi sono proposti e non approvati. Solo gli eventi
-approvati entrano nel piano. Taglia e Dimezza sono bloccate sugli eventi non
-approvati. La sessione può essere salvata e riaperta; l’esportazione produce
-WAV, `.edit.json` e `.plan.json`.
+Standalone: **Importa -> Analizza -> Rivedi -> Anteprima -> Esporta**.
+[Guida operativa](docs/USER_GUIDE.md).
 
-## Workflow multi-file
+REAPER: caricare `reaper/BreathClickStudio.lua` nelle azioni e scegliere la CLI
+corrente con **Motore**. Selezionare un item e analizzarlo, poi selezionare un
+respiro e premere il trattamento. [Istruzioni REAPER](reaper/LEGGIMI.txt).
+I test riusano una sola portable isolata; nessun deploy professionale automatico.
 
-La GUI 0.2.0 è pensata per una cartella di spot, non per un file alla volta:
+## Componenti
 
-1. **Progetto → Apri cartella di WAV** importa tutti i file nella lista a
-   sinistra, con stato `da analizzare`.
-2. **Progetto → Analizza tutti i file** propone gli eventi.
-3. Revisione con `N`/`P` (navigazione), `L` (ascolto), `A`/`R` (approva/
-   rifiuta), oppure **Approva tutti** e **Approva tutti i file**.
-4. Per evento o selezione si sceglie Attenua, Taglia o Dimezza.
-5. **Progetto → Salva progetto** conserva file, stati e sessioni in
-   `.breathclick_sessions/`; **Apri progetto** li ripristina.
-6. **Progetto → Elabora ed esporta tutti** scrive uscite atomiche e un
-   manifest `breathclick_export_report.json`. Gli originali non vengono mai
-   toccati.
+| Percorso | Responsabilita' |
+| --- | --- |
+| `core/` | Audio I/O, DSP, documento, regioni, learning e persistenza |
+| `standalone/engine/` | StudioEngine: ONNX, EditPlan, TimeMap, sessioni e progetti |
+| `standalone/`, `editor/` | GUI Windows e CLI |
+| `reaper/` | Pannello Lua, bridge CLI, test nativi |
+| `third_party/` | Sorgenti delle dipendenze; binari esclusi |
+| `scripts/` | Dipendenze, packaging e verifica ZIP |
 
-Il crossfade di Taglia/Dimezza è configurabile in **Rilevamento →
-Attenuazione e fade** (default 5 ms, 0 = vecchia rampa). La durata cala dei
-campioni di overlap, riportati come `crossfade_frames` nel report.
+Core e StudioEngine sono i punti di condivisione per NL Audio Tools.
+GUI e adapter REAPER rimangono separati; il motore non dipende da REAPER.
 
-## Revisione e training
+## Verifica e licenze
 
-`approved` è una decisione editoriale, non una classificazione e non una
-etichetta di training. I campi `state`/`classification`, `decision_source` e
-`training_eligible` sono separati. I piani generati da `review` sono
-dimostrativi (`decision_source = review_harness`, `training_eligible = false`)
-e non devono essere usati per addestrare.
-
-## Documenti consegnati
-
-- `README.md` nel pacchetto
-- `GUIDA_STUDIO.md` nel pacchetto
-- `BETA_TEST_PROTOCOL.md` nel pacchetto
-- `THIRD_PARTY_NOTICES.md` e `LICENSES/` nel pacchetto
-- `BUILDING.md` per ricostruire da sorgente
-
-## Dipendenze e attribuzioni
-
-- kissfft — BSD-3-Clause.
-- ONNX Runtime — MIT (Microsoft).
-- Respiro-en — MIT, autori Dong Yang, Tomoki Koriyama, Yuki Saito.
-- Visual C++ Runtime — componenti Microsoft, condizioni di redistribuzione
-  in `LICENSES/Microsoft-VC-Runtime.txt`.
-
-Dettagli in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
-## Dati protetti
-
-Non vengono mai modificati o spostati audio originale, annotazioni, dataset,
-pesi e configurazioni. Le prove usano copie separate.
-
-## REAPER
-
-L’integrazione Next è congelata in `reaper/` e sul branch locale
-`reaper-p1-congelato-2026-10-21`. Non viene avviata né modificata in questa
-fase.
+[Test e collaudo](docs/TESTING.md), [criteri 1.0](docs/ACCEPTANCE_V1.md),
+[MIT](LICENSE), [attribuzioni](THIRD_PARTY_NOTICES.md).
+Audio privato, dataset, pesi personali, modelli ONNX, output, cache e runtime
+REAPER sono esclusi dal sorgente pubblico. Storia locale di sviluppo e ramo
+destinato a GitHub rimangono separati.

@@ -23,7 +23,7 @@ BreathClick Studio 1.0.0-rc.2 — avvio rapido
 Il WAV originale non viene mai sovrascritto: l'esportazione crea una copia
 atomica con report .edit.json e piano .plan.json.
 
-Prima del collaudo leggere BETA_TEST_PROTOCOL.md.
+Prima del collaudo leggere TESTING.md.
 Licenze e attribuzioni: THIRD_PARTY_NOTICES.md e LICENSES/.
 
 Versione 1.0.0-rc.2 — release candidata, non ancora validata su macchina

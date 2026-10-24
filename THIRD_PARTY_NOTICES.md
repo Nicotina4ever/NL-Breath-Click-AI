@@ -1,8 +1,7 @@
-# Licenze e attribuzioni — BreathClick Studio 0.2.1-beta
+# Licenze e attribuzioni - BreathClick
 
-Il codice dell'applicazione BreathClick Studio è privato. I componenti di
-terze parti mantengono le rispettive licenze; questo file non modifica né
-sostituisce i testi originali, inclusi in `LICENSES/`.
+Il codice BreathClick e' offerto sotto la licenza MIT in LICENSE. Componenti di terze parti, runtime e
+modelli conservano le loro licenze, elencate sotto e in LICENSES/.
 
 ## kissfft
 
@@ -59,7 +58,7 @@ sostituisce i testi originali, inclusi in `LICENSES/`.
 
 CMake, Visual Studio/MSVC, Python, NumPy, SoundFile e gli strumenti di test
 non sono inclusi nel pacchetto standalone. Le dipendenze locali di build
-e il modello ONNX sono esclusi dal repository pubblico; le istruzioni
+binarie e il modello ONNX sono esclusi dal repository pubblico; le istruzioni
 per ricostruire sono nella documentazione del progetto.
 
 ## Modelli e dati protetti

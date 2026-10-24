@@ -1430,7 +1430,7 @@ int commandCandidati(const Options& options) {
              << ", \"fine_s\": " << (static_cast<double>(c.lastFrame + 1) * hopSeconds)
              << ", \"prima_finestra\": " << c.firstFrame
              << ", \"ultima_finestra\": " << c.lastFrame
-             << ", \"probabilita_rete\": " << probabilita
+             << ", \"probabilita_rete\": " << (std::isfinite(probabilita) ? std::to_string(probabilita) : "null")
              << ", \"features\": {"
              << "\"durata_ms\": " << f.durataMs
              << ", \"flat_media\": " << f.flatMedia

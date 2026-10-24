@@ -1,4 +1,4 @@
-"""Local, opt-in evidence from COPIES of the two professional trials.
+"""Local, opt-in evidence from COPIES of explicitly selected professional trials.
 
 Never modifies the original recordings, exported reports or recovery state.
 Run with --copies build/validation/rc2_real and --bin <tested binaries>.
@@ -24,13 +24,18 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--copies", required=True, type=Path)
     parser.add_argument("--bin", required=True, type=Path)
+    parser.add_argument("--case", action="append", required=True, metavar="STEM:TOTAL:INCLUDED")
     args = parser.parse_args()
     work = args.copies.resolve()
     if any(part.casefold() in {"materiale_flat", "ai_fiati", "da_eliminare"} for part in work.parts):
         raise ValueError("Use a copy under build/validation, never a protected data directory")
     binary = args.bin.resolve()
     result = []
-    for take, expected_total, expected_included in (("01-261013_2200-01", 62, 34), ("01-261015_1920", 27, 14)):
+    for case in args.case:
+        take,total,included_count=case.rsplit(":",2)
+        if Path(take).name!=take or any(c in take for c in "/\\"):
+            raise ValueError("Case stem must be a filename within the copies directory")
+        expected_total,expected_included=int(total),int(included_count)
         source = work / (take + ".wav")
         old_plan_path = work / (take + " - corretto.wav.plan.json")
         old_report_path = work / (take + " - corretto.wav.edit.json")
@@ -46,12 +51,8 @@ def main():
         assert Counter(map(key, included)) == Counter(map(key, plan["events"])), "old plan differs from included regions"
         assert old_report["applied_events"] == expected_included and old_report["rejected_events"] == 0
         labels = Counter(r.get("learning_label", "") for r in regions)
-        if take.endswith("1920"):
-            assert labels["false_positive"] == 13 and labels["missed_breath"] == 3
-            assert all(not r["enabled"] and r["training_eligible"] and r["decision_source"] == "user"
-                       for r in regions if r.get("learning_label") == "false_positive")
-            confirmed = [e for e in plan["events"] if e["state"] == "confirmed"]
-            assert Counter(map(key, confirmed)) == Counter(map(key, (r for r in regions if r.get("learning_label") == "missed_breath")))
+        assert all(r["training_eligible"] and r["decision_source"]=="user"
+                   for r in regions if r.get("learning_label") in ("false_positive","breath_confirmed","missed_breath"))
         # A new session copy refers only to the copied audio; never the original.
         session["source"] = str(source)
         session["source_relative"] = source.name

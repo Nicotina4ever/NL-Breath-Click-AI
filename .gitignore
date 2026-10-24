@@ -24,7 +24,7 @@ annotazioni*
 AI_Fiati/
 
 # I soli WAV sintetici dei test REAPER congelati sono ammessi esplicitamente.
-!reaper/tests/media/*.wav
+
 
 # --- Modelli e pesi non ridistribuibili ------------------------------------
 *.onnx
@@ -101,3 +101,19 @@ riordino_baseline/
 *.secret
 *.key
 *.pem
+
+# Private legacy weights generated locally by the training tools.
+/core/include/core/detect/breath_model.h
+/core/include/core/detect/breath_model_net.h
+/core/include/core/detect/breath_model_net_narrow.h
+# Third-party source is vendored; runtime binaries remain external.
+!/third_party/
+!/third_party/**/
+!/third_party/**/*.c
+!/third_party/**/*.h
+!/third_party/**/CMakeLists.txt
+!/third_party/**/COPYING
+!/third_party/**/LICENSE*
+!/third_party/**/.gitignore
+!/third_party/**/*.md
+!/third_party/**/*.def

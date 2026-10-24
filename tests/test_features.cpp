@@ -20,6 +20,7 @@
 
 #include "core/detect/candidates.h"
 #include "core/detect/segment_features.h"
+#include "core/detect/offline_analyzer.h"
 
 using namespace bc;
 
@@ -163,6 +164,19 @@ void testCandidati() {
 } // namespace
 
 int main() {
+    // Public builds must neither depend on private weights nor manufacture
+    // a confidence score when the optional legacy classifier is absent.
+    if (!embeddedLegacyModelsAvailable()) {
+        BreathSegmentFeatures f;
+        if (!std::isnan(reteProbability(f)) || !std::isnan(breathModelProbability(pesiIncorporati(), f))) return 1;
+        DetectorSettings settings; settings.useBreathModel=true;
+        std::vector<float> silence(4800,0);
+        OfflineAnalyzer analyzer;
+        if (analyzer.analyze(silence.data(),silence.size(),48000,settings).error.empty()) return 1;
+        BreathModelWeights supplied; supplied.caricati=true; supplied.intercetta=0;
+        if (std::abs(breathModelProbability(supplied,f)-.5f)>1e-6f) return 1;
+    }
+
 #ifdef _WIN32
     SetConsoleOutputCP(CP_UTF8);
 #endif

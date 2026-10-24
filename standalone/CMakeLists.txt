@@ -66,7 +66,7 @@ bc_deploy_runtime_dependencies(bc_studio)
 
 
 # Porta accanto agli eseguibili il runtime ONNX e il modello Respiro-en.
-set(BC_ONNX_DLL "${THIRD_PARTY_DIR}/onnxruntime/onnxruntime.dll")
+set(BC_ONNX_DLL "${BC_ONNX_RUNTIME_FILE}")
 set(BC_RESPIRO_MODEL "${BC_MODEL_DIR}/respiro-en-dinamico.onnx")
 set(BC_RESPIRO_DATA "${BC_MODEL_DIR}/respiro-en-dinamico.onnx.data")
 foreach(BC_TARGET bc_studio_cli bc_studio)
@@ -99,12 +99,12 @@ set_tests_properties(bc_studio_session_selftest PROPERTIES
     TIMEOUT 120)
 
 find_program(BC_PYTHON_EXECUTABLE NAMES python python3
-    HINTS "${CMAKE_SOURCE_DIR}/../python_win" "${CMAKE_SOURCE_DIR}/../AI_Fiati/python_win")
+    HINTS "${CMAKE_SOURCE_DIR}/../python_win")
 # Fixture locali opzionali: nessun percorso K: obbligatorio.
 set(BC_STUDIO_TEST_WORK "$ENV{BC_STUDIO_WORK}" CACHE PATH
-    "Cartella delle fixture di revisione (default: AI_Fiati/_lavoro/...)" )
+    "Optional explicit review fixtures; default is synthetic build-local input" )
 if(NOT BC_STUDIO_TEST_WORK)
-    set(BC_STUDIO_TEST_WORK "${CMAKE_SOURCE_DIR}/../AI_Fiati/_lavoro/breathclick_studio/2026-10-21")
+    set(BC_STUDIO_TEST_WORK "${CMAKE_BINARY_DIR}/test_work")
 endif()
 if(BC_REQUIRE_RELEASE_TESTS)
     if(NOT BC_PYTHON_EXECUTABLE)

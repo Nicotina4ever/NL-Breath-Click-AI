@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$ReaperExecutable='K:\Program Files\REAPER (x64)\reaper.exe',
+param([string]$ReaperExecutable='',
       [string]$WorkRoot='', [string]$Script='', [switch]$KeepOpen, [int]$TimeoutSeconds=240,
       [string]$TestProject='', [switch]$RunGuiInputTests)
 $ErrorActionPreference='Stop'
@@ -19,6 +19,10 @@ $running=@(Get-Process reaper -ErrorAction SilentlyContinue | Where-Object { $_.
 if($running.Count) { throw ('La portable di prova e gia aperta (PID '+($running.Id -join ',')+'). Chiuderla prima di un altro test.') }
 New-Item -ItemType Directory -Path $WorkRoot -Force | Out-Null
 New-Item -ItemType Directory -Path (Join-Path $portable 'Plugins') -Force | Out-Null
+if(-not $ReaperExecutable) {
+    if(Test-Path -LiteralPath (Join-Path $portable 'reaper.exe')) { $ReaperExecutable=Join-Path $portable 'reaper.exe' }
+    else { $ReaperExecutable=Join-Path $env:ProgramFiles 'REAPER (x64)\reaper.exe' }
+}
 $installed=Split-Path -Parent $ReaperExecutable
 $runtimeExe=Join-Path $portable 'reaper.exe'
 if(-not(Test-Path -LiteralPath $runtimeExe)) { Copy-Item -LiteralPath $ReaperExecutable -Destination $runtimeExe }

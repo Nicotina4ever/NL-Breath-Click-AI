@@ -49,6 +49,9 @@ $required = @(
     'THIRD_PARTY_NOTICES.md',
     'LICENSES\LGPL-2.0.txt',
     'LICENSES\LAME-SOURCE-OFFER.txt',
+    'sources\lame\CMakeLists.txt',
+    'sources\lame\COPYING',
+    'sources\lame\libmp3lame\lame.c',
     'LICENSES\dr_libs-Unlicense-MIT-0.txt',
     'models\generale\respiro-en-dinamico.onnx'
 )

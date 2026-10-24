@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "purpose": "Exact external dependency snapshot for BreathClick Studio 1.0.0-rc.1; no automatic downloads or replacements.",
+  "purpose": "Pinned source and optional runtime inputs; verify before building or packaging.",
   "versions": {
     "lame": "3.100",
     "dr_mp3": "0.7.4 (local header)",
@@ -113,11 +113,6 @@
       "path": "third_party/kissfft/kissfft-config.cmake.in",
       "bytes": 3220,
       "sha256": "2964268dde91282672ea064f4e656b9c638af34154f2b23378c7360d1185d415"
-    },
-    {
-      "path": "third_party/kissfft/kissfft-float.lib",
-      "bytes": 38362,
-      "sha256": "af06f03154652fb30ff817fc474ea7525f8ade13264fdc134fd170c20826a250"
     },
     {
       "path": "third_party/kissfft/kissfft.hh",

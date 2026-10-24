@@ -38,6 +38,18 @@ set(CORE_SOURCES
 add_library(ai_breathclick_core STATIC ${CORE_SOURCES})
 add_library(AI::Core ALIAS ai_breathclick_core)
 
+set(BC_PRIVATE_MODEL_DIR "" CACHE PATH "Optional private legacy coefficient headers; never distributed")
+if(BC_PRIVATE_MODEL_DIR)
+    foreach(header breath_model.h breath_model_net.h breath_model_net_narrow.h)
+        if(NOT EXISTS "${BC_PRIVATE_MODEL_DIR}/${header}")
+            message(FATAL_ERROR "Missing private legacy model: ${BC_PRIVATE_MODEL_DIR}/${header}")
+        endif()
+    endforeach()
+    target_include_directories(ai_breathclick_core PUBLIC "${BC_PRIVATE_MODEL_DIR}")
+    target_compile_definitions(ai_breathclick_core PUBLIC BC_PRIVATE_LEGACY_MODELS=1)
+endif()
+
+
 target_include_directories(ai_breathclick_core
     PUBLIC
         "${CMAKE_CURRENT_SOURCE_DIR}/include"

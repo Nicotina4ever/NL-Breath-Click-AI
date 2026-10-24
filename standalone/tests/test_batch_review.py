@@ -1,6 +1,6 @@
 """Test della coda batch revisionata: solo file con piano vengono applicati.
 
-Usa i piani revisionati reali di 1919/2209; gli altri WAV restano da_rivedere.
+Usa piani sintetici; fixture esterne soltanto se fornite esplicitamente.
 Non modifica gli originali.
 """
 import hashlib

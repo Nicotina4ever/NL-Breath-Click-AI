@@ -1,14 +1,10 @@
-LAME 3.100 — sorgenti e offerta di codice sorgente
+LAME 3.100 - corresponding source
 
-BreathClick Studio distribuisce libmp3lame.dll, costruita dai sorgenti
-ufficiali LAME 3.100 inclusi nel repository alla cartella
-third_party/lame (licenza LGPL 2.0, vedere LICENSES/LGPL-2.0.txt).
+The optional libmp3lame.dll is built from the source in third_party/lame
+under LGPL-2.0. The complete source used by this build, headers, export map
+and CMake build file are included with each standalone ZIP in sources/lame.
+They are also versioned in the BreathClick source repository. No system
+LAME installation is required. See LGPL-2.0.txt and THIRD_PARTY_NOTICES.md.
 
-Lo stesso codice sorgente completo utilizzato per costruire la DLL è
-disponibile nella distribuzione del repository BreathClick e può essere
-ottenuto dall'autore del pacchetto unitamente ai file necessari alla
-ricompilazione. La build usa CMake e i sorgenti in third_party/lame;
-non sono richieste modifiche alla libreria.
-
-Sito ufficiale LAME: https://lame.sourceforge.io/
-Versione sorgente: 3.100
+Upstream: https://lame.sourceforge.io/
+Build: cmake -S sources/lame -B lame-build; cmake --build lame-build --config Release

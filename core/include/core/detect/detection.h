@@ -85,14 +85,8 @@ struct DetectorSettings {
     // Sotto questa probabilita' il candidato viene scartato.
     float breathModelThreshold = 0.50f;
 
-    // I pesi del modello. Predefiniti = quelli compilati in breath_model.h.
-    // Un profilo puo' sostituirli con un pesi.json, cosi' si possono avere
-    // piu' modelli e sceglierli senza ricompilare.
-    // Si parte SEMPRE dai pesi compilati: un profilo puo' sostituirli,
-    // ma se non ne dichiara nessuno il modello deve funzionare lo stesso.
-    //
-    // Prima restavano a zero, e la sigmoide dava 0.5 su tutto: il filtro
-    // non scartava niente e sembrava che il modello non ci fosse.
+    // Profilo da file, oppure coefficienti privati se abilitati in compilazione.
+    // Se il filtro viene richiesto senza un modello, analyze ritorna un errore.
     BreathModelWeights modelWeights = pesiIncorporati();
 
     // Usa la RETE NEURALE compilata invece della regressione logistica.
@@ -115,24 +109,7 @@ struct DetectorSettings {
     bool proposteLarghe = false;
     float clickThreshold = 0.55f;
 
-    // Sensibilita' utente 0..1 (0.5 = neutra).
-    // Sensibilita' predefinita, verificata a orecchio sul materiale reale.
-    //
-    // Con 0,5 - il valore "neutro" - su un take di 20 secondi con TRE fiati
-    // veri il rilevatore non ne trovava NESSUNO. A 0,8 ne trova due e segnala
-    // anche il rumore che l'orecchio sente.
-    //
-    // Misurato su 01-261015_1919.wav (20,56 s), verita' a terra dettata
-    // ascoltando: fiati a 7 s, 14/15 s e 17 s, rumore a 10 s, click del mouse
-    // a 19,4 s.
-    //
-    //   0,5 -> 0 respiri          0 su 3
-    //   0,7 -> 1 respiro  [15,0]  1 su 3
-    //   0,8 -> 3 respiri  [7,0  10,1  15,0]   2 su 3 piu' il rumore
-    //   1,0 -> 8 respiri          troppi falsi positivi
-    //
-    // Il terzo fiato, a 17 s, resta fuori: ha flatness 0,05-0,10 e armonicita'
-    // 0,52-0,97, cioe' e' tonale come la voce. Va cercato con altre misure.
+    // Sensibilita' DSP predefinita. Non e' una misura di accuratezza.
     float breathSensitivity = 0.8f;
     float clickSensitivity = 0.5f;
 

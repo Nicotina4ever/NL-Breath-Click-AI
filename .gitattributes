@@ -40,3 +40,8 @@
 *.cpp   linguist-language=C++
 *.hpp   linguist-language=C++
 *.ps1   linguist-language=PowerShell
+
+# Preserve upstream dependency bytes so clones match DEPENDENCIES.lock.json.
+# Upstream whitespace is intentional and is not edited for local style.
+*.py text eol=lf
+third_party/** -text -whitespace

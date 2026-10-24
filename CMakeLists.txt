@@ -27,6 +27,7 @@ enable_testing()
 # ============================================================================
 set(THIRD_PARTY_DIR "${CMAKE_SOURCE_DIR}/third_party" CACHE PATH "Dipendenze esterne verificate")
 set(BC_MODEL_DIR "${CMAKE_SOURCE_DIR}/models/generale" CACHE PATH "Modello Respiro-en verificato")
+set(BC_ONNX_RUNTIME_FILE "${THIRD_PARTY_DIR}/onnxruntime/onnxruntime.dll" CACHE FILEPATH "Optional pinned ONNX runtime DLL")
 set(BC_STUDIO_VERSION "${PROJECT_VERSION}-rc.2")
 configure_file(shared/version.h.in "${CMAKE_BINARY_DIR}/generated/version.h" @ONLY)
 include_directories("${CMAKE_BINARY_DIR}/generated")
@@ -38,8 +39,7 @@ option(BC_REQUIRE_RELEASE_TESTS "Richiedi tutte le dipendenze dei test di releas
 # ---------------------------------------------------------------------------
 #  Componenti attivi di BreathClick Studio.
 #  VST3 ed estensione C++ REAPER non fanno parte della build corrente:
-#  l'integrazione REAPER P1 e' congelata in reaper/ e vive sul branch locale
-#  dedicato, senza essere compilata da questa configurazione.
+#  REAPER usa script Lua e il bridge CLI, senza un'estensione nativa.
 # ---------------------------------------------------------------------------
 option(BC_BUILD_CLI       "Compila la CLI offline e le utilita' di test" ON)
 option(BC_BUILD_EDITOR    "Compila la GUI/editor condivisa"             ON)

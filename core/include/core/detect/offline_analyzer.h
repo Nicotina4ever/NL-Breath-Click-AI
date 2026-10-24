@@ -2,13 +2,10 @@
 //  offline_analyzer.h — Analisi di un intero file
 //
 //  Sequenza:
-//    1. passata VAD (ONNX, GPU in modalita' Auto offline) -> traccia di voce;
-//    2. passata frame: FrameFeatures + ClickDetector + BreathDetector;
-//    3. isteresi, costruzione delle regioni, rifinitura dei confini;
-//    4. merge e filtraggio per durata.
-//
-//  E' il percorso in cui la GPU ha un vantaggio reale: la passata VAD e'
-//  l'unica parte con inferenza ONNX e lavora su tutto il file.
+//    1. frame features DSP, salienza armonica, click e respiri;
+//    2. isteresi, confini, merge e filtri;
+//    3. classificatore legacy opzionale da un profilo esplicito.
+// L'adapter ONNX appartiene a StudioEngine, separato dal Core.
 // ============================================================================
 #pragma once
 
