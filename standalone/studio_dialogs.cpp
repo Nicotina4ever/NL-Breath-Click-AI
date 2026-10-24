@@ -7,6 +7,7 @@
 #include <shobjidl.h>
 #include <string>
 #include <cwchar>
+#include <cmath>
 
 namespace bc {
 namespace {
@@ -50,6 +51,7 @@ LRESULT CALLBACK dialogProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
     auto* state = reinterpret_cast<AttenuationState*>(
         GetWindowLongPtrW(window, GWLP_USERDATA));
     switch (message) {
+        case DM_GETDEFID: return MAKELRESULT(kOk, DC_HASDEFID);
         case WM_CREATE: {
             auto* create = reinterpret_cast<CREATESTRUCTW*>(lParam);
             state = reinterpret_cast<AttenuationState*>(create->lpCreateParams);
@@ -62,9 +64,10 @@ LRESULT CALLBACK dialogProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                 SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(state->font), TRUE);
                 return control;
             };
-            label(L"Attenuazione respiro (dB, da -60 a 0)", 16, 16, 310, 20);
+            label(state->crossfadeMs ? L"Attenuazione respiri (dB, da -60 a 0)"
+                                    : L"Attenuazione selezione (dB, da -60 a 0)", 16, 16, 330, 20);
             state->reduction = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"-12",
-                                               WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL,
+                                               WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
                                                16, 38, 100, 24, window,
                                                reinterpret_cast<HMENU>(static_cast<INT_PTR>(101)), nullptr, nullptr);
             SendMessageW(state->reduction, WM_SETFONT,
@@ -72,24 +75,35 @@ LRESULT CALLBACK dialogProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
 
             label(L"Fade di attacco/rilascio (ms, da 5 a 200)", 16, 74, 310, 20);
             state->fade = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"15",
-                                          WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL,
+                                          WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
                                           16, 96, 100, 24, window,
                                           reinterpret_cast<HMENU>(static_cast<INT_PTR>(102)), nullptr, nullptr);
             SendMessageW(state->fade, WM_SETFONT,
                          reinterpret_cast<WPARAM>(state->font), TRUE);
 
+            if (state->crossfadeMs) {
+                label(L"Crossfade dei tagli (ms, da 0 a 50)", 16, 128, 330, 20);
+                state->crossfade = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"5",
+                    WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
+                    16, 150, 100, 24, window,
+                    reinterpret_cast<HMENU>(static_cast<INT_PTR>(103)), nullptr, nullptr);
+                SendMessageW(state->crossfade, WM_SETFONT,
+                             reinterpret_cast<WPARAM>(state->font), TRUE);
+            }
+            const int buttonY = state->crossfadeMs ? 224 : 174;
             state->error = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE,
-                                           16, 128, 330, 40, window, nullptr, nullptr, nullptr);
+                                           16, state->crossfadeMs ? 182 : 128, 330, 40,
+                                           window, nullptr, nullptr, nullptr);
             SendMessageW(state->error, WM_SETFONT,
                          reinterpret_cast<WPARAM>(state->font), TRUE);
 
             HWND ok = CreateWindowExW(0, L"BUTTON", L"OK",
-                                      WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON,
-                                      170, 224, 80, 28, window,
+                                      WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
+                                      170, buttonY, 80, 28, window,
                                       reinterpret_cast<HMENU>(static_cast<INT_PTR>(kOk)), nullptr, nullptr);
             HWND cancel = CreateWindowExW(0, L"BUTTON", L"Annulla",
-                                          WS_CHILD | WS_VISIBLE,
-                                          258, 224, 80, 28, window,
+                                          WS_CHILD | WS_VISIBLE | WS_TABSTOP,
+                                          258, buttonY, 80, 28, window,
                                           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kCancel)), nullptr, nullptr);
             SendMessageW(ok, WM_SETFONT, reinterpret_cast<WPARAM>(state->font), TRUE);
             SendMessageW(cancel, WM_SETFONT, reinterpret_cast<WPARAM>(state->font), TRUE);
@@ -103,20 +117,21 @@ LRESULT CALLBACK dialogProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                 wchar_t crossfadeText[32] = {};
                 GetWindowTextW(state->reduction, reductionText, 32);
                 GetWindowTextW(state->fade, fadeText, 32);
-                GetWindowTextW(state->crossfade, crossfadeText, 32);
+                if (state->crossfade) GetWindowTextW(state->crossfade, crossfadeText, 32);
                 wchar_t* end = nullptr;
                 const double reduction = std::wcstod(reductionText, &end);
-                if (end == reductionText || *end != L'\0' || reduction < -60.0 || reduction > 0.0) {
+                if (end == reductionText || *end != L'\0' || !std::isfinite(reduction) || reduction < -60.0 || reduction > 0.0) {
                     SetWindowTextW(state->error, L"Attenuazione non valida: usare -60..0 dB.");
                     return 0;
                 }
                 const double fade = std::wcstod(fadeText, &end);
-                if (end == fadeText || *end != L'\0' || fade < 5.0 || fade > 200.0) {
+                if (end == fadeText || *end != L'\0' || !std::isfinite(fade) || fade < 5.0 || fade > 200.0) {
                     SetWindowTextW(state->error, L"Fade non valido: usare 5..200 ms.");
                     return 0;
                 }
-                const double crossfade = std::wcstod(crossfadeText, &end);
-                if (end == crossfadeText || *end != L'\0' || crossfade < 0.0 || crossfade > 50.0) {
+                const double crossfade = state->crossfadeMs ? std::wcstod(crossfadeText, &end) : 0;
+                if (state->crossfadeMs && (end == crossfadeText || *end != L'\0' ||
+                    !std::isfinite(crossfade) || crossfade < 0.0 || crossfade > 50.0)) {
                     SetWindowTextW(state->error, L"Crossfade non valido: usare 0..50 ms.");
                     return 0;
                 }
@@ -136,7 +151,8 @@ LRESULT CALLBACK dialogProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
             DestroyWindow(window);
             return 0;
         case WM_DESTROY:
-            PostQuitMessage(0);
+            // This is a nested modal loop on the editor thread. Posting
+            // WM_QUIT here would also terminate the main application loop.
             return 0;
         default:
             return DefWindowProcW(window, message, wParam, lParam);
@@ -164,7 +180,7 @@ bool showAttenuationDialog(HWND parent, float& reductionDb, double& fadeMs,
     RECT owner = {};
     if (parent) GetWindowRect(parent, &owner);
     const int width = 370;
-    const int height = 300;
+    const int height = crossfadeMs ? 300 : 250;
     const int x = parent ? owner.left + 80 : CW_USEDEFAULT;
     const int y = parent ? owner.top + 80 : CW_USEDEFAULT;
 
@@ -182,11 +198,13 @@ bool showAttenuationDialog(HWND parent, float& reductionDb, double& fadeMs,
     std::swprintf(crossfade, 32, L"%.0f", crossfadeMs ? *crossfadeMs : 0.0);
     SetWindowTextW(state.reduction, reduction);
     SetWindowTextW(state.fade, fade);
-    SetWindowTextW(state.crossfade, crossfade);
+    if (state.crossfade) SetWindowTextW(state.crossfade, crossfade);
 
     if (parent) EnableWindow(parent, FALSE);
     ShowWindow(window, SW_SHOW);
     UpdateWindow(window);
+    SetFocus(state.reduction);
+    SendMessageW(state.reduction, EM_SETSEL, 0, -1);
 
     MSG message = {};
     while (IsWindow(window) && GetMessageW(&message, nullptr, 0, 0) > 0) {
@@ -216,6 +234,7 @@ bool showKeepFractionDialog(HWND parent, double& keepFraction) {
     auto proc = [](HWND window, UINT message, WPARAM wParam, LPARAM lParam) -> LRESULT {
         auto* state = reinterpret_cast<State*>(GetWindowLongPtrW(window, GWLP_USERDATA));
         switch (message) {
+            case DM_GETDEFID: return MAKELRESULT(kOk, DC_HASDEFID);
             case WM_CREATE: {
                 auto* create = reinterpret_cast<CREATESTRUCTW*>(lParam);
                 state = reinterpret_cast<State*>(create->lpCreateParams);
@@ -227,17 +246,17 @@ bool showKeepFractionDialog(HWND parent, double& keepFraction) {
                     WS_CHILD | WS_VISIBLE, 16, 16, 330, 20, window, nullptr, nullptr, nullptr);
                 SendMessageW(label, WM_SETFONT, reinterpret_cast<WPARAM>(state->font), TRUE);
                 state->edit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"50",
-                    WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 16, 40, 100, 24, window,
+                    WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL, 16, 40, 100, 24, window,
                     reinterpret_cast<HMENU>(static_cast<INT_PTR>(101)), nullptr, nullptr);
                 SendMessageW(state->edit, WM_SETFONT, reinterpret_cast<WPARAM>(state->font), TRUE);
                 state->error = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE,
                     16, 74, 330, 40, window, nullptr, nullptr, nullptr);
                 SendMessageW(state->error, WM_SETFONT, reinterpret_cast<WPARAM>(state->font), TRUE);
                 HWND ok = CreateWindowExW(0, L"BUTTON", L"OK",
-                    WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON, 170, 130, 80, 28, window,
+                    WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON, 170, 130, 80, 28, window,
                     reinterpret_cast<HMENU>(static_cast<INT_PTR>(kOk)), nullptr, nullptr);
                 HWND cancel = CreateWindowExW(0, L"BUTTON", L"Annulla",
-                    WS_CHILD | WS_VISIBLE, 258, 130, 80, 28, window,
+                    WS_CHILD | WS_VISIBLE | WS_TABSTOP, 258, 130, 80, 28, window,
                     reinterpret_cast<HMENU>(static_cast<INT_PTR>(kCancel)), nullptr, nullptr);
                 SendMessageW(ok, WM_SETFONT, reinterpret_cast<WPARAM>(state->font), TRUE);
                 SendMessageW(cancel, WM_SETFONT, reinterpret_cast<WPARAM>(state->font), TRUE);
@@ -250,7 +269,7 @@ bool showKeepFractionDialog(HWND parent, double& keepFraction) {
                     GetWindowTextW(state->edit, text, 32);
                     wchar_t* end = nullptr;
                     const double value = std::wcstod(text, &end);
-                    if (end == text || *end != L'\0' || value < 0.0 || value > 100.0) {
+                    if (end == text || *end != L'\0' || !std::isfinite(value) || value < 0.0 || value > 100.0) {
                         SetWindowTextW(state->error, L"Valore non valido: usare 0..100.");
                         return 0;
                     }
@@ -265,7 +284,7 @@ bool showKeepFractionDialog(HWND parent, double& keepFraction) {
                 }
                 return 0;
             case WM_CLOSE: DestroyWindow(window); return 0;
-            case WM_DESTROY: PostQuitMessage(0); return 0;
+            case WM_DESTROY: return 0;
             default: return DefWindowProcW(window, message, wParam, lParam);
         }
     };

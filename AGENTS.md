@@ -4,7 +4,7 @@ Queste regole valgono per chi lavora dentro
 `K:\AI\Auto_Editing\AI_BreathClick`. Il progetto **non** e' la radice
 `K:\AI\Auto_Editing`: quest'ultima contiene anche dati e archivi esterni.
 
-## 0. Da leggere prima di toccare il codice
+## 0. Contesto e continuita'
 
 1. `docs/HANDOFF_CODEX.md` — architettura, stato reale, limiti e prossimi passi.
 2. `docs/ACCEPTANCE_V1.md` — criteri verificabili della standalone 1.0.
@@ -13,6 +13,8 @@ Queste regole valgono per chi lavora dentro
 
 Non ricostruire la storia della conversazione: il codice e i documenti qui
 sono la fonte autorevole.
+Nelle riprese leggere lo stato corrente e il progresso del traguardo attivo
+(RC2: docs/RC2_PROGRESS.md); non ripetere audit o sviluppo gia' verificati.
 
 ## 1. Radice Git e struttura
 
@@ -29,16 +31,17 @@ sono la fonte autorevole.
 - `tests/` — test C++ del motore, documenti, codec, learning e preset.
 - `packaging/` e `scripts/` — documenti utente, packaging e verifica ZIP.
 - `models/` — manifest e modello attivo; i file ONNX non sono versionati.
-- `reaper/` — integrazione congelata: non compilarla e non avviarla.
+- `reaper/` — integrazione sviluppabile con mock e ambienti isolati.
 
-## 2. Vincoli assoluti
+## 2. Protezioni dei dati e degli ambienti professionali
 
-- Non modificare, spostare o cancellare `AI_Fiati`, `materiale_flat`,
-  `da_eliminare`, `python_win`, `patch_correttive`, `_backup`,
-  `_github_export` o audio/JSON della radice workspace.
 - Non toccare gli originali audio; i test usano copie sintetiche o fixture
-  esterne gia' predisposte.
-- Non avviare, aggiornare o modificare REAPER. L'integrazione P1 e' congelata.
+  esterne gia' predisposte. Dataset, annotazioni, pesi, backup e strumenti
+  condivisi esterni non vanno riscritti o riordinati durante lo sviluppo.
+- REAPER: mock, test e progetti sacrificabili in isolamento sono consentiti.
+  Non intervenire sull'installazione professionale, su progetti reali o sulle
+  configurazioni audio globali senza autorizzazione esplicita.
+- Nessuna operazione distruttiva o pulizia massiva senza autorizzazione.
 - Non fare push GitHub senza autorizzazione esplicita.
 - Non committare `build/`, `dist/`, `third_party/`, modelli ONNX, WAV,
   dataset, segreti o output utente. `.gitignore` e' deliberatamente
@@ -63,7 +66,7 @@ cd K:\AI\Auto_Editing\AI_BreathClick
 ```
 
 In alternativa `.\build.ps1 -Test` usa CMake locale/PATH. I test Python
-opzionali richiedono un interprete esterno; non sono necessari al runtime.
+richiedono un interprete esterno e sono obbligatori per la release, non per il runtime.
 Non dichiarare miglioramenti senza una misura e separare sempre decisione
 editoriale, classificazione e training.
 
@@ -81,6 +84,9 @@ Il repository Git non contiene `third_party/`, il modello ONNX attivo ne'
 
 Senza modello ONNX il DSP resta usabile; le modalita' AI/fusione richiedono i
 file. Non copiare o modificare i dati protetti esterni; documenta il percorso.
+Nuove dipendenze sono ammesse con benefici concreti: verificare licenza,
+compatibilita', prestazioni e packaging, aggiornando il lock e le istruzioni.
+Non sovrascrivere indiscriminatamente le dipendenze locali gia' verificate.
 
 ## 5. Stato corrente e regola di consegna
 
@@ -90,15 +96,21 @@ Versione applicativa **1.0.0-rc.2**; ZIP corrente
 `dist/` e' ignorato e va rigenerato con
 `scripts/package_studio.ps1`.
 
-Prima di modificare codice: apri i documenti al punto 0, controlla
-`git status`, compila e esegui tutti i test. Dopo le modifiche: aggiorna
-`STATO_PROGETTO.md`, il changelog/release e il pacchetto; non lasciare file
-sciolti nella radice del progetto.
+Controllare `git status` e riprendere dalle evidenze registrate. Eseguire test
+pertinenti durante lo sviluppo e tutti i CTest obbligatori prima del checkpoint
+di codice; verificare build pulita e pacchetto per la consegna. Aggiornare
+sinteticamente STATO, decisioni significative e changelog; niente dossier o
+audit ripetuti senza motivo. Non lasciare file sciolti nella radice.
 
-## 6. Futura suite NL Audio Tools
+## 6. Autonomia tecnica e suite NL Audio Tools
 
-BreathClick diventera' un modulo della suite. Per ora **non** implementare la
-suite e non rifattorizzare l'architettura. I componenti gia' isolabili sono
+BreathClick diventera' un modulo della suite. Sono autorizzati refactoring,
+prototipi, benchmark e sostituzioni di implementazioni fragili, oltre a nuove
+funzioni che migliorano concretamente il workflow senza compromettere il
+traguardo principale. L'architettura esistente non e' intoccabile: progettare
+componenti modulari ed espandibili e valorizzare il codice gia' disponibile.
+Completare obiettivi organici senza richiedere conferma per normali scelte
+reversibili; motivare brevemente i compromessi tecnici. I componenti gia' isolabili sono
 `core/` (DSP, detection, audio I/O, learning/preset store) e le pipeline
 `standalone/studio_*`; la GUI Win32, i percorsi AppData e le dipendenze
 binarie/ONNX dovranno essere isolate prima dell'integrazione. Dettagli in

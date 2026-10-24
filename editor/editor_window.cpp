@@ -2571,6 +2571,7 @@ bool EditorWindow::openSessionFile(const std::string& path) {
     if (session.detectorSettings) detectorSettings_ = *session.detectorSettings;
     editSettings_.breathReductionDb = session.reductionDb;
     editFadeMs_ = session.fadeMs;
+    editCrossfadeMs_ = session.crossfadeMs;
     editSettings_.attackMs = static_cast<float>(session.fadeMs);
     editSettings_.releaseMs = static_cast<float>(session.fadeMs);
     if (!session.detector.empty()) studioDetector_ = session.detector;
@@ -2640,7 +2641,9 @@ void EditorWindow::commandAttenuationSettings() {
     document_.beginUndoGroup("Attenuazione globale");
     for (size_t i = 0; i < document_.regions().size(); ++i) {
         EditRegion region = document_.regions()[i];
+        if (region.manualOperation || region.kind != DetectionKind::Breath) continue;
         region.reductionDb = reduction;
+        region.fadeMs = fade;
         document_.updateRegion(static_cast<int>(i), region);
     }
     document_.endUndoGroup();
@@ -3329,6 +3332,11 @@ void EditorWindow::commandManualSelection(int mode) {
     const int64_t start = view_.selectionStart(), end = view_.selectionEnd();
     float reduction = editSettings_.breathReductionDb;
     double fade = editFadeMs_;
+    for (const auto& region : document_.regions()) {
+        if (region.manualOperation && region.startSample == start && region.endSample == end) {
+            reduction = region.reductionDb; fade = region.fadeMs; break;
+        }
+    }
     if (mode == 0 && !showAttenuationDialog(window_, reduction, fade, nullptr)) return;
     commandStop();
     if (mode < 0) {

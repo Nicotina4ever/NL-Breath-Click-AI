@@ -162,6 +162,7 @@ bool saveSession(const std::string& path, const SessionData& session,
         << "  \"fade_out_enabled\": " << (session.fade.outEnabled ? "true" : "false") << ",\n"
         << "  \"reduction_db\": " << session.reductionDb << ",\n"
         << "  \"fade_ms\": " << session.fadeMs << ",\n"
+        << "  \"crossfade_ms\": " << session.crossfadeMs << ",\n"
         << "  \"detector\": \"" << escape(session.detector) << "\",\n"
         << "  \"effective_detector\": \"" << escape(session.analysis.detector) << "\",\n"
         << "  \"ai_inference_frames\": " << session.analysis.aiFrames << ",\n"
@@ -298,6 +299,7 @@ bool loadSession(const std::string& path, SessionData* output,
     }
     if (readNumber(json, "reduction_db", number)) session->reductionDb = static_cast<float>(number);
     if (readNumber(json, "fade_ms", number)) session->fadeMs = number;
+    if (readNumber(json, "crossfade_ms", number)) session->crossfadeMs = number;
     if (readNumber(json, "master_gain_db", number)) session->masterGainDb = static_cast<float>(number);
 
     if (readNumber(json, "fade_in_seconds", number)) session->fade.inSeconds = number;
@@ -397,6 +399,7 @@ bool loadSession(const std::string& path, SessionData* output,
     if (!std::isfinite(session->reductionDb) || session->reductionDb > 0 ||
         !std::isfinite(session->masterGainDb) || session->masterGainDb > 0 ||
         !std::isfinite(session->fadeMs) || session->fadeMs < 0 || session->fadeMs > 60000 ||
+        !std::isfinite(session->crossfadeMs) || session->crossfadeMs < 0 || session->crossfadeMs > 60000 ||
         session->fade.inSeconds < 0 || session->fade.inSeconds > 3600 ||
         session->fade.outSeconds < 0 || session->fade.outSeconds > 3600) {
         if (error) *error = "parametri sessione non validi";

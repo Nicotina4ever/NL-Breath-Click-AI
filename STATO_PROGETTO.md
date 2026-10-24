@@ -4,6 +4,16 @@ Aggiornato 2026-10-24. Missione RC2 completata: candidate verificata e pronta
 per l'ascolto professionale, **non 1.0 definitiva**. Branch `codex/studio-v1`.
 Non ripetere audit o implementazioni completate.
 
+Aggiornamento editing in corso (filosofia di sviluppo aggiornata): cambio di
+trattamento sulla stessa selezione, dialoghi, impostazioni fade/crossfade,
+curva visibile e riapertura di regioni coincidenti. GUI mirata e audio passati;
+Release compilata, **31/31 CTest in 106,15 s**, nessun salto, con regressione
+su regioni coincidenti e crossfade misurato sulla durata WAV. Log
+build/rc2-editing-build.log e rc2-editing-ctest.log; 600 regioni 5,38 ms,
+100 cambi impostazioni 293 ms. Prossimo: checkpoint, build da archivio e ZIP
+aggiornato; la consegna sottostante resta quella precedente fino alla verifica.
+AGENTS aggiornati nel repository e nel workspace; nessuna nuova dipendenza.
+
 ## Consegna e checkpoint
 
 - Sorgente binari: `f92bc2b35cbeadb116b7a97bda69c912619be080`.

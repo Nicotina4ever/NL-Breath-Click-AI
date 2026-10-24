@@ -455,6 +455,7 @@ studio::SessionData EditorWindow::makeSessionFor(const AudioDocument& doc) const
     session.masterGainDb = doc.masterGainDb();
     session.reductionDb = editSettings_.breathReductionDb;
     session.fadeMs = editFadeMs_;
+    session.crossfadeMs = editCrossfadeMs_;
     session.detector = studioDetector_;
     session.analysis = doc.analysisProvenance();
     session.aiThreshold = aiThreshold_;
@@ -486,10 +487,13 @@ bool EditorWindow::applySessionTo(AudioDocument* doc,
     doc->setMasterGainDb(session.masterGainDb);
     // Le decisioni sono gia' nelle regioni; gli eventi servono a ripristinare
     // modalita' e stato per sessioni scritte da versioni precedenti.
+    std::vector<bool> restored(doc->regions().size(), false);
     for (const studio::Event& event : session.events) {
         for (size_t i = 0; i < doc->regions().size(); ++i) {
             EditRegion region = doc->regions()[i];
-            if (region.kind != event.kind || region.startSample != event.startSample || region.endSample != event.endSample) continue;
+            if (restored[i] || region.manualOperation != event.manualOperation || region.kind != event.kind ||
+                region.startSample != event.startSample || region.endSample != event.endSample) continue;
+            restored[i] = true;
             region.approved = event.approved;
             region.enabled = event.enabled;
             region.editMode = static_cast<int>(event.mode);

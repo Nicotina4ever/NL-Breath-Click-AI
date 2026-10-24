@@ -39,6 +39,24 @@ bool shouldRepair(const RegionOperation& operation, double sampleRate, const Edi
 
 } // namespace
 
+RangeGainEnvelope::RangeGainEnvelope(int64_t start, int64_t end, int64_t fadeFrames, float targetGain)
+    : start_(start), end_(end),
+      fade_(std::max<int64_t>(0, std::min(fadeFrames, (end - start) / 2))), target_(targetGain) {}
+
+float RangeGainEnvelope::gainAt(int64_t frame) const {
+    if (frame < start_ || frame >= end_) return 1;
+    constexpr double pi = 3.14159265358979323846;
+    if (frame < start_ + fade_) {
+        const double t = static_cast<double>(frame - start_ + 1) / fade_;
+        return target_ + (1 - target_) * static_cast<float>(0.5 * (1 + std::cos(pi * t)));
+    }
+    if (frame >= end_ - fade_) {
+        const double t = static_cast<double>(frame - (end_ - fade_)) / fade_;
+        return target_ + (1 - target_) * static_cast<float>(0.5 * (1 - std::cos(pi * t)));
+    }
+    return target_;
+}
+
 std::vector<RegionOperation> RegionEditor::regionOperationsFromDetections(
     const std::vector<Detection>& detections,
     const EditSettings& settings) {

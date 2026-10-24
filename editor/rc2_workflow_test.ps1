@@ -14,9 +14,47 @@ public class Rc2Gui {
  [DllImport("user32.dll")] public static extern bool GetGUIThreadInfo(uint t,ref Info i);
  [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h,IntPtr dc,uint f);
+ [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h,uint command);
+ [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
+ [DllImport("user32.dll",EntryPoint="SendMessageW",CharSet=CharSet.Unicode)] public static extern IntPtr SendText(IntPtr h,uint m,IntPtr w,string text);
+ [DllImport("user32.dll")] public static extern bool EnumThreadWindows(uint id,EnumProc p,IntPtr l);
+ public delegate bool EnumProc(IntPtr h,IntPtr l);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern int GetClassNameW(IntPtr h,System.Text.StringBuilder s,int n);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr h,System.Text.StringBuilder s,int n);
+ public static string Fields(IntPtr dialog) {
+   string result="";
+   for(IntPtr h=GetWindow(dialog,5);h!=IntPtr.Zero;h=GetWindow(h,2)) {
+     var s=new System.Text.StringBuilder(512); GetWindowTextW(h,s,512); result+="["+s+"] ";
+   } return result;
+ }
+ public static string Windows(IntPtr parent) {
+   string result="";
+   EnumThreadWindows(GetWindowThreadProcessId(parent,IntPtr.Zero),(h,l)=>{
+     var s=new System.Text.StringBuilder(256); GetClassNameW(h,s,256);
+     result+=h+":"+s+" owner="+GetWindow(h,4)+"; "; return true;
+   },IntPtr.Zero); return result;
+ }
+ public static IntPtr Modal(IntPtr parent,string cls) {
+   IntPtr result=IntPtr.Zero;
+   EnumThreadWindows(GetWindowThreadProcessId(parent,IntPtr.Zero),(h,l)=>{
+     var s=new System.Text.StringBuilder(256); GetClassNameW(h,s,256);
+     if(s.ToString()==cls && GetWindow(h,4)==parent){result=h;return false;} return true;
+   },IntPtr.Zero); return result;
+ }
  [StructLayout(LayoutKind.Sequential)] public struct Rect { public int l,t,r,b; }
  [StructLayout(LayoutKind.Sequential)] public struct Info { public int size,flags; public IntPtr active,focus,capture,menu,move,caret; public Rect rect; }
  public static bool Captured(IntPtr h) { Info i=new Info(); i.size=Marshal.SizeOf(i); return GetGUIThreadInfo(GetWindowThreadProcessId(h,IntPtr.Zero),ref i) && i.capture==h; }
+ public static long WavFrames(string path) {
+   using(BinaryReader r=new BinaryReader(File.OpenRead(path))) {
+     r.ReadBytes(12); int align=0;
+     while(r.BaseStream.Position+8<=r.BaseStream.Length) {
+       string id=new string(r.ReadChars(4)); uint size=r.ReadUInt32(); long next=r.BaseStream.Position+size+(size%2);
+       if(id=="fmt ") { byte[] f=r.ReadBytes((int)size); align=BitConverter.ToUInt16(f,12); }
+       if(id=="data" && align>0)return size/align;
+       r.BaseStream.Position=next;
+     } throw new Exception("WAV frame count missing");
+   }
+ }
  public static double WavSample(string path,long frame) {
    using(BinaryReader r=new BinaryReader(File.OpenRead(path))) {
      r.ReadBytes(12); int fmt=0,bits=0,align=0;
@@ -78,6 +116,31 @@ function Drag($a,$b,$release=$true) {
  [void](Msg $script:view 0x200 1 (MouseParam (X $b)))
  if($release){[void](Msg $script:view 0x202 0 (MouseParam (X $b)))}
 }
+function OpenModal($command,$class='BreathClickAttenuationDialog') {
+ if(-not [Rc2Gui]::PostMessageW($script:h,0x111,[IntPtr]$command,[IntPtr]0)){throw 'PostMessage command failed'}
+ for($i=0;$i -lt 40;$i++) {
+   Start-Sleep -Milliseconds 50
+   $dialog=[Rc2Gui]::Modal($script:h,$class)
+   if($dialog -ne [IntPtr]::Zero){return $dialog}
+ }
+ throw "Modal dialog did not open for command $command; windows=$([Rc2Gui]::Windows($script:h)); selection=$(Msg $script:h 0x8136)..$(Msg $script:h 0x8137)"
+}
+function SetField($dialog,$id,$value) {
+ $field=[Rc2Gui]::GetDlgItem($dialog,$id)
+ if($field -eq [IntPtr]::Zero){throw "Dialog field $id missing"}
+ [void][Rc2Gui]::SendText($field,0x000c,[IntPtr]0,[string]$value)
+}
+function Key($dialog,$key) {
+ if(-not [Rc2Gui]::PostMessageW($dialog,0x100,[IntPtr]$key,[IntPtr]0)){throw 'Keyboard PostMessage failed'}
+ [void][Rc2Gui]::PostMessageW($dialog,0x101,[IntPtr]$key,[IntPtr]0)
+ Start-Sleep -Milliseconds 100
+}
+function Closed($dialog) {
+ for($i=0;$i -lt 30 -and [Rc2Gui]::IsWindow($dialog);$i++){Start-Sleep -Milliseconds 50}
+ if([Rc2Gui]::IsWindow($dialog)){throw "Modal stayed open: $([Rc2Gui]::Fields($dialog))"}
+ Check (-not [Rc2Gui]::IsWindow($dialog)) 'modal closes through keyboard'
+ $proc.Refresh(); Check (-not $proc.HasExited) 'closing modal keeps editor alive'
+}
 $proc=Start-Process -WindowStyle Normal -FilePath (Join-Path $bin 'bc_studio.exe') -ArgumentList @('--session',"`"$session`"") -PassThru
 try {
  $script:h=[IntPtr]::Zero
@@ -120,6 +183,45 @@ try {
  Check ((Msg $h 0x812d) -eq 3 -and (Msg $h 0x8140) -eq 0) 'Undo removes manual edit and invalidates preview'
  Cmd 1101
  Check ((Msg $h 0x812d) -eq 4) 'Redo restores manual edit'
+ Cmd 1106; Drag (Msg $h 0x812e 3) (Msg $h 0x812f 3)
+ Check ((Msg $h 0x8137) -gt (Msg $h 0x8136)) 'time interval reselected after Undo/Redo'
+ Check ((Msg $view 0x8068 40000) -eq 0) 'silence gain overlay reaches zero'
+ $manualUndo=Msg $h 0x8133
+ $dialog=OpenModal 2502
+ Check ([Rc2Gui]::GetDlgItem($dialog,103) -eq [IntPtr]::Zero) 'manual attenuation has no unused crossfade field'
+ SetField $dialog 101 'nan'; SetField $dialog 102 '17'; Key $dialog 13
+ Check ([Rc2Gui]::IsWindow($dialog) -and (Msg $h 0x8133) -eq $manualUndo) 'invalid nonfinite attenuation rejected without modifying work'
+ SetField $dialog 101 '-6'; Key $dialog 13; Closed $dialog
+ Check ((Msg $h 0x812d) -eq 4 -and (Msg $h 0x8133) -eq ($manualUndo+1)) 'changing manual treatment reuses interval with one Undo'
+ Cmd 1208
+ $factor=[math]::Pow(10,-6/20)
+ Check ([math]::Abs((Msg $h 0x8142 40000)-$raw*$factor) -le 2) 'manual Attenuate dialog actually changes rendered samples'
+ $gain=Msg $view 0x8068 40000
+ Check ([math]::Abs($gain/1000000.0-$factor) -lt .000002) 'gain overlay uses current manual treatment'
+ # Actual painted curve must stay visible over the region background.
+ $gainY=($rect.b-2)-[int][math]::Round($factor*(($rect.b-2)-26))
+ $painted=$false
+ foreach($y in (($gainY-1)..($gainY+1))) {
+   if([Rc2Gui]::Pixel($view,(X 40000),$y,(Join-Path $work 'attenuation-overlay.png')) -eq 0x96f0aa){$painted=$true}
+ }
+ Check $painted 'amplitude curve painted over manual region'
+ $dialog=OpenModal 2502; SetField $dialog 101 '-30'; Key $dialog 27; Closed $dialog
+ Check ((Msg $h 0x8133) -eq ($manualUndo+1) -and (Msg $view 0x8068 40000) -eq $gain) 'Escape cancels attenuation without changing samples or Undo'
+ Cmd 1100
+ Check ((Msg $view 0x8068 40000) -eq 0) 'Undo restores prior silence treatment'
+ $dialog=OpenModal 1204
+ Check ([Rc2Gui]::GetDlgItem($dialog,103) -ne [IntPtr]::Zero) 'global settings provide crossfade field'
+ SetField $dialog 101 '-9'; SetField $dialog 102 '20'; SetField $dialog 103 '7'; Key $dialog 13; Closed $dialog
+ Cmd 1208
+ Check ([math]::Abs((Msg $view 0x8068 155000)/1000000.0-[math]::Pow(10,-9/20)) -lt .000002) 'global attenuation applies to existing breath events'
+ $gain=Msg $view 0x8068 144480
+ $sample=Msg $h 0x8143 144480
+ Check ($gain -gt 400000 -and $gain -lt 900000 -and [math]::Abs((Msg $h 0x8142 144480)-$sample*$gain/1000000.) -le 2) 'global fade applies to existing events and matches rendered samples'
+ Check ((Msg $view 0x8068 40000) -eq 0) 'global settings preserve explicit manual treatment'
+ Cmd 1100
+ Check ([math]::Abs((Msg $view 0x8068 155000)/1000000.0-[math]::Pow(10,-12/20)) -lt .000002) 'global event change undone as one operation'
+ $dialog=OpenModal 1318 'BreathClickKeepDialog'; SetField $dialog 101 '50'; Key $dialog 13; Closed $dialog
+ Cmd 1100 # keep fraction edit on selected manual region
  foreach($mode in @(2504,2505)) {
    Cmd 1106; Drag 90000 120000
    $length=(Msg $h 0x8137)-(Msg $h 0x8136)
@@ -177,6 +279,7 @@ try {
  Check ($saved.regions[0].learning_label -eq 'false_positive' -and $saved.regions[0].training_eligible) 'negative label persists independently of editorial toggles'
  Check (@($saved.regions | Where-Object {$_.manual_operation -and $_.edit_mode -eq 3}).Count -eq 1) 'manual silence persists'
  Check ($saved.effective_detector -eq 'fusion' -and $saved.ai_inference_frames -gt 0) 'Fusion actually executes while preserving human corrections'
+ Check ($saved.crossfade_ms -eq 7) 'crossfade settings persist in session'
  $export=Join-Path $work 'export'
  $child=Start-Process -WindowStyle Hidden -FilePath (Join-Path $bin 'bc_studio.exe') -ArgumentList @('--session-export',"`"$snapshot`"","`"$export`"") -PassThru -Wait
  Check ($child.ExitCode -eq 0) 'saved GUI session reopens and exports'
@@ -187,6 +290,23 @@ try {
    if([math]::Abs($actual-$expected) -gt .00004){throw "preview/export WAV sample differs at $frame : $expected / $actual"}
  }
  Write-Host 'RC2 OK: GUI preview/export PCM samples within WAV quantization'
+ # Coextensive detector and manual events must restore to different regions.
+ # A detector Cut also makes persisted crossfade observable in output length.
+ $overlapSession=Join-Path $work 'overlap.bcnstudio.json'
+ $overlapRegions=@(
+   @{kind=0;start=144000;end=168000;enabled=$true;approved=$true;edit_mode=1;manual_operation=$false;fade_ms=20;decision_source='user';classification='dsp'},
+   @{kind=0;start=144000;end=168000;enabled=$true;approved=$true;edit_mode=3;manual_operation=$true;fade_ms=17;decision_source='user';classification='manual'}
+ )
+ $overlapEvents=@(
+   @{kind=0;start=144000;end=168000;enabled=$true;approved=$true;mode='cut';manual_operation=$false;fade_ms=20;decision_source='user';classification='dsp'},
+   @{kind=0;start=144000;end=168000;enabled=$true;approved=$true;mode='silence';manual_operation=$true;fade_ms=17;decision_source='user';classification='manual'}
+ )
+ @{schema=2;source=$wav;regions=$overlapRegions;events=$overlapEvents;crossfade_ms=7} | ConvertTo-Json -Depth 6 | Set-Content $overlapSession -Encoding UTF8
+ $overlapExport=Join-Path $work 'overlap_export'
+ $child=Start-Process -WindowStyle Hidden -FilePath (Join-Path $bin 'bc_studio.exe') -ArgumentList @('--session-export',"`"$overlapSession`"","`"$overlapExport`"") -PassThru -Wait
+ Check ($child.ExitCode -eq 0) 'coextensive detector/manual session reopens and exports'
+ $overlapWav=@(Get-ChildItem $overlapExport -Filter '*.wav')[0].FullName
+ Check ([Rc2Gui]::WavFrames($overlapWav) -eq ($baseFrames-24000-336)) 'restore keeps distinct modes and uses persisted crossfade for real timeline cut'
  # A second, empty document with a deliberately permissive fixture threshold
  # exercises nonzero AI proposals. The first fixture may legitimately yield
  # only clicks after Fusion filtering; no accuracy claim follows from either.

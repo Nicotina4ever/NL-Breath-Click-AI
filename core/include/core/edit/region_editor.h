@@ -72,6 +72,17 @@ struct EditReport {
     int64_t samplesModified = 0;
 };
 
+// Sample-exact amplitude envelope inside a half-open interval. Shared by
+// Studio rendering and the source-timeline overlay; no padding outside it.
+class RangeGainEnvelope {
+public:
+    RangeGainEnvelope(int64_t start, int64_t end, int64_t fadeFrames, float targetGain);
+    float gainAt(int64_t frame) const;
+private:
+    int64_t start_, end_, fade_;
+    float target_;
+};
+
 class RegionEditor {
 public:
     // ---------------------------------------------------------------------

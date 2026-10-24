@@ -3,6 +3,19 @@
 Candidate Windows x64 successiva alla RC1. Non e' la 1.0 definitiva:
 restano l'ascolto professionale dell'utente e il collaudo su Windows pulito.
 
+- Aggiornamento editing: sulla stessa selezione un nuovo trattamento sostituisce
+  il precedente con un Undo; non accumula Silenzia/Attenua o tagli incompatibili.
+  Regioni rilevate, label verificate e sovrapposizioni parziali restano separate.
+- Dialoghi Attenuazione e Percentuale conservata confermabili da tastiera,
+  senza chiudere l'editor. Crossfade presente nelle impostazioni globali e
+  salvato nelle sessioni; impostazioni globali di gain/fade applicate ai respiri
+  esistenti, conservando i trattamenti manuali e quelli dei click.
+- Waveform e curva restano visibili sopra gli sfondi delle regioni. Curva
+  Attenua/Silenzia con le stesse rampe del motore, etichette manuali esplicite
+  e leggibili. Taglia/Dimezza indicano cambi di durata, senza finti avvallamenti
+  di gain; la vista mantiene le coordinate della sorgente.
+- Riapertura: eventi manuali e rilevati con gli stessi estremi ripristinati
+  su regioni distinte, senza sovrascrivere il trattamento del primo evento.
 - Due strumenti espliciti: REGIONI e SELEZIONE TEMPO. Fascia visibile durante
   e dopo il drag, confini correggibili, tempi/durata, capture e autoscroll.
 - Interventi manuali Attenua, Silenzia, Taglia, Dimezza durata e Ripristina,

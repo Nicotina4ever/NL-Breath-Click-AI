@@ -690,6 +690,20 @@ bool AudioDocument::updateRegion(int index, const EditRegion& region, bool userE
 int AudioDocument::applyManualRange(int64_t start, int64_t end, int mode, float reduction, double fade) {
     if (!loaded_ || start < 0 || end > frameCount_ || end <= start || mode < 0 || mode > 3 ||
         !std::isfinite(reduction) || reduction > 0 || !std::isfinite(fade) || fade < 0 || fade > 60000) return -1;
+    // Reapplying to the same interval changes the treatment in one Undo,
+    // instead of stacking silence/attenuation or conflicting timeline cuts.
+    // Other overlaps and labelled detector events remain independent.
+    for (size_t i = 0; i < regions_.size(); ++i) {
+        const auto& existing = regions_[i];
+        if (!existing.manualOperation || existing.startSample != start || existing.endSample != end) continue;
+        if (existing.editMode == mode && existing.reductionDb == reduction && existing.fadeMs == fade &&
+            existing.enabled && existing.approved) return static_cast<int>(i);
+        auto updated = existing;
+        updated.editMode = mode; updated.reductionDb = reduction; updated.fadeMs = fade;
+        updated.enabled = updated.approved = true;
+        updateRegion(static_cast<int>(i), updated);
+        return static_cast<int>(i);
+    }
     EditRegion region;
     region.startSample = start; region.endSample = end;
     region.editMode = mode; region.reductionDb = reduction; region.fadeMs = fade;
@@ -934,29 +948,46 @@ void AudioDocument::setMasterGainDb(float db) {
 // ===========================================================================
 //  Rendering
 // ===========================================================================
-std::vector<float> AudioDocument::gainCurve(const EditSettings& settings) const {
+std::vector<float> AudioDocument::gainCurve(const EditSettings& settings, GainCurveMode mode) const {
     std::vector<float> curve;
     if (!loaded_ || frameCount_ <= 0) {
         return curve;
     }
 
-    std::vector<RegionOperation> operations;
-    operations.reserve(regions_.size());
-    for (const EditRegion& region : regions_) {
-        if (!region.enabled) continue;
-        RegionOperation operation;
-        operation.kind = region.kind;
-        operation.startSample = region.startSample;
-        operation.endSample = region.endSample;
-        operation.reductionDb = region.reductionDb;
-        operation.repair = region.repair;
-        operations.push_back(operation);
-    }
+    if (mode == GainCurveMode::StudioSource) {
+        curve.assign(static_cast<size_t>(frameCount_), 1);
+        for (const auto& region : regions_) {
+            if (!region.enabled || !region.approved || (region.editMode != 0 && region.editMode != 3)) continue;
+            const auto start = std::max<int64_t>(0, region.startSample);
+            const auto end = std::min(frameCount_, region.endSample);
+            if (end <= start) continue;
+            if (region.editMode == 0 && region.kind == DetectionKind::Click && region.repair &&
+                end - start <= buffer_.sampleRate * EditSettings{}.repairMaxMs / 1000.0) continue;
+            const float target = region.editMode == 3 ? 0 : dbToGain(region.reductionDb);
+            const RangeGainEnvelope envelope(start, end,
+                static_cast<int64_t>(std::llround(region.fadeMs * buffer_.sampleRate / 1000.0)), target);
+            for (int64_t frame = start; frame < end; ++frame)
+                curve[static_cast<size_t>(frame)] = std::min(curve[static_cast<size_t>(frame)], envelope.gainAt(frame));
+        }
+    } else {
+        std::vector<RegionOperation> operations;
+        operations.reserve(regions_.size());
+        for (const EditRegion& region : regions_) {
+            if (!region.enabled) continue;
+            RegionOperation operation;
+            operation.kind = region.kind;
+            operation.startSample = region.startSample;
+            operation.endSample = region.endSample;
+            operation.reductionDb = region.reductionDb;
+            operation.repair = region.repair;
+            operations.push_back(operation);
+        }
 
-    curve = RegionEditor::buildGainCurve(frameCount_,
-                                          static_cast<double>(buffer_.sampleRate),
-                                          operations,
-                                          settings);
+        curve = RegionEditor::buildGainCurve(frameCount_,
+                                              static_cast<double>(buffer_.sampleRate),
+                                              operations,
+                                              settings);
+    }
 
     // Fade di ingresso / uscita.
     const double sampleRate = static_cast<double>(buffer_.sampleRate);

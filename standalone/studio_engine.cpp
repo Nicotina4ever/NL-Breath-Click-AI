@@ -534,18 +534,10 @@ void applyEventGain(AudioBuffer& audio, const Event& event, float reductionDb,
     if (end <= start) return;
     const int64_t fade = std::max<int64_t>(0, static_cast<int64_t>(
         std::llround(event.fadeMs * audio.sampleRate / 1000.0)));
-    const int64_t fadeIn = std::min<int64_t>(fade, (end - start) / 2);
-    const int64_t fadeOut = fadeIn;
     const float factor = event.mode == EditMode::Silence ? 0 : std::pow(10.0f, reductionDb / 20.0f);
+    const RangeGainEnvelope envelope(start, end, fade, factor);
     for (int64_t frame = start; frame < end; ++frame) {
-        float gain = factor;
-        if (frame < start + fadeIn) {
-            const double t = static_cast<double>(frame - start + 1) / fadeIn;
-            gain = factor + (1.0f - factor) * static_cast<float>(0.5 * (1.0 + std::cos(kPi * t)));
-        } else if (frame >= end - fadeOut) {
-            const double t = static_cast<double>(frame - (end - fadeOut)) / fadeOut;
-            gain = factor + (1.0f - factor) * static_cast<float>(0.5 * (1.0 - std::cos(kPi * t)));
-        }
+        const float gain = envelope.gainAt(frame);
         if (curve) { (*curve)[static_cast<size_t>(frame)] = std::min((*curve)[static_cast<size_t>(frame)], gain); continue; }
         for (int channel = 0; channel < audio.channels; ++channel) {
             audio.samples[static_cast<size_t>(frame) * audio.channels + channel] *= gain;

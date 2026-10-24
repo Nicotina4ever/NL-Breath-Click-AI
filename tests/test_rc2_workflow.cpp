@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <iostream>
 #include <stdexcept>
+#include <algorithm>
 
 using namespace bc;
 using namespace bc::studio;
@@ -39,12 +40,22 @@ int main() try {
         check(out.map.mapOriginal(30000) == 30000 - removed && out.map.mapEdited(30000 - removed) == 30000, "TimeMap");
         if (mode == 0) check(std::abs(out.audio.samples[15000 * 2] - .2f * std::pow(10.f, -.6f)) < 1e-7, "attenuation samples");
         if (mode == 3) check(out.audio.samples[15000 * 2] == 0 && out.audio.samples[500 * 2] == .2f, "silence samples");
+        const auto curve = doc.gainCurve(EditSettings{}, GainCurveMode::StudioSource);
+        for (size_t frame = 0; frame < curve.size(); ++frame) {
+            if (mode == 0 || mode == 3) {
+                for (int channel = 0; channel < 2; ++channel)
+                    check(std::abs(curve[frame] * original[frame * 2 + channel] - out.audio.samples[frame * 2 + channel]) < 1e-7,
+                          "source gain overlay differs from rendered amplitude/fades");
+            } else check(curve[frame] == 1, "time edit drawn as attenuation");
+        }
         SessionData session; session.sourcePath = input; session.regions = doc.regions(); session.events = plan.events;
         session.detector = "fusion";
+        session.crossfadeMs = 7;
         const auto path = (root / "manual.bcnstudio.json").u8string();
         check(saveSession(path, session, &error), "save manual");
         SessionData loaded; check(loadSession(path, &loaded, &error), "load manual");
         check(loaded.regions.size() == 1 && loaded.regions[0].manualOperation && loaded.detector == "fusion", "manual persistence");
+        check(loaded.crossfadeMs == 7, "session crossfade persistence");
         plan.events = loaded.events;
         EditResult reloaded; check(applyEditPlan(doc.audio(), plan, &reloaded, &error), "render saved");
         check(reloaded.audio.samples == out.audio.samples, "preview/export samples identical");
@@ -52,6 +63,40 @@ int main() try {
         check(doc.restoreManualRange(10000, 20000) == 1 && doc.regions().empty(), "restore manual");
         check(doc.undo() && doc.regions().size() == 1, "restore Undo");
         check(doc.redo() && doc.regions().empty(), "restore Redo");
+    }
+    AudioDocument replacement; check(replacement.load(input, &error), "load replacement fixture");
+    const int manual = replacement.applyManualRange(10000, 20000, 3, -12, 15);
+    for (int mode : {0, 1, 2, 3}) {
+        const int priorMode = replacement.regions()[manual].editMode;
+        const auto undo = replacement.undoDepth();
+        check(replacement.applyManualRange(10000, 20000, mode, -12, 15) == manual &&
+              replacement.regions().size() == 1 && replacement.undoDepth() == undo + 1, "replace manual treatment/single Undo");
+        check(replacement.undo() && replacement.regions()[manual].editMode == priorMode &&
+              replacement.redo() && replacement.regions()[manual].editMode == mode, "replace Undo/Redo");
+        check(applyEditPlan(replacement.audio(), planFor(replacement), &out, &error), "replaced mode conflicts with previous mode");
+        check(replacement.applyManualRange(10000, 20000, mode, -12, 15) == manual &&
+              replacement.undoDepth() == undo + 1, "identical treatment adds redundant Undo");
+    }
+    EditRegion verified; verified.startSample = 10000; verified.endSample = 20000;
+    verified.learningLabel = "false_positive"; verified.trainingEligible = true;
+    verified.decisionSource = "user";
+    replacement.addRegion(verified);
+    replacement.applyManualRange(19000, 22000, 0, -6, 0);
+    replacement.applyManualRange(10000, 20000, 0, -18, 5);
+    check(replacement.regions().size() == 3 && replacement.regions()[1].learningLabel == "false_positive" &&
+          replacement.regions()[2].startSample == 19000, "replacement changed another overlap or verified label");
+    auto ignored = replacement.regions()[manual]; ignored.approved = false;
+    replacement.updateRegion(manual, ignored);
+    const auto ignoredCurve = replacement.gainCurve(EditSettings{}, GainCurveMode::StudioSource);
+    check(ignoredCurve[15000] == 1 && ignoredCurve[20500] < 1, "overlay includes unapproved event or drops independent overlap");
+    // Degenerate intervals, zero fade and fades longer than the interval.
+    for (int64_t length : {1, 2, 3, 20}) for (double fade : {0., 200.}) {
+        AudioDocument shortRange; check(shortRange.load(input, &error), "short range");
+        shortRange.applyManualRange(10000, 10000 + length, 3, -12, fade);
+        check(applyEditPlan(shortRange.audio(), planFor(shortRange), &out, &error), "short fade render");
+        const auto curve = shortRange.gainCurve(EditSettings{}, GainCurveMode::StudioSource);
+        for (size_t frame = 9999; frame <= 10000 + static_cast<size_t>(length); ++frame)
+            check(std::abs(out.audio.samples[frame * 2] - original[frame * 2] * curve[frame]) < 1e-7, "short fade overlay differs");
     }
     // Overlap attenuations: strongest reduction once, never a product.
     Event a; a.enabled = a.approved = true; a.startSample = 10000; a.endSample = 20000;
@@ -94,6 +139,6 @@ int main() try {
     check(p.analysis.aiFrames == 100, "effective detector plan");
     check(fresh.undo() && fresh.analysisProvenance().detector.empty() && fresh.redo() && fresh.analysisProvenance().aiFrames == 100, "analysis provenance Undo/Redo");
     check(doc.audio().samples == original, "source buffer changed");
-    std::cout << "RC2 AUDIO OK: manual modes, silence, TimeMap, restore, Undo/Redo, exclusions, overlap, click, labels, Fusion bridge\n";
+    std::cout << "RC2 AUDIO OK: manual modes/replacement, sample-exact gain overlay, silence, TimeMap, restore, Undo/Redo, exclusions, overlap, click, labels, Fusion bridge\n";
     return 0;
 } catch (const std::exception& error) { std::cerr << "RC2 FAILED: " << error.what() << "\n"; return 1; }

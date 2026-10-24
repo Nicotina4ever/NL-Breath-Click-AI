@@ -201,7 +201,7 @@ void WaveformView::refreshDocument(bool rebuildCache) {
 void WaveformView::refreshGainCurve() {
     if (document_ && document_->isLoaded()) {
         EditSettings settings;
-        gainCurve_ = document_->gainCurve(settings);
+        gainCurve_ = document_->gainCurve(settings, gainCurveMode_);
     } else {
         gainCurve_.clear();
     }
@@ -431,6 +431,7 @@ void WaveformView::drawWaveform(HDC dc, const RECT& area) {
     HBRUSH laneBrush = CreateSolidBrush(EditorColors::kLaneBackground);
     FillRect(dc, &area, laneBrush);
     DeleteObject(laneBrush);
+    drawRegions(dc, area, true);
     drawSelection(dc, area);
 
     if (!document_ || !document_->isLoaded() || peaks_.empty()) {
@@ -591,7 +592,7 @@ void WaveformView::drawGainCurve(HDC dc, const RECT& area) {
     DeleteObject(pen);
 }
 
-void WaveformView::drawRegions(HDC dc, const RECT& area) {
+void WaveformView::drawRegions(HDC dc, const RECT& area, bool backgroundOnly) {
     if (!document_ || !document_->isLoaded()) return;
 
     const std::vector<EditRegion>& regions = document_->regions();
@@ -636,15 +637,18 @@ void WaveformView::drawRegions(HDC dc, const RECT& area) {
             edgeColor = multi ? EditorColors::kSelectionMultiEdge : EditorColors::kSelectionEdge;
         }
 
-        RECT rect = {left, area.top, right, area.bottom};
-        HBRUSH brush = CreateSolidBrush(fillColor);
-        FillRect(dc, &rect, brush);
-        DeleteObject(brush);
+        if (backgroundOnly) {
+            RECT rect = {left, area.top, right, area.bottom};
+            HBRUSH brush = CreateSolidBrush(fillColor);
+            FillRect(dc, &rect, brush);
+            DeleteObject(brush);
+            return;
+        }
 
         // Banda superiore di stato: respiro/click e incluso/escluso restano
         // leggibili anche su waveform molto fitte.
         RECT topBand = {left, area.top, right, area.top + (selected ? 5 : 2)};
-        brush = CreateSolidBrush(edgeColor);
+        HBRUSH brush = CreateSolidBrush(edgeColor);
         FillRect(dc, &topBand, brush);
         DeleteObject(brush);
 
@@ -694,12 +698,15 @@ void WaveformView::drawRegions(HDC dc, const RECT& area) {
         // Stato Incluso/Escluso sempre esplicito, non affidato al solo colore.
         if (right - left >= 34) {
             SetBkMode(dc, TRANSPARENT);
-            SetTextColor(dc, selected ? RGB(6, 12, 18) : RGB(16, 18, 22));
+            SetTextColor(dc, EditorColors::kText);
             SelectObject(dc, tinyFont_);
             wchar_t label[96] = {};
             const bool repaired = region.kind == DetectionKind::Click && region.repair;
             const wchar_t* state = !isIncluded ? L"ESCLUSO" : L"INCLUSO";
-            if (selected) {
+            if (region.manualOperation) {
+                const wchar_t* modes[] = {L"ATTENUA", L"TAGLIA", L"DIMEZZA", L"SILENZIA"};
+                swprintf(label, 96, L"%s %s", modes[std::clamp(region.editMode, 0, 3)], state);
+            } else if (selected) {
                 swprintf(label, 96, multi ? L"SEL %s" : L"SELEZIONATO %s", state);
             } else if (repaired) {
                 swprintf(label, 96, L"click riparato");
@@ -812,9 +819,8 @@ void WaveformView::paint(HDC target, const RECT& client) {
     HDC dc = backBufferDc_;
     RECT area = {0, kRulerHeight, client.right, client.bottom};
 
-    // Ordine di disegno: sfondo, selezione, forma d'onda, curva di guadagno,
-    // regioni, testina. La selezione sta sotto la forma d'onda perche' altrimenti
-    // ne coprirebbe il contenuto.
+    // Region backgrounds and time selection are drawn inside drawWaveform,
+    // before samples and gain. Foreground borders/labels cannot hide the audio.
     drawWaveform(dc, area);
     drawGainCurve(dc, area);
     drawRegions(dc, area);
@@ -1059,6 +1065,11 @@ LRESULT WaveformView::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
             InvalidateRect(window_, nullptr, FALSE);
             UpdateWindow(window_);
             return 0;
+        case WM_APP + 104: {
+            const auto frame = static_cast<int64_t>(wParam);
+            return frame >= 0 && frame < static_cast<int64_t>(gainCurve_.size())
+                ? static_cast<LRESULT>(std::llround(gainCurve_[static_cast<size_t>(frame)] * 1000000.)) : -1;
+        }
 
         case WM_PAINT: {
             PAINTSTRUCT paintStruct = {};

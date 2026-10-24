@@ -39,6 +39,11 @@ Attenua (dB/fade), Silenzia, Taglia, Dimezza durata, Ripristina. Gli interventi
 sono nel piano, annullabili e salvati nel progetto; la waveform resta sulla
 timeline originale. Attenua/Silenzia mantengono la durata; Taglia/Dimezza la
 ricompattano e usano la TimeMap per il playback.
+Applicando un altro trattamento allo stesso intervallo si modifica l'intervento
+esistente, con un solo Undo. Invio conferma i dialoghi; Esc annulla. Le etichette
+mostrano ATTENUA/SILENZIA/TAGLIA/DIMEZZA. Waveform e curva restano visibili nelle
+regioni: la curva rappresenta il gain sulla sorgente, i tagli cambiano la durata
+nell'anteprima e non sono disegnati come attenuazioni.
 
 Per molti eventi usa Shift+clic, oppure seleziona un intervallo e premi
 **Eventi nell'intervallo**. Includi/Escludi e Undo agiscono sul gruppo. Il filtro
@@ -128,6 +133,10 @@ Menu **Rilevamento → Attenuazione e fade...** imposta attenuazione, fade e
 **crossfade Taglia/Dimezza**. Il crossfade è un overlap-add: la durata cala dei
 campioni di sovrapposizione e il report espone `crossfade_frames` e
 `removed_samples`. Impostare 0 per il vecchio raccordo a rampa.
+Gain e fade globali aggiornano i respiri esistenti; i trattamenti manuali e
+dei click conservano i loro valori. Il crossfade viene salvato nella sessione.
+I Taglia/Dimezza manuali mantengono la durata esatta dell'intervento richiesto,
+con raccordi a rampa invece dell'ulteriore accorciamento da overlap.
 
 ## 6. Zoom orizzontale e verticale
 

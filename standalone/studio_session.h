@@ -20,6 +20,7 @@ struct SessionData {
     float masterGainDb = 0.0f;
     float reductionDb = -12.0f;
     double fadeMs = 15.0;
+    double crossfadeMs = 5.0;
     std::string detector;
     AnalysisProvenance analysis;
     float aiThreshold = .064f;

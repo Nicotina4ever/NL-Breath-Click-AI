@@ -582,6 +582,7 @@ int commandReview(int argc, char** argv) {
     session.sourcePath = analysis.inputPath;
     session.reductionDb = settings.reductionDb;
     session.fadeMs = settings.fadeMs;
+    session.crossfadeMs = settings.crossfadeMs;
     session.events = analysis.events;
     session.regions.clear();
     for (size_t i = 0; i < session.events.size(); ++i) {

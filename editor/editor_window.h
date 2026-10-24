@@ -68,7 +68,10 @@ public:
     bool analyzeAllTracks();
     void approveAllTracks();
     int exportAllTo(const std::string& outputDirectory, bool showSummary);
-    void setStudioMode(bool enabled) { studioMode_ = enabled; }
+    void setStudioMode(bool enabled) {
+        studioMode_ = enabled;
+        view_.setGainCurveMode(enabled ? GainCurveMode::StudioSource : GainCurveMode::Legacy);
+    }
 
 private:
     static LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);

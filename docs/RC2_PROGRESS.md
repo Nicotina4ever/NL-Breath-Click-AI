@@ -1,6 +1,18 @@
 # RC2 — stato di lavoro 2026-10-24
 
-**Conclusa**: ZIP RC2 verificato, binari dal commit `f92bc2b`.
+**Aggiornamento editing in verifica**: principi di autonomia applicati agli
+AGENTS del workspace/repository. Nessuna nuova dipendenza. Migliorie: cambio
+trattamento sulla stessa selezione, dialoghi utilizzabili e sicuri, fade globali
+effettivi, crossfade persistente, waveform/curva visibili e riapertura degli
+eventi con gli stessi estremi senza collisioni. Log nuovi rc2-editing-*.log.
+Release e **31/31 CTest in 106,15 s**, nessun salto. Provati anche ripristino
+di eventi coincidenti e crossfade salvato misurato sulla durata WAV; 600 regioni
+5,38 ms/ridisegno, 100 cambi impostazioni 293 ms. Prossimo: checkpoint locale,
+archivio Git, build pulita e nuovo ZIP con precedente candidato conservato.
+Harness corretto: ricerca soltanto nel thread dell'app; WM_SETTEXT per i campi
+EDIT di un altro processo. I tentativi precedenti falliti non sono test passati.
+
+**Consegna precedente conservata**: ZIP RC2 verificato, binari dal commit `f92bc2b`.
 SHA-256 `3062cc5ae5f3f6f4b52b915d51ffdf50385d94e58af18316f5d5e3fa0ff165fb`.
 Stato attuale in `../STATO_PROGETTO.md`, prove finali in RELEASE_VALIDATION.md.
 Le voci "in corso/prossimo" sottostanti sono il registro storico dei passaggi.

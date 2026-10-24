@@ -25,6 +25,8 @@
 
 namespace bc {
 
+enum class GainCurveMode { Legacy, StudioSource };
+
 // ---------------------------------------------------------------------------
 //  Regione modificabile
 // ---------------------------------------------------------------------------
@@ -268,7 +270,10 @@ public:
 
     // Curva di guadagno risultante (un valore per frame, 0..1). Serve al
     // disegno della sovrapposizione e non modifica nulla.
-    std::vector<float> gainCurve(const EditSettings& settings) const;
+    // StudioSource shows amplitude edits on original time coordinates. Time
+    // removals are represented by region labels, not by fictitious gain dips.
+    std::vector<float> gainCurve(const EditSettings& settings,
+                                GainCurveMode mode = GainCurveMode::Legacy) const;
 
     // ---------------------------------------------------------------------
     //  Cronologia

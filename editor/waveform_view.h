@@ -76,6 +76,7 @@ public:
     // Da richiamare quando il documento cambia: ricostruisce cache e curva.
     void refreshDocument(bool rebuildCache);
     void refreshGainCurve();
+    void setGainCurveMode(GainCurveMode mode) { gainCurveMode_ = mode; refreshGainCurve(); invalidate(); }
 
     // --- navigazione -------------------------------------------------------
     void zoomToFit();
@@ -137,7 +138,7 @@ private:
     void drawRuler(HDC dc, const RECT& client);
     void drawWaveform(HDC dc, const RECT& area);
     void drawGainCurve(HDC dc, const RECT& area);
-    void drawRegions(HDC dc, const RECT& area);
+    void drawRegions(HDC dc, const RECT& area, bool backgroundOnly = false);
     void drawSelection(HDC dc, const RECT& area, bool outline = false);
     void drawPlayhead(HDC dc, const RECT& area);
 
@@ -162,6 +163,7 @@ private:
 
     PeakCache peaks_;
     std::vector<float> gainCurve_;
+    GainCurveMode gainCurveMode_ = GainCurveMode::Legacy;
 
     // Vista
     int64_t firstFrame_ = 0;
