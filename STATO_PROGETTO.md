@@ -136,3 +136,40 @@ Standalone estratta: sette suite GUI e audio, codec presente/assente PASS,
 installata nella portable: 103 controlli reali e PCM conservato 0.0 PASS.
 Pacchetti finali in dist, stesso commit verificato dalla CLI. Prossimo: push
 sorgente, annotated tag e pre-release autorizzati; poi indice/test ReaPack.
+
+
+Pubblicazione effettiva completata: pre-release
+https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/tag/v1.0.0-rc.2
+Tag annotato verificato: **2a4bd436af2b8e9ccf4b66883e53b75289afb389**.
+Checkpoint locale distribuzioni: **0e5bb15**; main indice ReaPack: **38e6501**.
+Due ZIP, due SHA, runtime-release.json, index.xml e SHA256SUMS pubblicati;
+digest server GitHub identici ai locali. ReaPack reale: registro + download
+HTTPS primo uso verificati PASS nella portable, 1013 heartbeat. Nessuna
+standalone o copia REAPER installata. Fallimenti intermedi del harness:
+confronto slash iniziale, poi risincronizzazione rientrante durante rapporto
+ReaPack (runtime error dell'host). Prova corretta serializzando le fasi e
+chiudendo soltanto Transaction report dell'istanza di test; non sono bug
+attribuiti al motore. Helper corregge anche la raccolta errori all'avvio.
+Riprendere da log reapack_install e resync in esecuzione, poi integrazione
+REAPER/audio del backend ReaPack. Prossimo macro: core/CLI portabili e SDK CMake,
+worker POSIX e CI Linux/macOS; GUI nativa Windows e tag rilasciato restano distinti.
+
+
+ReaPack finale PASS: sincronizzazione iniziale reale, primo download HTTPS
+SHA verificato, risincronizzazione su nuovo avvio e successiva integrazione
+nativa **103 controlli**, PCM delta **0.0**. Una sola portable; installazione
+ZIP di prova rimossa dopo il collaudo, resta quella ReaPack funzionante.
+
+Portabilita'/suite in verifica: loader e percorsi Win/POSIX, OpenSSL >=3 su
+POSIX per SHA, LAME di sistema POSIX, CLI headless separata dalla GUI,
+SDK find_package(NLBreathClick)/NL::BreathClickEngine con esclusione pesi.
+Consumer Windows indipendente PASS. Worker POSIX Python 3 solo stdlib,
+protocollo job schema 1, annullamento del proprio figlio, stessi comandi CLI.
+Windows rimane su worker PowerShell senza Python obbligatorio. Nuovi test
+hash/runtime/worker: **35/35 Windows PASS, 121,02 s**, zero salti.
+Corretto output JSON del worker su console Windows non UTF-8.
+CI .github/workflows/portable.yml pronta per Ubuntu/macOS/Windows headless,
+action ufficiali fissate a SHA. Prossimo: push del ramo pubblico di prova
+public/portability-ci, leggere e correggere gli esiti reali prima del main.
+Release/tag/asset 2a4bd43 immutati; nessuna GUI POSIX o inferenza AI POSIX
+ancora dichiarata collaudata. Qt Widgets candidato, non installato o distribuito.
