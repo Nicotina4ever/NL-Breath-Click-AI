@@ -1,10 +1,16 @@
 # RC2 — stato di lavoro 2026-10-24
 
-**Consegna aggiornata verificata**: binari `96af725c2d7aee56490897ff4f9ef202285b3145`.
-ZIP 19.826.141 byte, SHA-256
-`83a105239a79f0fef5af761f69ee70d57f473b71841139d2b8dfc3eb8f7448dc`.
+**Consegna aggiornata verificata**: binari `ce57b5a94c60ac660860eea814f7514654e09ce1`.
+ZIP 19.826.087 byte, SHA-256
+`aad97852325836b403bf63c7309e8714783da3038b99604f1b93dbf12cd7e0e6`.
 Stato corrente in ../STATO_PROGETTO.md, prove in RELEASE_VALIDATION.md.
 Le voci "in corso/prossimo" sotto sono il registro storico della prima RC2.
+
+Riordino completato: 6.518 file / 2,27 GiB nell'archivio esterno, manifest con
+hash e percorsi originali. Motore compilato una volta, Release 31/31 in 107,00 s,
+nuovo ZIP estratto verificato con GUI/audio. Vecchi percorsi build/dist/history
+nelle voci storiche sotto si risolvono con docs/RIORDINO_2026-10-24.md; copie
+professionali rc2_real e RC1 restano attive. Nessuna dipendenza canonica rimossa.
 
 - Checkpoint `2c6c768`: dialoghi e tastiera, cambio trattamento sulla stessa
   selezione, gain visibile, fade globali/crossfade persistente e regioni

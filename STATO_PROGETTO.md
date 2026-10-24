@@ -4,9 +4,9 @@ Aggiornato 2026-10-24. Branch `codex/studio-v1`. RC2 aggiornata, **non 1.0
 finale**. Build, suite complete e nuovo ZIP estratto verificati; candidate pronta al collaudo umano.
 Riprendere da questo stato, senza ripetere audit o implementazioni concluse.
 
-## Riordino del 24 ottobre — checkpoint prima del packaging
+## Riordino del 24 ottobre — completato e verificato
 
-Completati spostamenti reversibili: 6.192 file / 2.293.358.022 byte in
+Completati spostamenti reversibili: **6.518 file / 2.442.620.470 byte (2,27 GiB)** in
 `K:\AI\Auto_Editing\da eliminare\BreathClick\2026-10-24_cleanup`, con manifest
 completo e SHA-256 verificati. Nessuna cancellazione o dipendenza canonica
 rimossa. Git, modelli, originali, dati e copie professionali conservati.
@@ -14,19 +14,28 @@ Motore/sessioni/progetti compilati una sola volta in BreathClick::StudioEngine
 (4 unita' invece di 20); build.ps1 usa CTest locale e archivio ufficiale.
 Release riuscita, **31/31 CTest in 107,00 s**, zero salti, dipendenze 111/111;
 rebuild dopo rimozione vecchi intermedi e configurazione CLI minima riuscite.
-Dettagli in docs/RIORDINO_2026-10-24.md. Prossimo: generare/verificare lo ZIP
-con i binari di questo checkpoint, conservare il precedente RC2 e registrare
-provenienza/hash finali. I dati della consegna sotto sono quelli pre-riordino.
+Checkpoint sorgenti/binari: **ce57b5a94c60ac660860eea814f7514654e09ce1**.
+ZIP rigenerato e verificato: exit 0, **38 file / 33 dipendenze PE / sette suite
+GUI**, workflow sintetici WAV/MP3/FLAC e codec presente/assente. Cinque binari
+estratti identici a quelli di CTest. Log correnti build/cleanup-*.log; estrazioni
+e temporanei completati sono nell'archivio tramite manifest. Non sono input dei
+test. Copie professionali rc2_real rimaste al loro posto.
+Dettagli in docs/RIORDINO_2026-10-24.md. Prossimo: collaudo umano RC2 e successiva
+integrazione REAPER isolata; leggere anche i due audit P1 conservati in archivio.
+Nessun push, dato privato distribuito o modifica alle configurazioni esterne.
 
 ## Consegna e checkpoint
 
-- Binari: `96af725c2d7aee56490897ff4f9ef202285b3145`, checkpoint locale dopo
-  Release e 31/31 CTest. Precedente checkpoint editing: `2c6c768`.
-- ZIP: `dist/BreathClickStudio_1.0.0-rc.2.zip`, **19.826.141 byte**.
-- SHA-256: `83a105239a79f0fef5af761f69ee70d57f473b71841139d2b8dfc3eb8f7448dc`.
+- Binari: `ce57b5a94c60ac660860eea814f7514654e09ce1`, checkpoint locale dopo
+  Release e 31/31 CTest. Precedenti checkpoint: `96af725` e `2c6c768`.
+- ZIP: `dist/BreathClickStudio_1.0.0-rc.2.zip`, **19.826.087 byte**.
+- SHA-256: `aad97852325836b403bf63c7309e8714783da3038b99604f1b93dbf12cd7e0e6`.
   Sidecar SHA, BUILD_INFO e manifest nel pacchetto; nessun audio privato.
-- RC2 precedente f92bc2b conservata in dist/history; hash storico e passaggi
-  intermedi in docs/RC2_PROGRESS.md. La verifica intermedia fallita non e' un PASS.
+- RC2 precedente 96af725 conservata nell'archivio sotto
+  `items/AI_BreathClick/dist/history__9bc79e2b`, hash
+  `83a105239a79f0fef5af761f69ee70d57f473b71841139d2b8dfc3eb8f7448dc`.
+  RC2 f92bc2b e intermedi in `items/AI_BreathClick/dist/history`;
+  la verifica intermedia fallita non e' un PASS.
 - RC1 intatta, tag locale studio-1.0.0-rc.1 su 08585f6:
   `39929691dfbf8b77877855e0ed05d118eed6680a20043707f629757f4f6a5651`.
 - Baseline studio-breathclick invariata a 86f9bda999375ba4ab34b49ac160e31fdb551234.
@@ -62,7 +71,11 @@ dei sottoprogetti: UTF-8 e controlli MSVC effettivi, warning corretti.
 AGENTS del workspace e del repository aggiornati con autonomia, sperimentazione
 e modularita', preservando dati/ambienti professionali. Nessuna nuova dipendenza.
 
-## Test realmente eseguiti
+## Test RC2 precedenti al riordino (96af725)
+
+Evidenze storiche effettive; i log e le build qui citati sono stati archiviati.
+Usare il manifest del riordino per ritrovarli. Esiti correnti ce57b5a nella
+sezione iniziale e in docs/RELEASE_VALIDATION.md.
 
 - Workspace finale: **31/31 in 107,19 s**, nessun salto o simulazione.
   Log build/rc2-path-build.log e rc2-path-ctest.log.

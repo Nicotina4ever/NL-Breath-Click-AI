@@ -3,6 +3,27 @@
 2026-10-24, branch locale codex/studio-v1. Candidate verificata tecnicamente,
 non promossa a 1.0 finale senza ascolto professionale e ambiente reale.
 
+## Aggiornamento dopo il riordino
+
+- Binari `ce57b5a94c60ac660860eea814f7514654e09ce1`; motore/sessioni/progetti
+  compilati una volta nella libreria condivisa. Release e **31/31 CTest in
+  107,00 s**, nessun salto; dipendenze 111/111, nessun nuovo download.
+- ZIP corrente **19.826.087 byte**, SHA-256
+  `aad97852325836b403bf63c7309e8714783da3038b99604f1b93dbf12cd7e0e6`.
+- Verificatore ZIP exit 0: 38 file / 33 dipendenze PE, sette suite GUI, workflow
+  audio WAV/MP3/FLAC e codec presente/assente, percorsi lunghi e Unicode.
+  Tre EXE e due DLL estratti identici alla build testata. Performance 600 eventi:
+  5,52 ms/ridisegno nella build e 5,53 ms nel pacchetto; non e' latenza audio.
+- Log correnti `build/cleanup-*.log`. Manifest di archiviazione e ripristino in
+  RIORDINO_2026-10-24.md; estrazione conclusa `cleanup_package_eb99aa3a976e42888f074b4fd20aeb95`
+  e altri output storici sono stati spostati, senza modificarne il contenuto.
+- RC1 invariata; RC2 precedente 96af725 conservata sotto
+  `items/AI_BreathClick/dist/history__9bc79e2b` nell'archivio esterno. Nessuna
+  nuova prova percettiva o Windows pulito dichiarata; restano i gate umani.
+
+**Le sezioni seguenti sono le evidenze precedenti al riordino (96af725).**
+I percorsi degli artefatti spostati sono storici e si traducono con il manifest.
+
 ## Provenienza
 
 - Binari: `96af725c2d7aee56490897ff4f9ef202285b3145`, successivo al checkpoint
