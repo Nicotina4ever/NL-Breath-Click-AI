@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: MPL-2.0
 -- Real input test for the current direct editor, one defer loop and owned HWND.
 local here=debug.getinfo(1,'S').source:sub(2):match('^(.*)[/\\]')
 assert(BCS_TEST_ROOT and BCS_TEST_PROJECT and BCS_TEST_RESOURCE,'Isolated UI runner required')

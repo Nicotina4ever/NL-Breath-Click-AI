@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 # Background worker: only its own native child is cancellable. No shell evaluation.
 [CmdletBinding()]
 param([Parameter(Mandatory=$true)][string]$Request)

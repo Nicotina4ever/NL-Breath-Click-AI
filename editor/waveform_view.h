@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // ============================================================================
 //  waveform_view.h — Disegno e interazione della forma d'onda
 //

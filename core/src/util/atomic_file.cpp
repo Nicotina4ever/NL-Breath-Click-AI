@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #include "core/util/atomic_file.h"
 #include <atomic>
 #include <chrono>

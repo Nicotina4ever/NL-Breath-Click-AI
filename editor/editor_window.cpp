@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #include "version.h"
 #include "editor_window.h"
 

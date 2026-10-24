@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 # ============================================================================
 #  BreathClick Studio — standalone Windows e CLI del motore condiviso
 # ============================================================================

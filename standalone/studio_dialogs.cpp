@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #include "studio_dialogs.h"
 
 #ifdef _WIN32

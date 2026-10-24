@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // ============================================================================
 //  synthetic_audio.h — Generatore di segnali di test con verita' a terra
 //

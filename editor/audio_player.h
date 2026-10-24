@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // ============================================================================
 //  audio_player.h — Riproduzione audio per l'editor
 //

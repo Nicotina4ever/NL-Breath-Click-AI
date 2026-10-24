@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 # ============================================================================
 #  smoke_test.ps1 - Prova di avvio dell'editor
 #

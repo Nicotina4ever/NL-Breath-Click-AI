@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Strict data parsing and pure adapter contracts, using Lua 5.4, no DAW mocks as audio proof."""
 import json
 from pathlib import Path

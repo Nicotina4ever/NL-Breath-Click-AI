@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Test del motore di editing condiviso (Taglia, Dimezza, Attenua, TimeMap).
 
 Esegue bc_studio_cli in una cartella temporanea, su un WAV sintetico con

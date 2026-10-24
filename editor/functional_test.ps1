@@ -1,4 +1,5 @@
-﻿# ============================================================================
+﻿# SPDX-License-Identifier: MPL-2.0
+# ============================================================================
 #  functional_test.ps1 - Verifica che i comandi dell'editor FUNZIONINO
 #
 #  Il vecchio smoke test controllava che la finestra si aprisse e che i

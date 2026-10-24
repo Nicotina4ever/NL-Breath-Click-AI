@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Import/session/export using shipped executables and synthetic WAV/MP3/FLAC.
 
 Python generates/inspects fixtures only; the application runs as a separate

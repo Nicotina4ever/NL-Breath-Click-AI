@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: MPL-2.0
 -- Sample coordinates always refer to the immutable prepared original. The
 -- native renderer receives the full applied set once, never processed audio.
 return function(X,H)

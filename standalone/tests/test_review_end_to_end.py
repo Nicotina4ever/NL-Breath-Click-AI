@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Test end-to-end della revisione: analizza, rifiuta 10,036, salva e
 riapre la sessione, esporta Attenua/Taglia/Dimezza e verifica che il contenuto
 rifiutato resti identico usando la TimeMap (non i timecode del file tagliato).

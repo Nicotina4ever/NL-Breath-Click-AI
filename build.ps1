@@ -1,4 +1,5 @@
-﻿# ============================================================================
+﻿# SPDX-License-Identifier: MPL-2.0
+# ============================================================================
 #  build.ps1 — BreathClick Studio (Windows x64)
 #
 #  .\build.ps1                 configura e compila Release

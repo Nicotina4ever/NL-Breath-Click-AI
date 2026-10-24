@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // ============================================================================
 //  personal_profile.h — primo livello reale di apprendimento dalle correzioni.
 //

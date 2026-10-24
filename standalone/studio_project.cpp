@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #include "core/util/atomic_file.h"
 #include "core/util/json_validation.h"
 #include "studio_project.h"

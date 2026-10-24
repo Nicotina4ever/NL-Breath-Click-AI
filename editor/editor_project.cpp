@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #include "core/util/atomic_file.h"
 // ============================================================================
 //  editor_project.cpp — ambiente multi-file e progetto BreathClick Studio

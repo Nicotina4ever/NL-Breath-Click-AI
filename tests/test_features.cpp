@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // ============================================================================
 //  test_features.cpp — le 14 grandezze e i candidati larghi
 //

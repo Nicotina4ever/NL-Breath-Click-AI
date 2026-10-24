@@ -6,6 +6,6 @@
 - `Microsoft-VC-Runtime.txt` — Microsoft Visual C++ Redistributable notice and
   redistribution conditions; Microsoft's own terms prevail.
 
-BreathClick source: MIT, see ../LICENSE. These third-party notices do not
+BreathClick source: Mozilla Public License 2.0 (MPL-2.0), see ../LICENSE. These third-party notices do not
 change the terms of their respective components. LAME's exact source and
 build files are shipped under sources/lame/ in the standalone package.

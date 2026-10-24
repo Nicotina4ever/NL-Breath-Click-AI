@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Measure the actual media files attached to takes by the real REAPER test."""
 import argparse
 import hashlib

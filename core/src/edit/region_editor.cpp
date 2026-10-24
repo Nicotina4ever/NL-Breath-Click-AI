@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #include "core/edit/region_editor.h"
 
 #include <algorithm>

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // ============================================================================
 //  audio_io.h — lettura/scrittura audio con formati reali da spot radio
 //

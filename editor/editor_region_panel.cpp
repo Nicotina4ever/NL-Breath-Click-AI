@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // ============================================================================
 //  editor_region_panel.cpp — pannello contestuale dell'evento e legenda
 //

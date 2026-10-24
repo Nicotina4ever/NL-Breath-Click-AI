@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // ============================================================================
 //  silence_gate.h - Rilevamento del silenzio con isteresi
 //

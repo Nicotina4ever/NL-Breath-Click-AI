@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // ============================================================================
 //  wav_io.h — Lettura e scrittura di file WAV
 //

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // ============================================================================
 //  regions_json.h - Legge le regioni prodotte dall'analisi AI
 //

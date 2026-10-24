@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: MPL-2.0
 -- Entry used only by start_preview.ps1 in the shared sacrificial REAPER profile.
 local here=debug.getinfo(1,'S').source:sub(2):match('^(.*)[/\\]')
 local resource=reaper.GetResourcePath():gsub('\\','/')

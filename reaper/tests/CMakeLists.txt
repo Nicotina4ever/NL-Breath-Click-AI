@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 find_program(BC_PYTHON_EXECUTABLE NAMES python python3 HINTS "${CMAKE_SOURCE_DIR}/../python_win")
 if(NOT BC_PYTHON_EXECUTABLE)
     message(FATAL_ERROR "REAPER adapter tests require Python (or configure BC_BUILD_REAPER_TESTS=OFF)")

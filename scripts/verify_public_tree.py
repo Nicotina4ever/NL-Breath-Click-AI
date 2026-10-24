@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Audit every object reachable from an explicitly selected publication ref.
 
 Read-only: no fetch, push, history rewriting or credential output.

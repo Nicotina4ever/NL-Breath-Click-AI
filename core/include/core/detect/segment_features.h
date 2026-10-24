@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // ============================================================================
 //  segment_features.h — le 14 grandezze di un segmento, in un posto solo
 //

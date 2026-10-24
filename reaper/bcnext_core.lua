@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: MPL-2.0
 -- ============================================================================
 --  bcnext_core.lua - identificazione di item/take, regioni e tempo
 --

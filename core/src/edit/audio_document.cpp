@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #include "core/util/atomic_file.h"
 #include "core/edit/audio_document.h"
 

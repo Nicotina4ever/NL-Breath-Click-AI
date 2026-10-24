@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // ============================================================================
 //  resampler.h — Ricampionamento lineare con filtro anti-aliasing
 //

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #include "reaper_slice.h"
 #include "studio_engine.h"
 #include "core/edit/audio_io.h"

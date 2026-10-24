@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // ============================================================================
 //  detection.h — Tipi condivisi da analisi offline, CLI, plugin e extension
 // ============================================================================

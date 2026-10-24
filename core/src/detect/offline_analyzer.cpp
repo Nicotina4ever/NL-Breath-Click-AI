@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #include "core/detect/offline_analyzer.h"
 
 #include <algorithm>

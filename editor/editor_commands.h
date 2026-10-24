@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // ============================================================================
 //  editor_commands.h — Identificatori dei comandi dell'editor
 //

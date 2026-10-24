@@ -1,4 +1,5 @@
-﻿# ============================================================================
+﻿# SPDX-License-Identifier: MPL-2.0
+# ============================================================================
 #  test_profili.ps1 - I profili di modello funzionano?
 #
 #  Un profilo e' un assetto di rilevamento salvato con un nome. Il profilo

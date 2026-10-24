@@ -1,4 +1,5 @@
-﻿# ============================================================================
+﻿# SPDX-License-Identifier: MPL-2.0
+# ============================================================================
 #  test_guadagno.ps1 - Il cursore del guadagno fa qualcosa?
 #
 #  L'utente dice: "nella standalone guadagno non funziona".

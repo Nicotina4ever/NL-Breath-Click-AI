@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: MPL-2.0
 -- Small strict JSON codec. Data only: never load()/evaluate project or job data.
 local J = {null = {}}
 local array_mt = {__json_array=true}

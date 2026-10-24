@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // ============================================================================
 //  audio_document.h — Modello del documento audio per l'editor
 //

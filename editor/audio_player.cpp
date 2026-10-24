@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #include "audio_player.h"
 
 #include <algorithm>

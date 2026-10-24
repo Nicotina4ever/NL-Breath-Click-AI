@@ -1,4 +1,5 @@
-﻿# ============================================================================
+﻿# SPDX-License-Identifier: MPL-2.0
+# ============================================================================
 #  bulk_events_test.ps1 — 600 eventi automatici inclusi, esportati senza
 #  approvazioni individuali. Verifica il principio "rilieva, correggi le
 #  eccezioni, elabora".

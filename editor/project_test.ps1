@@ -1,4 +1,5 @@
-﻿# ============================================================================
+﻿# SPDX-License-Identifier: MPL-2.0
+# ============================================================================
 #  project_test.ps1 — prova di progetto multi-file senza pilotare dialoghi.
 #
 #  Crea due WAV sintetici, chiede a bc_studio di salvare un progetto, lo

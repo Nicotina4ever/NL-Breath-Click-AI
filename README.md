@@ -62,7 +62,7 @@ GUI e adapter REAPER rimangono separati; il motore non dipende da REAPER.
 ## Verifica e licenze
 
 [Test e collaudo](docs/TESTING.md), [criteri 1.0](docs/ACCEPTANCE_V1.md),
-[MIT](LICENSE), [attribuzioni](THIRD_PARTY_NOTICES.md).
+[Mozilla Public License 2.0 (MPL-2.0)](LICENSE), [attribuzioni](THIRD_PARTY_NOTICES.md).
 Audio privato, dataset, pesi personali, modelli ONNX, output, cache e runtime
 REAPER sono esclusi dal sorgente pubblico. Storia locale di sviluppo e ramo
 destinato a GitHub rimangono separati.

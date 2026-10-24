@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // ============================================================================
 //  click_detector.h — Rilevamento click/pop (puramente DSP)
 //

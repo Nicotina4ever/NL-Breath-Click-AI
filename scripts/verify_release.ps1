@@ -1,4 +1,5 @@
-﻿# ============================================================================
+﻿# SPDX-License-Identifier: MPL-2.0
+# ============================================================================
 #  verify_release.ps1 — verifica la distribuzione, non solo il build tree.
 #
 #  Uso:

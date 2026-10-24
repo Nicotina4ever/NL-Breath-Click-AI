@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // ============================================================================
 //  detection_preview.h — anteprima locale e riconciliazione delle proposte.
 //

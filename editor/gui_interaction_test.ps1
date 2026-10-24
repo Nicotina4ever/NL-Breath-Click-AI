@@ -1,4 +1,5 @@
-﻿# ============================================================================
+﻿# SPDX-License-Identifier: MPL-2.0
+# ============================================================================
 #  gui_interaction_test.ps1 — collaudo della GUI con mouse e tastiera reali.
 #
 #  Apre una sessione con due respiri noti, clicca una regione, trascina centro

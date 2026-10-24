@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #include "studio_session.h"
 #include "core/detect/detector_settings_codec.h"
 #include "core/util/atomic_file.h"

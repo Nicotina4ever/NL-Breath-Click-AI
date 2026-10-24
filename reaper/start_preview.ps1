@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 # Interactive entry: reuse one existing portable and one profile; never deploy to REAPER AppData.
 [CmdletBinding()]
 param([switch]$Visible)

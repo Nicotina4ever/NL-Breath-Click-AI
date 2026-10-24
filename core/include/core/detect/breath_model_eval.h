@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // ============================================================================
 //  breath_model_eval.h - Pesi del modello e loro applicazione
 //

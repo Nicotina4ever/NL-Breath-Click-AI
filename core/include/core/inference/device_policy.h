@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // ============================================================================
 //  device_policy.h - Tipi del dispositivo di calcolo
 //

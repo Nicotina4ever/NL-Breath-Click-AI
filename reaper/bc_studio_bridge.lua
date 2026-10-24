@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: MPL-2.0
 -- REAPER adapter. Core/StudioEngine own detection, sample edits and TimeMap.
 -- Persistent review belongs to a take; generated media belongs to the project.
 local here=debug.getinfo(1,'S').source:sub(2):match('^(.*)[/\\]')

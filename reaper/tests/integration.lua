@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: MPL-2.0
 -- Real REAPER integration, exclusively in run_isolated.ps1's sacrificial profile.
 local here=debug.getinfo(1,'S').source:sub(2):match('^(.*)[/\\]')
 local X=dofile(here..'/../bc_studio_bridge.lua')

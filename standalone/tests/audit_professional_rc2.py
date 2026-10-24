@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Local, opt-in evidence from COPIES of explicitly selected professional trials.
 
 Never modifies the original recordings, exported reports or recovery state.

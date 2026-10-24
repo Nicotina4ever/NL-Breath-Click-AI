@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // ============================================================================
 //  candidates.h — i candidati "larghi" che la rete deve vedere
 //

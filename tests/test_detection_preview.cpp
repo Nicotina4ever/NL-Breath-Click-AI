@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #include "editor/detection_preview_worker.h"
 #include <chrono>
 #include <cmath>

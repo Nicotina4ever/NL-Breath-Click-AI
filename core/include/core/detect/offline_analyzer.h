@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // ============================================================================
 //  offline_analyzer.h — Analisi di un intero file
 //

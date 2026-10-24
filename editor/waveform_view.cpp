@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #include "waveform_view.h"
 
 #ifdef _WIN32

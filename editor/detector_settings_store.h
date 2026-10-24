@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // ============================================================================
 //  detector_settings_store.h — impostazioni di rilevamento persistenti.
 //

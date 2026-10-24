@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Parser RIFF rigoroso per i test BreathClick.
 
 Verifica:

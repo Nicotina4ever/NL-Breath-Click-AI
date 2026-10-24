@@ -1,4 +1,5 @@
-﻿# Build a version-checked portable candidate from an explicitly selected build.
+﻿# SPDX-License-Identifier: MPL-2.0
+# Build a version-checked portable candidate from an explicitly selected build.
 [CmdletBinding()]
 param(
     [string]$Version = '1.0.0-rc.2',

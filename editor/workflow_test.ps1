@@ -1,4 +1,5 @@
-﻿# ============================================================================
+﻿# SPDX-License-Identifier: MPL-2.0
+# ============================================================================
 #  workflow_test.ps1 — import -> analizza tutti -> approva -> esporta tutti.
 #
 #  Tre WAV sintetici, nessun audio utente, nessun REAPER. Verifica il flusso

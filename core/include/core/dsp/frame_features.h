@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // ============================================================================
 //  frame_features.h — Estrazione delle feature per frame
 //

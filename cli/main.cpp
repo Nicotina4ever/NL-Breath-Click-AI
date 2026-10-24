@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // ============================================================================
 //  bc_cli — Strumento offline per l'editing vocale automatico
 //

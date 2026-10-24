@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #include "core/model/regions_json.h"
 
 #include <algorithm>

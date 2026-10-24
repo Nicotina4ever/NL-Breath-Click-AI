@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // ============================================================================
 //  test_document.cpp — Prove del modello di documento dell'editor
 //

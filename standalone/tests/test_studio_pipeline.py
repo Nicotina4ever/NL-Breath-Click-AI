@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Test riproducibili della pipeline BreathClick Studio (senza REAPER).
 
 Genera varianti PCM/float mono/stereo di un WAV sintetico con respiri noti,

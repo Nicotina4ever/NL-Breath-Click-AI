@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 [CmdletBinding()]
 param([Parameter(Mandatory=$true)][int]$OwnedProcessId,[Parameter(Mandatory=$true)][string]$EvidenceRoot)
 $ErrorActionPreference='Stop'

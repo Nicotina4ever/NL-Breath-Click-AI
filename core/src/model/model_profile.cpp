@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #include "core/model/model_profile.h"
 
 #include "core/detect/breath_model_eval.h"

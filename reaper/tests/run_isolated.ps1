@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 [CmdletBinding()]
 param([string]$ReaperExecutable='',
       [string]$WorkRoot='', [string]$Script='', [switch]$KeepOpen, [int]$TimeoutSeconds=240,

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #include "core/dsp/frame_features.h"
 
 #include <algorithm>

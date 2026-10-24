@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Percorsi condivisi dei test BreathClick Studio.
 
 Preferisce variabili d'ambiente, altrimenti deduce il workspace dalla posizione

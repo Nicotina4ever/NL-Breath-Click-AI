@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // Thin CLI adapter: labels, features, recording identity and validation belong
 // to the very same Core calibrator used by the standalone editor.
 #include "reaper_slice.h"

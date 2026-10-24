@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 # Real Win32 controls, mouse capture, painted pixels and persisted editor state.
 $ErrorActionPreference = 'Stop'
 Add-Type -ReferencedAssemblies System.Drawing @"

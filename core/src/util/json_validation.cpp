@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #include "core/util/json_validation.h"
 #include <cctype>
 #include <cmath>

@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: MPL-2.0
 -- Original waveform handles remain editable even when a cut is collapsed on
 -- the project timeline. Only the mouse release commits; dragging is a preview.
 return function(UI,X,invoke,text,color,inside)

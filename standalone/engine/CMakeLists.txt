@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 # Headless Studio pipeline, compiled once for GUI, CLI and native tests.
 # No Win32 controls, playback device or application settings in this target.
 add_library(bc_studio_engine STATIC

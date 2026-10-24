@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // ============================================================================
 //  test_silence.cpp - Il rilevatore di silenzio con isteresi
 //

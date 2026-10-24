@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #include "detection_preview_worker.h"
 #include <exception>
 

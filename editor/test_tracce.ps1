@@ -1,4 +1,5 @@
-﻿# ============================================================================
+﻿# SPDX-License-Identifier: MPL-2.0
+# ============================================================================
 #  test_tracce.ps1 - La multi-traccia funziona?
 #
 #  L'editor accetta piu' file: ognuno diventa una traccia. Il dialogo di

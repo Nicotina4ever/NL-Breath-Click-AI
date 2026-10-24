@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: MPL-2.0
 -- @description BreathClick Studio - editing diretto, TimeMap e apprendimento
 -- @version 0.2.0-preview
 -- @author BreathClick

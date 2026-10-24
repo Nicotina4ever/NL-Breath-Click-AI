@@ -1,4 +1,5 @@
-﻿# ============================================================================
+﻿# SPDX-License-Identifier: MPL-2.0
+# ============================================================================
 #  detection_settings_test.ps1 — verifica GUI reale delle impostazioni.
 #
 #  Controlla: anteprima locale che si aggiorna, OK che salva, riavvio che

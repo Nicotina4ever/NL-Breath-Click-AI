@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // ============================================================================
 //  region_editor.h — Correzione audio sulle regioni
 //

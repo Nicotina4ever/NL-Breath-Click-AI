@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Execute native slice/plan/render and the actual background worker on synthetic media."""
 import hashlib
 import json

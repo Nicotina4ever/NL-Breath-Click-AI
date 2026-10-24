@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #include "core/detect/detector_settings_codec.h"
 #include <map>
 #include <sstream>

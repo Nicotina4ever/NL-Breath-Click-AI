@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Test della coda batch revisionata: solo file con piano vengono applicati.
 
 Usa piani sintetici; fixture esterne soltanto se fornite esplicitamente.

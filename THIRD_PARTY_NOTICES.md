@@ -1,7 +1,13 @@
 # Licenze e attribuzioni - BreathClick
 
-Il codice BreathClick e' offerto sotto la licenza MIT in LICENSE. Componenti di terze parti, runtime e
+Il codice BreathClick e' offerto sotto la Mozilla Public License 2.0 (MPL-2.0) in LICENSE. Componenti di terze parti, runtime e
 modelli conservano le loro licenze, elencate sotto e in LICENSES/.
+Copyright (c) 2026 Nicotina4ever per il codice BreathClick.
+La MPL si applica ai file del progetto; non sostituisce le licenze in third_party/.
+I sorgenti delle versioni distribuite sono disponibili su
+https://github.com/Nicotina4ever/NL-Breath-Click-AI.
+LAME rimane una libreria separata, caricata dinamicamente, con sorgenti e
+offerta di codice inclusi; non viene rilicenziata sotto MPL.
 
 ## kissfft
 

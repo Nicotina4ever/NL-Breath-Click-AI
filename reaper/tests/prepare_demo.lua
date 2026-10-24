@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: MPL-2.0
 -- A small one-track demo derived only from the validated synthetic GUI fixture.
 -- It shares existing media; no audio, model or REAPER executable is copied.
 local here=debug.getinfo(1,'S').source:sub(2):match('^(.*)[/\\]')

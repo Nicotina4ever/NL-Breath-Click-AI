@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #include "core/dsp/silence_gate.h"
 
 #include <algorithm>

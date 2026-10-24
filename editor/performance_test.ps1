@@ -1,4 +1,5 @@
-﻿# ============================================================================
+﻿# SPDX-License-Identifier: MPL-2.0
+# ============================================================================
 #  performance_test.ps1 — misura il ridisegno Win32 reale con 600 eventi.
 #
 #  Il trascinamento e la sua correttezza sono coperti dal test GUI reale

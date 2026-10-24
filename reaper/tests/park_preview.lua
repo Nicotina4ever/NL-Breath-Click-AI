@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: MPL-2.0
 -- Preserve every open test tab before giving the single portable to the tests.
 local here=debug.getinfo(1,'S').source:sub(2):match('^(.*)[/\\]')
 local J=dofile(here..'/../bc_json.lua')

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // ============================================================================
 //  breath_detector.h — Rilevamento respiri (puramente DSP)
 //
