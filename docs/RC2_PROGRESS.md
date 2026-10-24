@@ -1,37 +1,36 @@
 # RC2 — stato di lavoro 2026-10-24
 
-**Aggiornamento editing in verifica**: principi di autonomia applicati agli
-AGENTS del workspace/repository. Nessuna nuova dipendenza. Migliorie: cambio
-trattamento sulla stessa selezione, dialoghi utilizzabili e sicuri, fade globali
-effettivi, crossfade persistente, waveform/curva visibili e riapertura degli
-eventi con gli stessi estremi senza collisioni. Log nuovi rc2-editing-*.log.
-Release e **31/31 CTest in 106,15 s**, nessun salto. Provati anche ripristino
-di eventi coincidenti e crossfade salvato misurato sulla durata WAV; 600 regioni
-5,38 ms/ridisegno, 100 cambi impostazioni 293 ms. Prossimo: checkpoint locale,
-archivio Git, build pulita e nuovo ZIP con precedente candidato conservato.
-Harness corretto: ricerca soltanto nel thread dell'app; WM_SETTEXT per i campi
-EDIT di un altro processo. I tentativi precedenti falliti non sono test passati.
+**Consegna aggiornata verificata**: binari `96af725c2d7aee56490897ff4f9ef202285b3145`.
+ZIP 19.826.141 byte, SHA-256
+`83a105239a79f0fef5af761f69ee70d57f473b71841139d2b8dfc3eb8f7448dc`.
+Stato corrente in ../STATO_PROGETTO.md, prove in RELEASE_VALIDATION.md.
+Le voci "in corso/prossimo" sotto sono il registro storico della prima RC2.
 
-**Consegna precedente conservata**: ZIP RC2 verificato, binari dal commit `f92bc2b`.
-SHA-256 `3062cc5ae5f3f6f4b52b915d51ffdf50385d94e58af18316f5d5e3fa0ff165fb`.
-Stato attuale in `../STATO_PROGETTO.md`, prove finali in RELEASE_VALIDATION.md.
-Le voci "in corso/prossimo" sottostanti sono il registro storico dei passaggi.
-
-Il checkpoint editing `2c6c768` ha superato anche archivio Git/Release e 31/31
-in 105,67 s. La verifica del primo ZIP aggiornato ha poi esposto MAX_PATH nel
-temporaneo WAV. Corretto I/O audio/hash/rename con nativeFilePath esistente;
-nuove regressioni WAV/MP3/FLAC, percorsi lunghi con accenti/caratteri supplementari,
-CLI UTF-8 e JSON Unicode condiviso. Nessuna policy Windows modificata.
-Le opzioni CMake erano dopo add_subdirectory e non raggiungevano i target:
-spostate prima, UTF-8 e controlli MSVC ora effettivi; corretti i warning emersi.
-Release e **31/31 in 107,19 s**, nessun salto, rc2-path-ctest.log; nuove prove
-su formati/Unicode, hash e rollback riuscite. ZIP intermedio non consegnabile;
-prossimo: checkpoint, build pulita e verifica completa del nuovo ZIP.
-
-Missione completa in `MISSION_RC2.md`; base `08585f6`, tag locale
-`studio-1.0.0-rc.1`, branch `codex/studio-v1`. ZIP RC1 preservato:
-`39929691dfbf8b77877855e0ed05d118eed6680a20043707f629757f4f6a5651`.
-Nessun push, REAPER e dati protetti non modificati.
+- Checkpoint `2c6c768`: dialoghi e tastiera, cambio trattamento sulla stessa
+  selezione, gain visibile, fade globali/crossfade persistente e regioni
+  coincidenti ripristinate senza collisioni. AGENTS del workspace/repository
+  aggiornati per autonomia e modularita', con protezioni dei dati conservate.
+- Checkpoint `96af725`: corretto MAX_PATH nel temporaneo WAV emerso durante
+  la verifica ZIP. I/O audio/hash/rename riusa nativeFilePath; CLI UTF-8 e
+  decoder Unicode condiviso per sessioni, progetti e piani. Opzioni CMake
+  spostate prima dei sottoprogetti, UTF-8/controlli effettivi e warning corretti.
+- Finale: workspace **31/31 in 107,19 s**, archivio Git/Release da zero senza
+  warning **31/31 in 106,83 s**, nessun salto. ZIP estratto: exit 0, 38 file,
+  33 dipendenze PE, sette suite GUI, audio/codec presente e assente anche su
+  percorsi lunghi con accenti e caratteri supplementari. Manifest e binari
+  confrontati con la build testata. Copie A/B: delta esterno 0.0, durata invariata.
+  Log rc2-path-*.log, rc2-final-professional/package/verify.log sotto build.
+- Harness: corretti ricerca finestra (null/stringa vuota PowerShell) e input
+  EDIT fra processi (WM_SETTEXT). I tentativi falliti non sono PASS. Controllo
+  assert: test_project li riattivava gia' nel sorgente; nessun salto per NDEBUG
+  e nessuna modifica ulteriore alla configurazione dei test.
+- Precedente ZIP f92bc2b conservato in dist/history:
+  `3062cc5ae5f3f6f4b52b915d51ffdf50385d94e58af18316f5d5e3fa0ff165fb`.
+  L'intermedio da 2c6c768 non ha superato il test MAX_PATH e non e' la consegna.
+- RC1 intatta, tag studio-1.0.0-rc.1 su 08585f6; hash
+  `39929691dfbf8b77877855e0ed05d118eed6680a20043707f629757f4f6a5651`.
+  Nessun push, REAPER e dati protetti intatti. Nessuna nuova dipendenza o policy
+  di sistema modificata. Prossimo: COLLAUDO_RC2.md, senza ripetere i test tecnici.
 
 ## Collaudi ricostruiti
 

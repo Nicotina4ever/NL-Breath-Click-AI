@@ -27,10 +27,14 @@ La fixture a soglia AI permissiva esercita il trasporto degli score, non la
 precisione di Respiro-en. I test audio verificano valori e intervalli, non
 solo stati JSON.
 
-Risultati del workspace: 31/31 in 102,39 s; 600 regioni 5,61 ms/ridisegno e
-100 cambi impostazioni in 300 ms. Nessun test obbligatorio saltato. Build da
-archivio: 31/31 in 103,42 s; ZIP: sette suite GUI e workflow audio passati,
-38 file/33 dipendenze PE. Provenienza e hash in RELEASE_VALIDATION.md.
+Risultati finali 96af725: workspace 31/31 in 107,19 s; build da archivio
+31/31 in 106,83 s senza warning; ZIP estratto 38 file/33 dipendenze PE,
+sette suite GUI e workflow audio passati. Nessun test obbligatorio saltato.
+Aggiunte regressioni: cambio modo sullo stesso intervallo con un Undo, dialoghi
+Invio/Esc, curva visibile e campioni coerenti, eventi coincidenti alla riapertura,
+crossfade salvato verificato sulla durata WAV, percorsi lunghi/Unicode per i
+formati e sostituzione atomica fallita senza perdita di file. Provenienza,
+log, misure e hash correnti in RELEASE_VALIDATION.md.
 
 Per i collaudi reali: il recovery piu' recente contiene A 62/34/28 e B 27/14/13.
 I piani originari omettono correttamente gli esclusi; i tre confirmed di B
