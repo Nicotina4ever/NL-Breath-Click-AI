@@ -940,7 +940,7 @@ void WaveformView::beginDrag(int x, int y, UINT modifiers) {
     setSelection(frame, frame);
 }
 
-void WaveformView::updateDrag(int x, int y) {
+void WaveformView::updateDrag(int x, int /*y*/) {
     if (dragMode_ == DragMode::None) return;
 
     const int64_t frame = std::max<int64_t>(0, frameAtX(x));

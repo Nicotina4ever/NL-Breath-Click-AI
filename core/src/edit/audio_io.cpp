@@ -1,4 +1,5 @@
 #include "core/edit/audio_io.h"
+#include "core/util/atomic_file.h"
 
 #include <algorithm>
 #include <cctype>
@@ -126,7 +127,7 @@ std::wstring toWidePath(const std::string& path) {
     if (needed <= 1) return {};
     std::wstring out(static_cast<size_t>(needed - 1), L'\0');
     MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, out.data(), needed);
-    return out;
+    return nativeFilePath(std::filesystem::path(out)).wstring();
 #else
     return std::wstring(path.begin(), path.end());
 #endif
@@ -923,15 +924,15 @@ bool writeMp3(const std::string& path, const AudioBuffer& buffer,
     }
     encoded.insert(encoded.end(), mp3Buffer.begin(), mp3Buffer.begin() + result);
     {
-        const int result = api.encodeFlush(lame, mp3Buffer.data(),
+        const int flushed = api.encodeFlush(lame, mp3Buffer.data(),
                                            static_cast<int>(mp3Buffer.size()));
-        if (result < 0) {
-            const std::string message = "flush LAME: " + lameError(result);
+        if (flushed < 0) {
+            const std::string message = "flush LAME: " + lameError(flushed);
             api.close(lame);
             if (error) *error = message;
             return false;
         }
-        encoded.insert(encoded.end(), mp3Buffer.begin(), mp3Buffer.begin() + result);
+        encoded.insert(encoded.end(), mp3Buffer.begin(), mp3Buffer.begin() + flushed);
     }
     {
         std::vector<unsigned char> tagBuffer(8192);

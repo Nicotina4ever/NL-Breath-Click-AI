@@ -778,14 +778,14 @@ bool EditorWindow::create(HINSTANCE instance) {
     // lasciare la finestra senza icona.
     windowClass.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(1));
     if (!windowClass.hIcon) {
-        windowClass.hIcon = LoadIconW(nullptr, MAKEINTRESOURCEW(IDI_APPLICATION));
+        windowClass.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
     }
     windowClass.hCursor = LoadCursor(nullptr, IDC_ARROW);
     windowClass.hbrBackground = backgroundBrush_;
     windowClass.lpszClassName = kWindowClass;
     windowClass.hIconSm = LoadIconW(instance, MAKEINTRESOURCEW(1));
     if (!windowClass.hIconSm) {
-        windowClass.hIconSm = LoadIconW(nullptr, MAKEINTRESOURCEW(IDI_APPLICATION));
+        windowClass.hIconSm = LoadIconW(nullptr, IDI_APPLICATION);
     }
 
     if (!RegisterClassExW(&windowClass)) {

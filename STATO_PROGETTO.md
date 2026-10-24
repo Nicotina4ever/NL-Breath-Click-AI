@@ -14,6 +14,18 @@ build/rc2-editing-build.log e rc2-editing-ctest.log; 600 regioni 5,38 ms,
 aggiornato; la consegna sottostante resta quella precedente fino alla verifica.
 AGENTS aggiornati nel repository e nel workspace; nessuna nuova dipendenza.
 
+Checkpoint editing `2c6c768`: build da archivio e 31/31 in 105,67 s riusciti.
+Il successivo controllo ZIP ha esposto un limite MAX_PATH del writer WAV:
+temporaneo di export troppo lungo, errore controllato senza perdita di lavoro.
+Correzione organica in corso: I/O audio lungo/Unicode, argomenti UTF-8 delle
+due CLI e decodifica condivisa degli escape Unicode JSON. Regressioni su
+WAV/MP3/FLAC, hash e sostituzione atomica. **ZIP intermedio non consegnabile**;
+quello verificato precedente e' conservato in dist/history con hash sotto.
+Release e **31/31 in 107,19 s**, nessun salto, build/rc2-path-ctest.log;
+regressioni numeriche passate anche per Unicode JSON, hash e rollback audio.
+Opzioni CMake ora effettive, warning MSVC corretti. Prossimo: nuovo checkpoint,
+build da archivio e verifica del nuovo ZIP prima della consegna.
+
 ## Consegna e checkpoint
 
 - Sorgente binari: `f92bc2b35cbeadb116b7a97bda69c912619be080`.

@@ -3,6 +3,12 @@
 Candidate Windows x64 successiva alla RC1. Non e' la 1.0 definitiva:
 restano l'ascolto professionale dell'utente e il collaudo su Windows pulito.
 
+- Import/export audio e temporanei atomici compatibili con percorsi Windows
+  lunghi e Unicode, senza cambiare le policy di sistema. Le due CLI ricevono
+  argomenti UTF-8; sessioni, piani e progetti decodificano gli escape Unicode
+  JSON. Regressioni su WAV/MP3/FLAC e sostituzione fallita senza perdere file.
+- Opzioni del compilatore applicate prima dei sottoprogetti: la codifica UTF-8
+  dei sorgenti e i controlli MSVC dichiarati sono ora effettivi.
 - Aggiornamento editing: sulla stessa selezione un nuovo trattamento sostituisce
   il precedente con un Undo; non accumula Silenzia/Attenua o tagli incompatibili.
   Regioni rilevate, label verificate e sovrapposizioni parziali restano separate.

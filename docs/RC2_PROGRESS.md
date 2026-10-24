@@ -17,6 +17,17 @@ SHA-256 `3062cc5ae5f3f6f4b52b915d51ffdf50385d94e58af18316f5d5e3fa0ff165fb`.
 Stato attuale in `../STATO_PROGETTO.md`, prove finali in RELEASE_VALIDATION.md.
 Le voci "in corso/prossimo" sottostanti sono il registro storico dei passaggi.
 
+Il checkpoint editing `2c6c768` ha superato anche archivio Git/Release e 31/31
+in 105,67 s. La verifica del primo ZIP aggiornato ha poi esposto MAX_PATH nel
+temporaneo WAV. Corretto I/O audio/hash/rename con nativeFilePath esistente;
+nuove regressioni WAV/MP3/FLAC, percorsi lunghi con accenti/caratteri supplementari,
+CLI UTF-8 e JSON Unicode condiviso. Nessuna policy Windows modificata.
+Le opzioni CMake erano dopo add_subdirectory e non raggiungevano i target:
+spostate prima, UTF-8 e controlli MSVC ora effettivi; corretti i warning emersi.
+Release e **31/31 in 107,19 s**, nessun salto, rc2-path-ctest.log; nuove prove
+su formati/Unicode, hash e rollback riuscite. ZIP intermedio non consegnabile;
+prossimo: checkpoint, build pulita e verifica completa del nuovo ZIP.
+
 Missione completa in `MISSION_RC2.md`; base `08585f6`, tag locale
 `studio-1.0.0-rc.1`, branch `codex/studio-v1`. ZIP RC1 preservato:
 `39929691dfbf8b77877855e0ed05d118eed6680a20043707f629757f4f6a5651`.

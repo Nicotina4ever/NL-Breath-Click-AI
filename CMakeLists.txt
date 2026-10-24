@@ -80,6 +80,15 @@ set_target_properties(kissfft PROPERTIES FOLDER "third_party")
 add_subdirectory("${THIRD_PARTY_DIR}/lame" "${CMAKE_BINARY_DIR}/third_party/lame")
 
 # ============================================================================
+# Compiler policy must precede our subdirectories: directory options set
+# afterwards do not reach their targets (notably UTF-8 source literals).
+if(MSVC)
+    add_compile_options(/W4 /permissive- /utf-8 /wd4101 /wd4244 /wd4267 /wd4996 /MP)
+    add_compile_definitions(_USE_MATH_DEFINES NOMINMAX _CRT_SECURE_NO_WARNINGS)
+else()
+    add_compile_options(-Wall -Wextra -Wno-unused-parameter)
+endif()
+
 add_subdirectory(core)
 
 if(BC_BUILD_CLI)
@@ -103,16 +112,6 @@ foreach(bc_codec_target bc_studio bc_studio_cli bc_editor bc_codec_tests)
         add_dependencies(${bc_codec_target} mp3lame)
     endif()
 endforeach()
-
-# ============================================================================
-#  Opzioni di compilazione
-# ============================================================================
-if(MSVC)
-    add_compile_options(/W4 /permissive- /utf-8 /wd4101 /wd4244 /wd4267 /wd4996 /MP)
-    add_compile_definitions(_USE_MATH_DEFINES NOMINMAX _CRT_SECURE_NO_WARNINGS)
-else()
-    add_compile_options(-Wall -Wextra -Wno-unused-parameter)
-endif()
 
 # ============================================================================
 #  Riepilogo

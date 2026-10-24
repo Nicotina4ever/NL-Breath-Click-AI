@@ -47,6 +47,8 @@ std::string jsonEscape(const std::string& text) {
             case '\n': out += "\\n"; break;
             case '\r': out += "\\r"; break;
             case '\t': out += "\\t"; break;
+            case '\b': out += "\\b"; break;
+            case '\f': out += "\\f"; break;
             default: out += c; break;
         }
     }
@@ -194,7 +196,7 @@ bool TimeMap::isRemoved(int64_t start, int64_t end) const {
 
 bool sha256File(const std::string& path, std::string& hex, std::string* error) {
 #ifdef _WIN32
-    std::ifstream file(std::filesystem::u8path(path), std::ios::binary);
+    std::ifstream file(nativeFilePath(std::filesystem::u8path(path)), std::ios::binary);
     if (!file) {
         if (error) *error = "file non apribile per SHA-256";
         return false;
@@ -1189,7 +1191,7 @@ bool processFolder(const std::string& inputDirectory,
     if (reports) *reports = local;
 
     if (!batchReportPath.empty()) {
-        std::ofstream out(std::filesystem::u8path(batchReportPath), std::ios::binary);
+        std::ofstream out(nativeFilePath(std::filesystem::u8path(batchReportPath)), std::ios::binary);
         if (out) {
             out << "{\n  \"schema\": 1,\n  \"input_directory\": \""
                 << jsonEscape(inputDirectory) << "\",\n"
@@ -1232,24 +1234,8 @@ bool readObjectString(const std::string& object, const std::string& key,
     const char* p = findKeyIn(object, key);
     if (!p) return false;
     p = skipJsonSpace(p + 1);
-    if (*p != '"') return false;
-    ++p;
-    out.clear();
-    while (*p && *p != '"') {
-        if (*p == '\\' && p[1]) {
-            ++p;
-            switch (*p) {
-                case 'n': out += '\n'; break;
-                case 'r': out += '\r'; break;
-                case 't': out += '\t'; break;
-                default: out += *p; break;
-            }
-        } else {
-            out += *p;
-        }
-        ++p;
-    }
-    return *p == '"';
+    size_t position = static_cast<size_t>(p - object.c_str());
+    return decodeJsonString(object, position, out);
 }
 
 bool readObjectNumber(const std::string& object, const std::string& key,
@@ -1429,7 +1415,7 @@ bool writeWavWithMetadata(const std::string& sourcePath,
     std::vector<RiffChunk> sourceChunks;
     bool sourceHasFmt = false;
     bool sourceHasData = false;
-    std::ifstream source(std::filesystem::u8path(sourcePath), std::ios::binary);
+    std::ifstream source(nativeFilePath(std::filesystem::u8path(sourcePath)), std::ios::binary);
     if (source) {
         unsigned char header[12] = {};
         source.read(reinterpret_cast<char*>(header), 12);
@@ -1461,7 +1447,7 @@ bool writeWavWithMetadata(const std::string& sourcePath,
         }
     }
 
-    std::ofstream out(std::filesystem::u8path(outputPath), std::ios::binary);
+    std::ofstream out(nativeFilePath(std::filesystem::u8path(outputPath)), std::ios::binary);
     if (!out) {
         if (error) *error = "impossibile scrivere il WAV di uscita";
         return false;
@@ -1609,7 +1595,7 @@ bool writeWavWithMetadataAtomic(const std::string& sourcePath,
         return false;
     }
 
-    const std::filesystem::path target = std::filesystem::u8path(outputPath);
+    const std::filesystem::path target = nativeFilePath(std::filesystem::u8path(outputPath));
     std::filesystem::path temp = target;
     temp += ".part";
     std::error_code ec;
@@ -1648,7 +1634,7 @@ bool writeEditPlanJson(const std::string& path, const EditPlan& plan,
     std::error_code relativeError;
     const std::filesystem::path sourceFs = std::filesystem::u8path(plan.sourcePath);
     const std::filesystem::path planFs = std::filesystem::u8path(path);
-    if (std::filesystem::exists(sourceFs, relativeError)) {
+    if (std::filesystem::exists(nativeFilePath(sourceFs), relativeError)) {
         sourceRelative = sourceFs.lexically_relative(planFs.parent_path()).u8string();
         if (sourceRelative == "." ) sourceRelative.clear();
         std::string hashError;
@@ -1737,7 +1723,7 @@ bool writeEditReportJson(const std::string& path, const EditPlan& plan,
     std::error_code relativeError;
     const std::filesystem::path sourceFs = std::filesystem::u8path(plan.sourcePath);
     const std::filesystem::path planFs = std::filesystem::u8path(path);
-    if (std::filesystem::exists(sourceFs, relativeError)) {
+    if (std::filesystem::exists(nativeFilePath(sourceFs), relativeError)) {
         sourceRelative = sourceFs.lexically_relative(planFs.parent_path()).u8string();
         if (sourceRelative == "." ) sourceRelative.clear();
         std::string hashError;
@@ -1827,7 +1813,7 @@ bool loadEditPlanJson(const std::string& path, EditPlan* output,
     if (!output) return false;
     EditPlan pending;
     auto* plan = &pending;
-    std::ifstream in(std::filesystem::u8path(path), std::ios::binary);
+    std::ifstream in(nativeFilePath(std::filesystem::u8path(path)), std::ios::binary);
     if (!in) {
         if (error) *error = "piano non apribile";
         return false;

@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "shared/synthetic_audio.h"
+#include "shared/utf8_console.h"
 #include "studio_engine.h"
 #include "studio_session.h"
 #include "core/edit/audio_io.h"
@@ -885,7 +886,7 @@ int commandBatchReview(int argc, char** argv) {
     return 0;
 }
 
-int main(int argc, char** argv) {
+static int runStudioCli(int argc, char** argv) {
     if (argc < 2) {
         usage();
         return 2;
@@ -923,3 +924,9 @@ int main(int argc, char** argv) {
     usage();
     return 2;
 }
+
+#ifdef _WIN32
+int wmain(int argc, wchar_t** argv) { return bc::runWithUtf8Arguments(argc, argv, runStudioCli); }
+#else
+int main(int argc, char** argv) { return runStudioCli(argc, argv); }
+#endif

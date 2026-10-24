@@ -92,11 +92,11 @@ int main() {
         assert(voice.valid);
         assert(voice.markers.size() == 1);
         assert(std::abs(voice.markers[0].positionSeconds - 0.5) < 1e-9);
-        const auto project = bc::studio::buildReaperTimelineMap(
+        const auto projectMap = bc::studio::buildReaperTimelineMap(
             plan, result, bc::studio::ReaperTimelineScope::Project);
-        assert(project.valid);
-        assert(project.regions.size() == 1);
-        assert(std::abs(project.regions[0].endSeconds - 2.5) < 1e-9);
+        assert(projectMap.valid);
+        assert(projectMap.regions.size() == 1);
+        assert(std::abs(projectMap.regions[0].endSeconds - 2.5) < 1e-9);
     }
 
     std::filesystem::remove_all(root, ec);

@@ -460,7 +460,6 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
         const int64_t padSamples = std::max<int64_t>(1, static_cast<int64_t>(msToSamples * 8.0));
         const int64_t minSamples = std::max<int64_t>(1, static_cast<int64_t>(msToSamples * settings.minBreathMs));
         const int64_t maxSamples = std::max<int64_t>(minSamples, static_cast<int64_t>(msToSamples * settings.maxBreathMs));
-        const int64_t pauseRadius = std::max<int64_t>(1, static_cast<int64_t>(msToSamples * settings.pauseRadiusMs));
         // ------------------------------------------------------------------
         //  Rilevamento delle pause
         //
@@ -545,7 +544,6 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
                     const size_t daFrame = run.firstFrame > raggio ? run.firstFrame - raggio : 0;
                     const size_t aFrame = std::min(frameLevels.size() - 1, run.lastFrame + raggio);
 
-                    float sommaVicini = 0.0f;
                     // MEDIANA del livello dei dintorni, non media.
                     //
                     // La media e' trascinata da pochi frame forti: se il respiro

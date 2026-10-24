@@ -37,6 +37,9 @@ RC2: `ctest --test-dir build -C Release -R "bc_rc2_tests|bc_studio_rc2_gui" -V`
 isola il test numerico degli interventi e quello Win32 (pixel, capture,
 multi-selezione, trasporto, persistenza e confronto PCM preview/export).
 Il verificatore ZIP ripete anche la nuova suite GUI sui binari estratti.
+La suite audio include percorsi Windows oltre MAX_PATH, accenti e caratteri
+supplementari, import WAV/MP3/FLAC e codec opzionale. Non serve modificare le
+policy Windows: l'app gestisce i percorsi nativi estesi; le CLI ricevono UTF-8.
 Il test Fusion usa una fixture vuota a soglia permissiva solo per esercitare
 il trasferimento degli score; non ne deriva alcuna misura di accuratezza.
 

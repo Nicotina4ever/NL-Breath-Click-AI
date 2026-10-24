@@ -1,4 +1,5 @@
 #include "core/edit/wav_io.h"
+#include "core/util/atomic_file.h"
 
 #include <algorithm>
 #include <cmath>
@@ -28,7 +29,7 @@ std::FILE* openFileUtf8(const std::string& path, const char* mode) {
     std::wstring wide(static_cast<size_t>(needed - 1), L'\0');
     MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, wide.data(), needed);
     std::wstring wideMode(mode, mode + std::strlen(mode));
-    return _wfopen(wide.c_str(), wideMode.c_str());
+    return _wfopen(nativeFilePath(std::filesystem::path(wide)).c_str(), wideMode.c_str());
 #else
     return std::fopen(path.c_str(), mode);
 #endif

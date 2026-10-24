@@ -195,7 +195,6 @@ void drawDetectionPreview(HDC dc, const RECT& client,
     const std::vector<float>& samples = document.audio().samples;
     const int64_t span = std::max<int64_t>(1, window.endFrame - window.startFrame);
     const int width = std::max(1, static_cast<int>(wave.right - wave.left));
-    const int top = wave.top;
     const int mid = (wave.top + wave.bottom) / 2;
     const int height = std::max(1, static_cast<int>(wave.bottom - wave.top) / 2);
     HPEN pen = CreatePen(PS_SOLID, 1, RGB(85, 140, 170));

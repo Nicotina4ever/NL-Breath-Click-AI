@@ -3,8 +3,63 @@
 #include <cmath>
 #include <cstdlib>
 #include <set>
+#include <utility>
 
 namespace bc {
+bool decodeJsonString(const std::string& text, size_t& position, std::string& output) {
+    size_t p = position;
+    if (p >= text.size() || text[p++] != '"') return false;
+    std::string value;
+    auto hex4 = [&](unsigned& code) {
+        code = 0;
+        for (int i = 0; i < 4; ++i) {
+            if (p == text.size() || !std::isxdigit(static_cast<unsigned char>(text[p]))) return false;
+            const char h = text[p++];
+            code = code * 16 + (h <= '9' ? h - '0' : (h | 32) - 'a' + 10);
+        }
+        return true;
+    };
+    while (p < text.size()) {
+        unsigned char c = text[p++];
+        if (c == '"') { output = std::move(value); position = p; return true; }
+        if (c < 32) return false;
+        if (c != '\\') { value += char(c); continue; }
+        if (p == text.size()) return false;
+        c = text[p++];
+        if (c == 'u') {
+            unsigned code = 0;
+            if (!hex4(code) || code == 0) return false; // NUL cannot round-trip through file APIs.
+            if (code >= 0xd800 && code <= 0xdbff) {
+                if (p + 2 > text.size() || text[p++] != '\\' || text[p++] != 'u') return false;
+                unsigned low = 0;
+                if (!hex4(low) || low < 0xdc00 || low > 0xdfff) return false;
+                code = 0x10000 + ((code - 0xd800) << 10) + low - 0xdc00;
+            } else if (code >= 0xdc00 && code <= 0xdfff) return false;
+            if (code < 0x80) value += char(code);
+            else if (code < 0x800) {
+                value += char(0xc0 | (code >> 6)); value += char(0x80 | (code & 0x3f));
+            } else if (code < 0x10000) {
+                value += char(0xe0 | (code >> 12)); value += char(0x80 | ((code >> 6) & 0x3f));
+                value += char(0x80 | (code & 0x3f));
+            } else {
+                value += char(0xf0 | (code >> 18)); value += char(0x80 | ((code >> 12) & 0x3f));
+                value += char(0x80 | ((code >> 6) & 0x3f)); value += char(0x80 | (code & 0x3f));
+            }
+            continue;
+        }
+        switch (c) {
+            case '"': case '\\': case '/': value += char(c); break;
+            case 'b': value += '\b'; break;
+            case 'f': value += '\f'; break;
+            case 'n': value += '\n'; break;
+            case 'r': value += '\r'; break;
+            case 't': value += '\t'; break;
+            default: return false;
+        }
+    }
+    return false;
+}
+
 namespace {
 struct Parser {
     const std::string& text;
@@ -12,33 +67,11 @@ struct Parser {
     void ws() { while (p < text.size() && (text[p] == ' ' || text[p] == '\n' || text[p] == '\r' || text[p] == '\t')) ++p; }
     bool take(char c) { ws(); if (p == text.size() || text[p] != c) return false; ++p; return true; }
     bool string(std::string* key = nullptr) {
-        if (!take('"')) return false;
+        ws();
         std::string value;
-        while (p < text.size()) {
-            unsigned char c = text[p++];
-            if (c == '"') { if (key) *key = value; return true; }
-            if (c < 32) return false;
-            if (c == '\\') {
-                if (p == text.size()) return false;
-                c = text[p++];
-                if (c == 'u') {
-                    unsigned int code = 0;
-                    for (int i = 0; i < 4; ++i) {
-                        if (p == text.size() || !std::isxdigit(static_cast<unsigned char>(text[p]))) return false;
-                        const char h = text[p++];
-                        code = code * 16 + (h <= '9' ? h - '0' : (h | 32) - 'a' + 10);
-                    }
-                    // Keys in our schemas are ASCII; normalize escaped ASCII
-                    // so duplicate keys cannot bypass validation.
-                    if (code < 128) value += char(code);
-                    else value += "\\u" + std::to_string(code);
-                    continue;
-                }
-                if (std::string("\"\\/bfnrt").find(c) == std::string::npos) return false;
-            }
-            value += char(c);
-        }
-        return false;
+        if (!decodeJsonString(text, p, value)) return false;
+        if (key) *key = std::move(value);
+        return true;
     }
     bool value(int depth = 0) {
         ws();

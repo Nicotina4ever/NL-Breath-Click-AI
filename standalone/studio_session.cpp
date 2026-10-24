@@ -25,6 +25,8 @@ std::string escape(const std::string& text) {
             case '\n': out += "\\n"; break;
             case '\r': out += "\\r"; break;
             case '\t': out += "\\t"; break;
+            case '\b': out += "\\b"; break;
+            case '\f': out += "\\f"; break;
             default: out += c; break;
         }
     }
@@ -47,24 +49,8 @@ bool readString(const std::string& json, const std::string& key, std::string& ou
     const char* p = findKey(json, key);
     if (!p) return false;
     p = skipSpace(p + 1);
-    if (*p != '"') return false;
-    ++p;
-    out.clear();
-    while (*p && *p != '"') {
-        if (*p == '\\' && p[1]) {
-            ++p;
-            switch (*p) {
-                case 'n': out += '\n'; break;
-                case 'r': out += '\r'; break;
-                case 't': out += '\t'; break;
-                default: out += *p; break;
-            }
-        } else {
-            out += *p;
-        }
-        ++p;
-    }
-    return *p == '"';
+    size_t position = static_cast<size_t>(p - json.c_str());
+    return decodeJsonString(json, position, out);
 }
 
 bool readNumber(const std::string& json, const std::string& key, double& out) {
@@ -140,7 +126,7 @@ bool saveSession(const std::string& path, const SessionData& session,
     std::error_code relativeError;
     const std::filesystem::path sourceFs = std::filesystem::u8path(session.sourcePath);
     const std::filesystem::path sessionFs = std::filesystem::u8path(path);
-    if (std::filesystem::exists(sourceFs, relativeError)) {
+    if (std::filesystem::exists(nativeFilePath(sourceFs), relativeError)) {
         sourceRelative = sourceFs.lexically_relative(sessionFs.parent_path()).u8string();
         if (sourceRelative == "." ) sourceRelative.clear();
         std::string hashError;
@@ -290,7 +276,7 @@ bool loadSession(const std::string& path, SessionData* output,
         }
     }
     double number = 0.0;
-    if (!session->sourceSha256.empty() && std::filesystem::exists(std::filesystem::u8path(session->sourcePath))) {
+    if (!session->sourceSha256.empty() && std::filesystem::exists(nativeFilePath(std::filesystem::u8path(session->sourcePath)))) {
         std::string actual, hashError;
         if (!sha256File(session->sourcePath, actual, &hashError) || actual != session->sourceSha256) {
             if (error) *error = "audio sorgente cambiato: la sessione non viene applicata";

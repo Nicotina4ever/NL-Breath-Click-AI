@@ -227,9 +227,7 @@ bool showKeepFractionDialog(HWND parent, double& keepFraction) {
         bool accepted = false;
         double* keep = nullptr;
     };
-    static constexpr wchar_t kClass[] = L"BreathClickKeepDialog";
-    static constexpr int kOk = 1;
-    static constexpr int kCancel = 2;
+    static constexpr wchar_t kKeepClass[] = L"BreathClickKeepDialog";
     static State* current = nullptr;
     auto proc = [](HWND window, UINT message, WPARAM wParam, LPARAM lParam) -> LRESULT {
         auto* state = reinterpret_cast<State*>(GetWindowLongPtrW(window, GWLP_USERDATA));
@@ -294,14 +292,14 @@ bool showKeepFractionDialog(HWND parent, double& keepFraction) {
     wc.hInstance = GetModuleHandleW(nullptr);
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
     wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
-    wc.lpszClassName = kClass;
+    wc.lpszClassName = kKeepClass;
     RegisterClassExW(&wc);
     State state;
     state.keep = &keepFraction;
     current = &state;
     RECT owner = {};
     if (parent) GetWindowRect(parent, &owner);
-    HWND window = CreateWindowExW(WS_EX_DLGMODALFRAME, kClass, L"Dimezza respiro",
+    HWND window = CreateWindowExW(WS_EX_DLGMODALFRAME, kKeepClass, L"Dimezza respiro",
         WS_POPUP | WS_CAPTION | WS_SYSMENU, parent ? owner.left + 80 : CW_USEDEFAULT,
         parent ? owner.top + 80 : CW_USEDEFAULT, 370, 210, parent, nullptr,
         GetModuleHandleW(nullptr), &state);

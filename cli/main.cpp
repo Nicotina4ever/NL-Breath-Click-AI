@@ -31,6 +31,7 @@
 #include "core/edit/region_editor.h"
 #include "core/edit/wav_io.h"
 #include "shared/synthetic_audio.h"
+#include "shared/utf8_console.h"
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -1154,7 +1155,7 @@ int commandSilence(const Options& options);
 int commandRegioni(const Options& options);
 int commandCandidati(const Options& options);
 
-int main(int argc, char** argv) {
+static int runOfflineCli(int argc, char** argv) {
 #ifdef _WIN32
     // Output UTF-8: gli accenti italiani vengono visualizzati correttamente.
     SetConsoleOutputCP(CP_UTF8);
@@ -1514,3 +1515,9 @@ int commandRegioni(const Options& options) {
 
     return 0;
 }
+
+#ifdef _WIN32
+int wmain(int argc, wchar_t** argv) { return bc::runWithUtf8Arguments(argc, argv, runOfflineCli); }
+#else
+int main(int argc, char** argv) { return runOfflineCli(argc, argv); }
+#endif

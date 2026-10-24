@@ -32,6 +32,8 @@ std::string escape(const std::string& text) {
             case '\n': out += "\\n"; break;
             case '\r': out += "\\r"; break;
             case '\t': out += "\\t"; break;
+            case '\b': out += "\\b"; break;
+            case '\f': out += "\\f"; break;
             default: out += c; break;
         }
     }
@@ -50,24 +52,8 @@ bool readString(const std::string& json, const std::string& key, std::string& ou
     if (!p) return false;
     ++p;
     while (*p && std::isspace(static_cast<unsigned char>(*p))) ++p;
-    if (*p != '"') return false;
-    ++p;
-    out.clear();
-    while (*p && *p != '"') {
-        if (*p == '\\' && p[1]) {
-            ++p;
-            switch (*p) {
-                case 'n': out += '\n'; break;
-                case 'r': out += '\r'; break;
-                case 't': out += '\t'; break;
-                default: out += *p; break;
-            }
-        } else {
-            out += *p;
-        }
-        ++p;
-    }
-    return *p == '"';
+    size_t position = static_cast<size_t>(p - json.c_str());
+    return decodeJsonString(json, position, out);
 }
 
 bool readNumber(const std::string& json, const std::string& key, double& out) {

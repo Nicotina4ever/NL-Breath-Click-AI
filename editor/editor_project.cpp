@@ -140,11 +140,11 @@ Mp3EncodeSettings exportMp3Settings(const ExportOptions& options, const AudioFil
 std::string uniqueOutputPath(const std::filesystem::path& directory,
                              const std::string& stem, const std::string& extension) {
     std::error_code ec;
-    std::filesystem::create_directories(directory, ec);
+    std::filesystem::create_directories(nativeFilePath(directory), ec);
     const std::string base = stem.empty() ? "audio" : stem;
     std::filesystem::path candidate = directory / (base + "_breathclick." + extension);
     int index = 2;
-    while (std::filesystem::exists(candidate, ec)) {
+    while (std::filesystem::exists(nativeFilePath(candidate), ec)) {
         candidate = directory / (base + "_breathclick_" + std::to_string(index) + "." + extension);
         ++index;
         if (index > 9999) break;
@@ -159,7 +159,7 @@ bool writeExportAtomic(const std::string& sourcePath, const std::string& outputP
         if (error) *error = "l'esportazione non puo' sovrascrivere l'audio originale";
         return false;
     }
-    const std::filesystem::path target = std::filesystem::u8path(outputPath);
+    const std::filesystem::path target = nativeFilePath(std::filesystem::u8path(outputPath));
     std::filesystem::path temp = target;
     temp += ".part-" + std::to_string(static_cast<unsigned long long>(
         std::chrono::steady_clock::now().time_since_epoch().count()));
@@ -334,7 +334,7 @@ std::string EditorWindow::globalEditSummary(bool allFiles) const {
     return out.str();
 }
 
-std::string EditorWindow::makeStatusLabel(const AudioDocument& doc, bool analyzed,
+std::string EditorWindow::makeStatusLabel(const AudioDocument&, bool analyzed,
                                          bool exported) const {
     if (exported) return "elaborato";
     if (!analyzed) return "da_analizzare";
@@ -1037,7 +1037,7 @@ int EditorWindow::exportAllTo(const std::string& outputDirectory, bool showSumma
     // l'esito senza riaprire ogni WAV.
     {
         const std::filesystem::path reportPath = out / "breathclick_export_report.json";
-        std::ofstream report(reportPath, std::ios::binary | std::ios::trunc);
+        std::ofstream report(nativeFilePath(reportPath), std::ios::binary | std::ios::trunc);
         if (report) {
             report << "{\n  \"schema\": 1,\n  \"output_directory\": \""
                    << jsonText(out.generic_u8string()) << "\",\n  \"files\": [\n";

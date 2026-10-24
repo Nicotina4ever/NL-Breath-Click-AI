@@ -17,6 +17,13 @@ int fail(const char* message) { std::cerr << "FAIL: " << message << '\n'; return
 std::string read(const std::filesystem::path& path) {
     std::ifstream in(bc::nativeFilePath(path), std::ios::binary); std::ostringstream out; out << in.rdbuf(); return out.str();
 }
+std::string escapedAccent(std::string text) {
+    size_t p = 0;
+    while ((p = text.find(u8"è", p)) != std::string::npos) {
+        text.replace(p, std::string(u8"è").size(), "\\u00e8"); p += 6;
+    }
+    return text;
+}
 }
 int main() {
     const auto root = std::filesystem::temp_directory_path() /
@@ -42,8 +49,18 @@ int main() {
         if (bc::validJsonDocument(text)) return fail("invalid JSON accepted");
     }
     if (!bc::validJsonDocument("{\"x\":[true,false,null,-1.2e3,\"quote\\\"\\\\\"]}")) return fail("valid JSON rejected");
+    std::string decodedString = "unchanged";
+    size_t position = 0;
+    if (!bc::decodeJsonString("\"voce_\\u00e8_\\ud83c\\udf99\\n\"", position, decodedString) ||
+        decodedString != u8"voce_è_🎙\n") return fail("JSON Unicode/surrogate decoding");
+    for (const char* text : {"\"\\ud800\"", "\"\\udc00\"", "\"\\ud800\\u0041\"", "\"\\u0000\"", "\"\\u12"}) {
+        position = 0; decodedString = "unchanged";
+        if (bc::decodeJsonString(text, position, decodedString) || position != 0 || decodedString != "unchanged" ||
+            bc::validJsonDocument(text)) return fail("invalid Unicode/NUL accepted or changed output");
+    }
+    if (bc::validJsonDocument(u8"{\"è\":1,\"\\u00e8\":2}")) return fail("Unicode duplicate key accepted");
 
-    const auto audio = root / "voce.wav";
+    const auto audio = root / L"voce_è.wav";
     std::ofstream(audio) << "synthetic source bytes";
     bc::studio::SessionData session;
     session.sourcePath = audio.u8string();
@@ -58,11 +75,12 @@ int main() {
     session.fade.outEnabled = true; session.fade.outShape = bc::FadeShape::Linear;
     const auto path = root / L"sessione_è.bcnstudio.json";
     if (!bc::studio::saveSession(path.u8string(), session, &error)) return fail("session unicode save");
+    if (!bc::writeTextAtomic(path.u8string(), escapedAccent(read(path)), &error)) return fail("escaped session fixture");
     bc::studio::SessionData loaded;
     if (!bc::studio::loadSession(path.u8string(), &loaded, &error) || loaded.regions.size() != 1 ||
         loaded.regions[0].learningLabel != region.learningLabel || !loaded.regions[0].trainingEligible ||
         !loaded.detectorSettings || loaded.detectorSettings->minBreathMs != 247 ||
-        loaded.detectorSettings->requirePauseForBreath)
+        loaded.detectorSettings->requirePauseForBreath || loaded.sourcePath != audio.u8string())
         return fail("session labels roundtrip");
     if (bc::studio::saveSession(audio.u8string(), session, &error) || read(audio) != "synthetic source bytes")
         return fail("session overwrote original");
@@ -85,7 +103,9 @@ int main() {
     bc::studio::ProjectFile entry;
     entry.sourcePath = audio.u8string(); project.files.push_back(entry);
     if (!bc::studio::saveProjectFile(file.u8string(), project, &error)) return fail("project save");
+    if (!bc::writeTextAtomic(file.u8string(), escapedAccent(read(file)), &error)) return fail("escaped project fixture");
     if (!bc::studio::loadProjectFile(file.u8string(), &project, &error)) return fail("project load");
+    if (project.files[0].sourcePath != audio.u8string()) return fail("escaped project source path");
     if (!project.settings.dspSettings || project.settings.dspSettings->minBreathMs != 247 ||
         project.settings.dspSettings->requirePauseForBreath) return fail("project advanced settings lost");
     std::ofstream(file) << "{\"schema\":1,\"files\":[";
@@ -99,6 +119,39 @@ int main() {
     const auto wav = (root / "synthetic.wav").u8string();
     if (!bc::writeWav(wav, buffer, bc::WavFormat::Float32, &error)) return fail("synthetic WAV");
     const auto sourceBytes = read(std::filesystem::u8path(wav));
+    const auto longSource = (longDirectory / L"voce_è.wav").u8string();
+    const auto longOutput = (longDirectory / L"elaborato_è.wav").u8string();
+    bc::AudioBuffer longAudio;
+    bc::AudioFileInfo longInfo;
+    std::string longHash;
+    if (!bc::writeWav(longSource, buffer, bc::WavFormat::Float32, &error) ||
+        !bc::readAudio(longSource, longAudio, &longInfo, &error) || longAudio.samples != buffer.samples ||
+        !bc::probeAudio(longSource, longInfo, &error) || longInfo.frames != buffer.frameCount() ||
+        !bc::studio::sha256File(longSource, longHash, &error) || longHash.empty())
+        return fail("Unicode WAV import/hash beyond MAX_PATH");
+    if (!bc::studio::writeWavWithMetadataAtomic(longSource, longOutput, buffer,
+            bc::WavFormat::Float32, &error) ||
+        !bc::readAudio(longOutput, longAudio, &longInfo, &error) || longAudio.samples != buffer.samples)
+        return fail("atomic WAV export beyond MAX_PATH");
+    bc::studio::SessionData longAudioSession;
+    longAudioSession.sourcePath = longSource; longAudioSession.crossfadeMs = 7;
+    const auto longAudioSessionPath = (longDirectory / "audio.bcnstudio.json").u8string();
+    if (!bc::studio::saveSession(longAudioSessionPath, longAudioSession, &error) ||
+        !bc::studio::loadSession(longAudioSessionPath, &longAudioSession, &error) ||
+        longAudioSession.sourceSha256 != longHash || longAudioSession.crossfadeMs != 7)
+        return fail("long audio session lost integrity hash/settings");
+    // Failure to replace must preserve both the earlier output and source.
+    const auto longOutputNative = bc::nativeFilePath(std::filesystem::u8path(longOutput));
+    lock = CreateFileW(longOutputNative.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (lock == INVALID_HANDLE_VALUE) return fail("long WAV failure injection lock");
+    const auto previousOutput = read(longOutputNative);
+    const bool replacedLong = bc::studio::writeWavWithMetadataAtomic(longSource, longOutput,
+        buffer, bc::WavFormat::Pcm16, &error);
+    CloseHandle(lock);
+    std::string hashAfter;
+    if (replacedLong || error.empty() || read(longOutputNative) != previousOutput ||
+        !bc::studio::sha256File(longSource, hashAfter, &error) || hashAfter != longHash)
+        return fail("long WAV failure damaged previous output/source");
     bc::studio::Settings settings;
     settings.dspSettings = bc::DetectorSettings{};
     settings.prePadMs = settings.postPadMs = 0;
@@ -126,11 +179,14 @@ int main() {
     bc::studio::Event event;
     event.startSample = 100; event.endSample = 2000; event.approved = true;
     event.fadeMs = 0; event.reductionDb = -6.0f;
+    event.reason = u8"voce è valida";
     plan.events.push_back(event);
     const auto planPath = (root / "edit.plan.json").u8string();
     if (!bc::studio::writeEditPlanJson(planPath, plan, &error) ||
+        !bc::writeTextAtomic(planPath, escapedAccent(read(std::filesystem::u8path(planPath))), &error) ||
         !bc::studio::loadEditPlanJson(planPath, &plan, &error) ||
-        plan.events.size() != 1 || plan.events[0].reductionDb != -6) return fail("per-region attenuation roundtrip");
+        plan.events.size() != 1 || plan.events[0].reductionDb != -6 ||
+        plan.events[0].reason != event.reason) return fail("per-region attenuation/escaped Unicode roundtrip");
     bc::studio::EditResult edited;
     if (!bc::studio::applyEditPlan(buffer, plan, &edited, &error)) return fail("apply region gain");
     const auto expectedGain = float(std::pow(10., -6. / 20.));
