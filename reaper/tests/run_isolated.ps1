@@ -22,7 +22,7 @@ New-Item -ItemType Directory -Path (Join-Path $portable 'Plugins') -Force | Out-
 $installed=Split-Path -Parent $ReaperExecutable
 $runtimeExe=Join-Path $portable 'reaper.exe'
 if(-not(Test-Path -LiteralPath $runtimeExe)) { Copy-Item -LiteralPath $ReaperExecutable -Destination $runtimeExe }
-foreach($name in @('reaper_wave.dll','reaper_mp3dec.dll','reaper_flac.dll','soundtouch.dll','elastique3.dll')) {
+foreach($name in @('reaper_wave.dll','reaper_mp3dec.dll','reaper_flac.dll','soundtouch.dll','elastique3.dll','jsfx.dll')) {
     $target=Join-Path $portable ('Plugins\'+$name)
     if(-not(Test-Path -LiteralPath $target)) { Copy-Item -LiteralPath (Join-Path $installed ('Plugins\'+$name)) -Destination $target }
 }
@@ -65,6 +65,31 @@ if(-not(Test-Path -LiteralPath $runtimeManifest) -or (Get-Item -LiteralPath $run
 }
 foreach($entry in (Get-Content -LiteralPath $runtimeManifest -Raw|ConvertFrom-Json)) {
     if((Get-FileHash -LiteralPath $entry.Path -Algorithm SHA256).Hash -ne $entry.Hash) { throw ('Runtime portable modificato: '+$entry.Path) }
+}
+# JSFX is needed for real take/track FX regression. Add this one pinned runtime
+# to the same portable once; never provision another REAPER copy per run.
+$fingerprints=@(foreach($entry in (Get-Content -LiteralPath $runtimeManifest -Raw|ConvertFrom-Json)) {
+    [pscustomobject]@{Path=[string]$entry.Path;Hash=[string]$entry.Hash}
+})
+$jsfx=Join-Path $portable 'Plugins\jsfx.dll'
+if(-not($fingerprints|Where-Object {$_.Path -eq $jsfx})) {
+    $hash=Get-FileHash -LiteralPath $jsfx -Algorithm SHA256
+    if($hash.Hash -ne (Get-FileHash -LiteralPath (Join-Path $installed 'Plugins\jsfx.dll') -Algorithm SHA256).Hash) {throw 'JSFX runtime fingerprint mismatch'}
+    $fingerprints+=[pscustomobject]@{Path=$hash.Path;Hash=$hash.Hash}
+    ConvertTo-Json -InputObject $fingerprints -Depth 4|Set-Content -LiteralPath $runtimeManifest -Encoding UTF8
+}
+$effects=Join-Path $portable 'Effects'
+New-Item -ItemType Directory -Path $effects -Force|Out-Null
+$effect=Join-Path $effects 'BreathClickTestGain'
+if(-not(Test-Path -LiteralPath $effect)) {
+    [IO.File]::WriteAllText($effect,@'
+desc:BreathClick isolated test gain
+slider1:-6<-60,6,0.1>Gain (dB)
+@slider
+gain=10^(slider1/20);
+@sample
+spl0*=gain; spl1*=gain;
+'@,[Text.UTF8Encoding]::new($false))
 }
 $bootstrap=Join-Path $WorkRoot 'bootstrap.lua'
 function ConvertTo-LuaLiteral([string]$Value) {
@@ -110,7 +135,11 @@ $clock=[Diagnostics.Stopwatch]::StartNew()
 $guiDriven=$false
 while(-not(Test-Path -LiteralPath $report) -and -not $child.HasExited -and $clock.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
     if($RunGuiInputTests -and -not $guiDriven -and (Test-Path -LiteralPath (Join-Path $WorkRoot 'ui_ready.json'))) {
-        & (Join-Path $PSScriptRoot 'ui_driver.ps1') -OwnedProcessId $child.Id -EvidenceRoot $WorkRoot
+        try { & (Join-Path $PSScriptRoot 'ui_driver.ps1') -OwnedProcessId $child.Id -EvidenceRoot $WorkRoot }
+        catch {
+            [IO.File]::WriteAllText((Join-Path $WorkRoot 'input_aborted'),[string]$_)
+            Write-Warning ([string]$_)
+        }
         $guiDriven=$true
     }
     # Only dismiss the ordinary evaluation dialog owned by this exact child.
@@ -132,6 +161,6 @@ if(-not(Test-Path -LiteralPath $report)) { throw "No report; owned PID $($child.
 $result=Get-Content -LiteralPath $report -Raw -Encoding UTF8|ConvertFrom-Json
 $result|ConvertTo-Json -Depth 5
 Write-Host "SANDBOX: $WorkRoot; PID $($child.Id)"
-if($result.status -ne 'passed') { throw 'REAPER integration test failed (see sandbox report)' }
+if($result.status -ne 'passed') { if(-not $KeepOpen){[void]$child.WaitForExit(10000)};throw 'REAPER integration test failed (see sandbox report)' }
 if(-not $KeepOpen) { if(-not $child.WaitForExit(10000)) { throw "Owned test instance did not exit; PID $($child.Id) retained" } }
 } finally { $gate.ReleaseMutex(); $gate.Dispose() }

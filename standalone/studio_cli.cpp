@@ -50,6 +50,9 @@ void usage() {
         "  bc_studio_cli slice <audio> --out <nuovo.wav> --start <s> --duration <s>\n"
         "  bc_studio_cli verify-source <audio> --sha256 <hash>\n\n"
         "  bc_studio_cli capabilities\n\n"
+        "  bc_studio_cli labels-export --plan <etichette-originale.json> --out <sessione.bcnstudio.json>\n"
+        "  bc_studio_cli profile-train --plan <etichette1.json> --plan <etichette2.json> --out <profilo.ini>\n"
+        "  bc_studio_cli profile-filter --plan <proposte.json> --profile <profilo.ini> --out <nuovo.json>\n\n"
         "OPZIONI\n"
         "  --reduction-db <dB>   attenuazione respiri (default -12)\n"
         "  --fade-ms <ms>        fade di attacco/rilascio (default 15)\n"
@@ -905,8 +908,9 @@ static int runStudioCli(int argc, char** argv) {
     if (command == "edit") return commandEdit(argc, argv);
     if (command == "slice") return commandSlice(argc, argv);
     if (command == "verify-source") return commandVerifySource(argc, argv);
+    if (command == "profile-train" || command == "profile-filter" || command == "labels-export") return commandLearning(argc, argv);
     if (command == "capabilities") {
-        std::cout << "{\"reaper_bridge\":1,\"edit_plan_schema\":2}\n";
+        std::cout << "{\"reaper_bridge\":1,\"direct_editing\":2,\"personal_profiles\":1,\"edit_plan_schema\":2}\n";
         return 0;
     }
     if (command == "probe") {

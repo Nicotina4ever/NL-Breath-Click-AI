@@ -64,7 +64,8 @@ function X.context(item)
 end
 function X.state(item) local ctx=X.context(item); return ctx and ctx.state,ctx end
 local function snapshot(item)
-    local s,err=B.snapshot(item); check(s,err)
+    local s,err=B.snapshot(item,{allow_rate=true}); check(s,err)
+    check(s.rate>0 and s.rate<100 and s.rate==s.rate,'Playback rate non valido')
     check(reaper.GetMediaItemInfo_Value(item,'C_LOCK')==0,'Item bloccato: nessuna modifica')
     check(reaper.GetMediaItemInfo_Value(item,'B_ALLTAKESPLAY')==0,'Disattiva Riproduci tutte le take su questo item')
     local source=reaper.GetMediaItemTake_Source(s.take)
@@ -427,8 +428,11 @@ function X.tick()
             X.index=X.index+1; launch(X.entries[X.index]); X.status=string.format('%s %d/%d...',X.mode=='analyze' and 'Analisi' or 'Elaborazione',X.index,#X.entries)
         else
             for _,e in ipairs(X.entries) do validate(e.snapshot) end
-            if X.mode=='analyze' then commit_analysis(X.entries) else commit_render(X.entries) end
-            X.busy=false; X.status=X.mode=='analyze' and 'Analisi pronta. Correggi i marcatori della take o la selezione temporale.' or 'Elaborato attivo. Originale/Elaborato per A/B; Ctrl+Z annulla tutto.'
+            if X.on_complete then X.on_complete(X.entries)
+            elseif X.mode=='analyze' then commit_analysis(X.entries) else commit_render(X.entries) end
+            X.busy=false
+            if X.mode~='learning' then X.status=X.mode=='analyze' and 'Analisi pronta. Correggi i bordi con mouse o selezione temporale.' or
+                'Intervento applicato sulla stessa take. Originale/Elaborato per A/B; Ctrl+Z annulla.' end
         end
     end,debug.traceback)
     if not ok then
@@ -453,4 +457,8 @@ function X.undo(redo)
     check(desc and desc:sub(1,12)=='BreathClick:','L\'ultima operazione non e\' di BreathClick: usa Undo/Redo di REAPER')
     if redo then reaper.Undo_DoRedo2(0) else reaper.Undo_DoUndo2(0) end
 end
+-- Direct editing extends the existing jobs, rollback, preflight and transport.
+dofile(here..'/bc_direct.lua')(X,{get=get,put=put,check=check,guid=guid,take_guid=take_guid,
+    snapshot=snapshot,transaction=transaction,new_job=new_job,launch=launch,relative=relative,
+    merge_review=merge_review,project=current_project,KEY=KEY,LINK=LINK})
 return X

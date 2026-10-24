@@ -218,7 +218,7 @@ end
 --  Snapshot di un item: tutto cio' che serve per verificare, al momento di
 --  Applica, che l'item sia ancora quello dell'anteprima.
 -- ---------------------------------------------------------------------------
-function B.snapshot(item)
+function B.snapshot(item, options)
     if not item then return nil, "item non valido" end
     if reaper.ValidatePtr2 and not reaper.ValidatePtr2(0, item, "MediaItem*") then
         return nil, "item non valido"
@@ -243,7 +243,7 @@ function B.snapshot(item)
     if reaper.GetTakeNumStretchMarkers and reaper.GetTakeNumStretchMarkers(take) > 0 then
         return nil, "take con stretch marker: non supportata in P1"
     end
-    if math.abs(rate - 1.0) > 0.0005 then
+    if (not options or not options.allow_rate) and math.abs(rate - 1.0) > 0.0005 then
         return nil, string.format(
             "item con playback rate %.3f: non supportato in P1 (portalo a 1.0)",
             rate)

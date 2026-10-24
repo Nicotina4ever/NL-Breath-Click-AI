@@ -1,3 +1,88 @@
+# REAPER editing diretto - verificato il 24 ottobre 2026
+
+Branch `codex/reaper-integration`. La preview diretta 0.2 riusa Core,
+StudioEngine, ONNX e calibratore della standalone. Nessun deploy professionale,
+push o sostituzione delle ZIP RC1/RC2. Checkpoint codice da registrare dopo commit.
+
+## Risultato e prova rapida
+
+Aprire `reaper/Apri_BreathClick_Prova.cmd`. Una sola portable/profilo in
+`build/reaper_sandbox/portable`; il launcher verifica gli hash e riusa
+l'istanza esistente. La nuova demo e' `runs/direct_10/BreathClick editing diretto.rpp`:
+una traccia, un item, una take, tre intervalli sintetici di 500 ms, zero esempi
+di training. Media condivisi con il test, nessuna copia di runtime o modelli.
+
+1. In Compatta voce selezionare BC01, premere Dimezza; poi BC02 e BC03.
+   Durata dell'item: 8 -> 7,75 -> 7,50 -> 7,25 secondi.
+   Dopo il primo intervento BC02 inizia a 3,25 e BC03 a 5,50 nell'item;
+   dopo il secondo BC03 inizia a 5,25. Il progetto posiziona l'item a 10 s.
+2. Ctrl+Z/Y ripristina/ripete ogni intervento completo. Nessuna seconda take
+   o traccia; l'originale su disco rimane intatto.
+3. Mantieni sync ripristina la durata di 8 s: le porzioni rimosse diventano
+   pausa con fade interni; tutti i cue e gli inizi successivi restano fissi.
+4. Correggere le maniglie gialle sulla waveform oppure usare la selezione
+   temporale REAPER e Usa selezione. Interventi gia' applicati si aggiornano.
+5. Originale/Elaborato confrontano sulla stessa take. Conferma respiro,
+   Falso positivo e Mancato sono etichette esplicite; Escludi resta editoriale.
+
+Ogni render parte dall'originale preparato immutabile e applica una sola volta
+l'insieme cumulativo degli interventi. Identificativi BC01 brevi nella lista e
+nei marker, GUID completi solo nei metadati. Il batch rimane disponibile.
+Etichette e profili usano il formato della standalone; copie/crop della stessa
+registrazione non diventano validazione indipendente. Nessun fine-tuning ONNX.
+Conservare BreathClick Media insieme al RPP.
+
+## Test realmente eseguiti
+
+- Build Release PASS: `build/reaper-direct-final-build.log`.
+- **34/34 CTest**, nessun salto, 110,71 s: `build/reaper-direct-final-ctest.log`.
+  Include bridge CLI WAV/MP3/FLAC, quattro modi, training/validazione indipendenti,
+  sessioni, GUI standalone, regressioni e mock P1.
+- **100 controlli REAPER 7.82 PASS**, 276 heartbeat: `runs/direct_11/result.json`,
+  `build/reaper-direct-native-final.log`. Tre Dimezza consecutivi, nessuna take
+  aggiunta, Undo/Redo, sostituzione Dimezza con Taglia, sync, cue sulla take
+  anche dentro tagli e fuori trim, traccia di controllo invariata, offset,
+  trim/split, rate 1,25, pitch, JSFX reali su take e traccia, batch, rollback
+  dopo errore iniettato, cancellazione, riapertura e migrazione preview 0.1.
+- **Audio sintetico PASS**: 372000/360000/348000 frame per i tre Dimezza;
+  sync 384000. PCM conservato identico, delta massimo **0.0**, anche sul
+  materiale successivo in sync: `build/reaper-direct-audio-final.log`.
+- **20 controlli mouse/tastiera reali PASS**: `runs/direct_gui_08/result.json`,
+  `build/reaper-direct-gui08.log`. Catture PrintWindow del solo pannello prima,
+  durante il drag e dopo: maniglia visibilmente spostata prima del rilascio,
+  stato salvato al rilascio. Silenzia, Undo, esclusione, etichette, Spazio,
+  Repeat, Dimezza, sync, A/B e rianalisi conservano stato e selezione.
+- Demo preparata e verificata: `runs/direct_demo_01/result.json`.
+
+GUI `_03/_04` erano gia' passate (20 controlli ciascuna). `_05` scaduta su
+Silenzia; `_06` interrotta dal puntatore condiviso. `_07` esperimento fallito:
+i messaggi HWND non aggiornano le coordinate gfx, quindi non adottati. Tracce
+e fallimenti conservati. `_08` verifica finale effettiva con mouse reale:
+attesa inattivita', controllo posizione e proprietario prima di inviare input,
+interruzione se l'utente muove il puntatore. Nessun fallimento contato come PASS.
+
+## Protezioni, limiti e continuita'
+
+Una sola portable con sette file runtime verificati (JSFX aggiunto nello stesso
+profilo per i test FX), nessun VST globale scansionato. Quattro vecchie copie
+archiviate dal precedente riordino, non ricreate. Probe waveform temporaneo
+archiviato con ripristino in `da eliminare/BreathClick/2026-10-24_direct_probes`.
+La precedente prova dell'utente e' salvata senza sovrascrivere il suo RPP in
+`build/reaper_sandbox/recovery_8E7AB034-8368-4B0C-B2AA-63B7387F6898/project_1.rpp`.
+
+Compatta opera dentro l'item, senza spostare gli altri item/tracce. Sync usa
+pausa, non room tone sintetizzato. Stretch marker, section/reverse e take
+envelope vengono rifiutati conservando il lavoro; non sono appiattiti.
+Verificati FX JS statici reali: rimane il collaudo umano su copie di voce e
+catene FX professionali complesse. Nessuna dichiarazione di accuratezza o di
+qualita' percettiva basata sui segnali sintetici. Non e' la release standalone 1.0.
+
+Prossima azione: prova dell'utente dei tre dimezzamenti col launcher, quindi
+collaudo su copie di una sessione vocale reale. Non ripetere audit, non ricopiare
+portable; per regressioni usare i runner e un nuovo run di sole fixture/report.
+
+## Storico della prima preview (superato dall'editing diretto)
+
 # REAPER preview — lavoro corrente 24 ottobre 2026
 
 Branch `codex/reaper-integration` da `f39ae11`; `codex/studio-v1`, P1 congelato

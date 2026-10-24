@@ -691,6 +691,35 @@ bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
     }
 
     std::vector<SampleRange> kept = {{0, original.frameCount()}};
+    if (plan.preserveDuration) {
+        // Silence the exact source range that compact mode would remove.
+        // Keeping the retained portions in place avoids a second splice and
+        // preserves every later cue. The shared gain renderer provides fades
+        // inside the removed interval, including overlapping attenuations.
+        EditPlan synchronized = plan;
+        synchronized.preserveDuration = false;
+        std::vector<std::pair<std::string, Event>> replaced;
+        for (auto& event : synchronized.events) {
+            if (!event.approved || !event.enabled || (event.mode != EditMode::Cut && event.mode != EditMode::Halve)) continue;
+            if (event.startSample < 0 || event.endSample > original.frameCount() || event.endSample <= event.startSample) continue;
+            const auto removal = planRemoval(event, original.sampleRate);
+            if (!removal.valid) { if (error) *error = removal.note; return false; }
+            const auto tag = "preserve_duration:" + std::to_string(replaced.size());
+            replaced.push_back({tag,event});
+            event.mode = EditMode::Silence;
+            event.startSample = removal.removeStart;
+            event.endSample = removal.removeEnd;
+            event.reason = tag;
+        }
+        if (!applyEditPlan(original, synchronized, result, error)) return false;
+        for (auto& op : result->operations) for (const auto& entry : replaced) {
+            if (op.event.reason == entry.first) {
+                op.event = entry.second;
+                op.note = "mantieni sincronizzazione: intervallo ridotto sostituito da pausa";
+            }
+        }
+        return true;
+    }
     int64_t removedTotal = 0;
     // Le operazioni di timeline sono pianificate prima e applicate da destra
     // a sinistra: gli intervalli a sinistra mantengono le coordinate originali.
@@ -1218,10 +1247,25 @@ bool processFolder(const std::string& inputDirectory,
 namespace {
 
 const char* findKeyIn(const std::string& object, const std::string& key) {
-    const std::string needle = "\"" + key + "\"";
-    const size_t pos = object.find(needle);
-    if (pos == std::string::npos) return nullptr;
-    return std::strchr(object.c_str() + pos + needle.size(), ':');
+    // JSON object order is unspecified. Never mistake an event's `source`
+    // ("ai"/"dsp") for the root audio filename, or a quoted word for a key.
+    int depth = 0;
+    for (size_t p = 0; p < object.size();) {
+        const char c = object[p];
+        if (c == '"') {
+            std::string value;
+            if (!decodeJsonString(object, p, value)) return nullptr;
+            size_t next = p;
+            while (next < object.size() && std::isspace(static_cast<unsigned char>(object[next]))) ++next;
+            if (depth == 1 && value == key && next < object.size() && object[next] == ':')
+                return object.c_str() + next;
+        } else {
+            if (c == '{' || c == '[') ++depth;
+            if (c == '}' || c == ']') --depth;
+            ++p;
+        }
+    }
+    return nullptr;
 }
 
 const char* skipJsonSpace(const char* p) {
@@ -1259,10 +1303,11 @@ bool readObjectBool(const std::string& object, const std::string& key, bool& out
 
 std::vector<std::string> objectArray(const std::string& json, const std::string& key) {
     std::vector<std::string> result;
-    const size_t arrayPos = json.find("\"" + key + "\"");
-    if (arrayPos == std::string::npos) return result;
-    const size_t bracket = json.find('[', arrayPos);
-    if (bracket == std::string::npos) return result;
+    const char* member = findKeyIn(json, key);
+    if (!member) return result;
+    const char* array = skipJsonSpace(member + 1);
+    if (*array != '[') return result;
+    const size_t bracket = static_cast<size_t>(array-json.c_str());
     std::string current;
     int depth = 0;
     bool inString = false;
@@ -1645,6 +1690,7 @@ bool writeEditPlanJson(const std::string& path, const EditPlan& plan,
         << "  \"source\": \"" << jsonEscape(plan.sourcePath) << "\",\n"
         << "  \"source_relative\": \"" << jsonEscape(sourceRelative) << "\",\n"
         << "  \"source_sha256\": \"" << jsonEscape(sourceSha) << "\",\n"
+        << "  \"preserve_duration\": " << (plan.preserveDuration ? "true" : "false") << ",\n"
         << "  \"master_gain_db\": " << plan.masterGainDb << ",\n"
         << "  \"fade_in_seconds\": " << plan.fade.inSeconds << ",\n"
         << "  \"fade_out_seconds\": " << plan.fade.outSeconds << ",\n"
@@ -1735,6 +1781,7 @@ bool writeEditReportJson(const std::string& path, const EditPlan& plan,
         << "  \"source_relative\": \"" << jsonEscape(sourceRelative) << "\",\n"
         << "  \"source_sha256\": \"" << jsonEscape(sourceSha) << "\",\n"
         << "  \"output\": \"" << jsonEscape(outputPath) << "\",\n"
+        << "  \"preserve_duration\": " << (plan.preserveDuration ? "true" : "false") << ",\n"
         << "  \"sample_rate\": " << plan.sampleRate << ",\n"
         << "  \"channels\": " << plan.channels << ",\n"
         << "  \"original_frames\": " << result.map.originalFrames << ",\n"
@@ -1829,6 +1876,7 @@ bool loadEditPlanJson(const std::string& path, EditPlan* output,
     }
     readObjectString(json, "source_relative", plan->sourceRelative);
     readObjectString(json, "source_sha256", plan->sourceSha256);
+    readObjectBool(json, "preserve_duration", plan->preserveDuration);
     double number = 0.0;
     if (readObjectNumber(json, "sample_rate", number)) plan->sampleRate = static_cast<int>(number);
     if (readObjectNumber(json, "channels", number)) plan->channels = static_cast<int>(number);

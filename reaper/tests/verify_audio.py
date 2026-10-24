@@ -13,7 +13,8 @@ result = json.loads(args.report.read_text(encoding='utf-8-sig'))
 assert result['status'] == 'passed'
 source = Path(result['source'])
 raw, rate = sf.read(source, dtype='float32', always_2d=True)
-original = raw[36000:252000]  # the test's 0.75 s / 4.5 s original take
+direct = 'prepared' in result
+original = sf.read(result['prepared'], dtype='float32', always_2d=True)[0] if direct else raw[36000:252000]
 metrics = []
 for output in result['outputs']:
     path = Path(output['path'])
@@ -22,7 +23,26 @@ for output in result['outputs']:
     assert sr == rate and len(audio) == report['edited_frames']
     mode = output['mode']
     metric = dict(mode=mode, frames=len(audio), path=str(path))
-    if mode in ('attenuate', 'silence'):
+    if direct:
+        expected={'halve_1':372000,'halve_2':360000,'halve_3':348000,'replace_cut':336000,'sync':384000}[mode]
+        assert len(audio)==expected,(mode,len(audio),expected)
+        max_delta=0.0
+        for seg in ([] if mode=='sync' else report['time_map']):
+            a,b,c,d=(seg[k] for k in ('original_start','original_end','edited_start','edited_end'))
+            delta=float(np.max(np.abs(audio[c:d]-original[a:b]))) if b>a else 0.0
+            max_delta=max(max_delta,delta)
+        assert max_delta==0.0,(mode,max_delta)
+        metric['conserved_pcm_max_delta']=max_delta
+        if mode=='sync':
+            spans=[(54000,66000),(168000,192000),(282000,294000)]
+            mask=np.ones(len(audio),dtype=bool)
+            for a,b in spans:
+                assert np.count_nonzero(audio[a:b])==0,(a,b)
+                mask[a:b]=False
+            assert np.array_equal(audio[mask],original[mask])
+            assert np.array_equal(audio[300000:],original[300000:])
+            metric['following_pcm_max_delta']=0.0
+    elif mode in ('attenuate', 'silence'):
         assert audio.shape == original.shape
         a, b = 38400, 60000
         outside = np.concatenate((audio[:a]-original[:a], audio[b:]-original[b:]))

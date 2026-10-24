@@ -5,6 +5,9 @@ Add-Type -AssemblyName System.Drawing
 Add-Type @'
 using System;using System.Text;using System.Runtime.InteropServices;
 public class BcsNativeInput {
+ [StructLayout(LayoutKind.Sequential)] public struct INPUTINFO {public uint cbSize,dwTime;}
+ [DllImport("user32.dll")] public static extern bool GetLastInputInfo(ref INPUTINFO i);
+ public static uint IdleMilliseconds(){var i=new INPUTINFO();i.cbSize=(uint)Marshal.SizeOf(i);if(!GetLastInputInfo(ref i))throw new Exception("Input idle state unavailable");return unchecked((uint)Environment.TickCount-i.dwTime);}
  public delegate bool E(IntPtr h,IntPtr l);
  [StructLayout(LayoutKind.Sequential)] public struct POINT {public int X,Y;}
  [StructLayout(LayoutKind.Sequential)] public struct RECT {public int L,T,R,B;}
@@ -31,6 +34,13 @@ public class BcsNativeInput {
 $ready=Get-Content -LiteralPath (Join-Path $EvidenceRoot 'ui_ready.json') -Raw -Encoding UTF8|ConvertFrom-Json
 $window=[BcsNativeInput]::Find($OwnedProcessId,$ready.title)
 if($window -eq [IntPtr]::Zero) { throw 'Owned REAPER panel window not found' }
+# Never steal the pointer from an active user. Every subsequent physical
+# mouse press also checks that the pointer still matches our owned target.
+$idleClock=[Diagnostics.Stopwatch]::StartNew()
+while([BcsNativeInput]::IdleMilliseconds() -lt 5000) {
+    if($idleClock.Elapsed.TotalSeconds -gt 45) {throw 'Pointer remains in use; native GUI test deferred'}
+    Start-Sleep -Milliseconds 100
+}
 $cursor=New-Object BcsNativeInput+POINT; [void][BcsNativeInput]::GetCursorPos([ref]$cursor)
 [BcsNativeInput]::ShowMain($OwnedProcessId)
 [void][BcsNativeInput]::ShowWindow($window,5)
@@ -47,6 +57,12 @@ function Capture([string]$Name) {
         $bitmap.Save((Join-Path $EvidenceRoot $Name),[Drawing.Imaging.ImageFormat]::Png)
     }
     finally {$graphics.Dispose();$bitmap.Dispose()}
+}
+function Assert-Pointer([int]$X,[int]$Y) {
+    $actual=New-Object BcsNativeInput+POINT;[void][BcsNativeInput]::GetCursorPos([ref]$actual)
+    if([Math]::Abs($actual.X-$X) -gt 2 -or [Math]::Abs($actual.Y-$Y) -gt 2){throw 'Pointer moved by another input source; GUI test aborted before sending more input'}
+    $owner=[uint32]0;[void][BcsNativeInput]::GetWindowThreadProcessId([BcsNativeInput]::WindowFromPoint($actual),[ref]$owner)
+    if($owner -ne $OwnedProcessId){throw 'Pointer no longer over owned window; GUI test aborted'}
 }
 function Click-Point([int]$X,[int]$Y) {
     if([BcsNativeInput]::GetForegroundWindow() -ne $window) {
@@ -68,6 +84,8 @@ function Click-Point([int]$X,[int]$Y) {
     $at=[BcsNativeInput]::WindowFromPoint($point);$owner=[uint32]0
     [void][BcsNativeInput]::GetWindowThreadProcessId($at,[ref]$owner)
     if($owner -ne $OwnedProcessId){throw 'Pointer is not over owned test window; no input sent'}
+    Start-Sleep -Milliseconds 90
+    Assert-Pointer $point.X $point.Y
     [BcsNativeInput]::mouse_event(2,0,0,0,[UIntPtr]::Zero);Start-Sleep -Milliseconds 160
     [BcsNativeInput]::mouse_event(4,0,0,0,[UIntPtr]::Zero)
     Start-Sleep -Milliseconds 100
@@ -90,23 +108,50 @@ function Wait-Step([string]$Number) {
         Start-Sleep -Milliseconds 50
     }
 }
+function Drag-Boundary {
+    Click-Point 10 10
+    $point=New-Object BcsNativeInput+POINT
+    $point.X=[int]$ready.handles.a.x; $point.Y=[int]$ready.handles.a.y
+    [void][BcsNativeInput]::ClientToScreen($window,[ref]$point)
+    [void][BcsNativeInput]::SetCursorPos($point.X,$point.Y)
+    $owner=[uint32]0;[void][BcsNativeInput]::GetWindowThreadProcessId([BcsNativeInput]::WindowFromPoint($point),[ref]$owner)
+    if($owner -ne $OwnedProcessId) {throw 'Owned waveform covered; no input sent'}
+    Start-Sleep -Milliseconds 90
+    Assert-Pointer $point.X $point.Y
+    [BcsNativeInput]::mouse_event(2,0,0,0,[UIntPtr]::Zero)
+    try {
+        Start-Sleep -Milliseconds 150
+        for($i=1;$i -le 8;$i++) {Assert-Pointer ($point.X+($i-1)*8) $point.Y;[void][BcsNativeInput]::SetCursorPos($point.X+$i*8,$point.Y);Start-Sleep -Milliseconds 35}
+        Wait-Step 'drag_live';Capture 'ui_during_drag.png'
+    } finally {[BcsNativeInput]::mouse_event(4,0,0,0,[UIntPtr]::Zero)}
+    Wait-Step 'drag_saved'
+}
 try {
     Start-Sleep -Milliseconds 200; Capture 'ui_before.png'
-    Click-Button 'Silenzia'; Wait-Step '1'
-    Key 90 $true; Wait-Step '2'
-    Click-Point $ready.row.x $ready.row.y; Wait-Step '3'
-    Key 90 $true; Wait-Step '4'
-    Key 32; Wait-Step '5'
-    Key 32; Wait-Step '5_stopped'
-    Key 32; Wait-Step '5_auto_started'; Wait-Step '5_auto_stopped'
-    Click-Button 'Elaborato'; Wait-Step '6'
-    Click-Button 'Originale'; Wait-Step '7'
-    Click-Button 'Analizza'; Wait-Step '8_started'; Wait-Step '8'
-    Click-Button 'Applica incluse'; Wait-Step '9_started'; Wait-Step '9'
-    Key 90 $true; Wait-Step '10'
+    Drag-Boundary
+    Click-Button 'Silenzia'; Wait-Step 'silence'
+    Key 90 $true; Wait-Step 'undo_silence'
+    Click-Point $ready.row.x $ready.row.y; Wait-Step 'excluded'
+    Key 90 $true; Wait-Step 'undo_excluded'
+    Click-Button 'Falso positivo';Wait-Step 'false_positive'
+    Key 90 $true;Wait-Step 'undo_label'
+    Click-Button 'Conferma respiro';Wait-Step 'confirmed'
+    Key 90 $true;Wait-Step 'undo_confirmed'
+    Key 32; Wait-Step 'play'
+    Key 32; Wait-Step 'stop'
+    Key 32; Wait-Step 'play_repeat'; Wait-Step 'auto_stop'
+    Click-Button 'Dimezza';Wait-Step 'halve'
+    Click-Button 'Mantieni sync';Wait-Step 'sync'
+    Click-Button 'Originale'; Wait-Step 'original'
+    Click-Button 'Elaborato'; Wait-Step 'processed'
+    Click-Button 'Analizza'; Wait-Step 'analysis_started'; Wait-Step 'analysis_done'
     Capture 'ui_after.png'
     [IO.File]::WriteAllText((Join-Path $EvidenceRoot 'capture_done'),'done')
-    Write-Host 'NATIVE GUI INPUT OK: mouse, Ctrl+Z, audition, A/B, analyze and apply'
+    Write-Host 'NATIVE DIRECT GUI OK: live waveform drag, immediate edits, labels, Undo, sync, A/B and reanalysis'
+} catch {
+    [IO.File]::WriteAllText((Join-Path $EvidenceRoot 'input_aborted'),[string]$_)
+    Capture 'ui_failure.png'
+    throw
 } finally {
     [void][BcsNativeInput]::SetWindowPos($window,[IntPtr](-2),0,0,0,0,3)
     if([BcsNativeInput]::GetForegroundWindow() -eq $window) { [void][BcsNativeInput]::SetCursorPos($cursor.X,$cursor.Y) }

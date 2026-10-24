@@ -21,7 +21,8 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 with tempfile.TemporaryDirectory(prefix='bc_reaper_bridge_') as temp:
-    assert json.loads(call('capabilities').stdout)['reaper_bridge'] == 1
+    capabilities=json.loads(call('capabilities').stdout)
+    assert capabilities['reaper_bridge']==1 and capabilities['direct_editing']==2 and capabilities['personal_profiles']==1
     root = Path(temp) / 'caffè 🎙'; root.mkdir()
     rate = 48000
     t = np.arange(rate * 3) / rate
@@ -85,4 +86,69 @@ with tempfile.TemporaryDirectory(prefix='bc_reaper_bridge_') as temp:
                                      prepared=result['prepared'],plan=str(path)))
     assert stale_result['status'] == 'failed' and not (stale/'input_edit.wav').exists()
     assert sha(source) == before
+    # Preserve-sync shortens only inside each event and inserts a pause at its
+    # removed span. Following PCM and all absolute cues remain sample exact.
+    for mode in ('cut','halve'):
+        folder=root/f'sync_{mode}';folder.mkdir()
+        plan['preserve_duration']=True
+        plan['fade_ms']=0
+        plan['events'][0].update(mode=mode,fade_ms=0)
+        p=folder/'plan.json';p.write_text(json.dumps(plan),encoding='utf-8')
+        output=run_job(folder,dict(mode='render',exe=str(exe),source=str(source),source_sha256=sha(source),prepared=result['prepared'],plan=str(p)))
+        assert output['status']=='complete',output
+        audio,_=sf.read(output['output'],always_2d=True)
+        base,_=sf.read(result['prepared'],always_2d=True)
+        assert len(audio)==len(base)
+        assert np.array_equal(audio[:12000],base[:12000]) and np.array_equal(audio[24000:],base[24000:])
+        first,last=(12000,24000) if mode=='cut' else (15000,21000)
+        assert np.count_nonzero(audio[first:last])==0
+        if mode=='halve':
+            assert np.array_equal(audio[12000:15000],base[12000:15000])
+            assert np.array_equal(audio[21000:24000],base[21000:24000])
+        report=json.loads(Path(output['report']).read_text(encoding='utf-8-sig'))
+        assert report['edited_frames']==72000 and report['removed_samples']==0
+    # Full original recording identity, not cache/crop identity, defines the
+    # independent split. Exported explicit labels open in standalone sessions.
+    call('plan',source,'--out',root/'learn-base.json')
+    fullplan=json.loads((root/'learn-base.json').read_text(encoding='utf-8-sig'))
+    fullplan['events']=[]
+    for i in range(6):
+        positive=i%2==0
+        fullplan['events'].append(dict(kind=0,start=i*16000,end=i*16000+8000,mode='attenuate',score=.99 if positive else .01,
+            approved=positive,enabled=positive,state='confirmed' if positive else 'rejected',
+            learning_label='breath_confirmed' if positive else 'false_positive',decision_source='user',training_eligible=True))
+    # Lua and other clients may emit the events first: nested source/gain
+    # fields must never shadow the plan's root fields.
+    fullplan['events'][0]['source']='ai'
+    fullplan=dict(events=fullplan.pop('events'),**fullplan)
+    labels1=root/'labels1.json';labels1.write_text(json.dumps(fullplan),encoding='utf-8')
+    original_hash=sha(source)
+    call('labels-export','--plan',labels1,'--out',source,ok=False)
+    assert sha(source)==original_hash
+    session=root/'labels.bcnstudio.json'
+    call('labels-export','--plan',labels1,'--out',session)
+    restored=json.loads(session.read_text(encoding='utf-8-sig'))
+    assert len(restored['regions'])==6 and all(r['training_eligible'] for r in restored['regions'])
+    profile=root/'personal_profile.ini'
+    call('profile-train','--plan',labels1,'--plan',labels1,'--out',profile,ok=False)
+    assert not profile.exists(), 'Copies/crops of one recording cannot become independent validation'
+    copied=root/'renamed.wav';sf.write(copied,samples,rate,subtype='FLOAT')
+    copy_plan=dict(fullplan,source=str(copied),source_relative='',source_sha256=sha(copied))
+    copy_file=root/'renamed.json';copy_file.write_text(json.dumps(copy_plan),encoding='utf-8')
+    call('profile-train','--plan',labels1,'--plan',copy_file,'--out',profile,ok=False)
+    assert not profile.exists(), 'Renaming/copying PCM cannot cross the independent validation boundary'
+    source2=root/'independent.wav';sf.write(source2,samples*.8,rate,subtype='FLOAT')
+    fullplan['source']=str(source2);fullplan['source_relative']='';fullplan['source_sha256']=sha(source2)
+    labels2=root/'labels2.json';labels2.write_text(json.dumps(fullplan),encoding='utf-8')
+    call('profile-train','--plan',labels1,'--plan',labels2,'--out',profile)
+    assert profile.exists()
+    snapshot=sha(profile)
+    call('profile-train','--plan',labels1,'--out',profile,ok=False)
+    assert sha(profile)==snapshot, 'Rejected training must preserve the valid profile'
+    filtered=root/'filtered.json'
+    proposals=json.loads(labels1.read_text(encoding='utf-8'))
+    for e in proposals['events']: e.update(training_eligible=False,decision_source='automatic',enabled=True,approved=False,learning_label='')
+    proposals_file=root/'proposals.json';proposals_file.write_text(json.dumps(proposals),encoding='utf-8')
+    call('profile-filter','--plan',proposals_file,'--profile',profile,'--out',filtered)
+    assert any(e.get('reason')=='personal_profile' and not e['enabled'] for e in json.loads(filtered.read_text(encoding='utf-8-sig'))['events'])
 print('REAPER BRIDGE OK: real native WAV/MP3/FLAC crop, four edit modes, worker argv, cancellation and source conflict')

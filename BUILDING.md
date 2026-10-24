@@ -113,3 +113,28 @@ Gli artefatti di verifica restano disponibili. Non e' una VM Windows pulita.
 
 `STATO_PROGETTO.md` registra gli esiti effettivamente ottenuti. Windows pulito,
 DPI/tema e ascolto professionale restano separati dai test automatici.
+
+
+## REAPER editing diretto (branch integrazione)
+
+La CLI corrente espone `capabilities` con `direct_editing=2`: usare la build
+Release corrente, non la CLI della ZIP standalone RC2 conservata. Il worker
+riusa modelli e dipendenze canonici; `labels-export`, `profile-train` e
+`profile-filter` usano sessioni e calibratore Core della standalone.
+
+Dopo i 34 CTest, il collaudo REAPER reale usa soltanto la portable gia'
+predisposta in `build/reaper_sandbox/portable`:
+
+```powershell
+.\reaper\tests\run_isolated.ps1 -Script .\reaper\tests\integration.lua
+# Il runner stampa il nuovo run con result.json e gui_project.
+K:\AI\Auto_Editing\python_win\python.exe reaper/tests/verify_audio.py <run>/result.json
+.\reaper\tests\run_isolated.ps1 -Script .\reaper\tests\ui_harness.lua `
+  -TestProject <gui_project> -RunGuiInputTests
+```
+
+Ogni comando richiede un run vuoto distinto, non una nuova portable. Il test
+GUI usa mouse e tastiera reali, aspetta il puntatore libero e interrompe
+l'input se viene spostato contemporaneamente. Le catture PrintWindow sono
+limitate al pannello del PID di prova. Test ed esempi sintetici non misurano
+accuratezza percettiva o qualita' su una sessione professionale.

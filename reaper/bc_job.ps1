@@ -44,15 +44,27 @@ try {
     try {
         $capabilities=Run-Engine -Arguments @('capabilities') -ReturnOutput | ConvertFrom-Json
         if($capabilities.reaper_bridge -ne 1) { throw 'Unsupported bridge protocol' }
+        if($job.direct -and $capabilities.direct_editing -ne 2) {throw 'Direct editing requires current engine'}
     } catch {
         if($_.Exception.Message -eq 'CANCELLED') { throw }
-        throw 'Il motore scelto non supporta REAPER preview: seleziona la CLI della build di integrazione, non la precedente RC2.'
+        throw 'Motore non compatibile con questa integrazione: seleziona la CLI della build corrente con supporto editing diretto, non la precedente RC2/preview.'
     }
     if($job.mode -eq 'analyze') {
         $segment=Join-Path $jobRoot 'input.wav'; $plan=Join-Path $jobRoot 'analysis.json'
-        Run-Engine @('slice',$job.source,'--out',$segment,'--start',[string]$job.offset,'--duration',[string]$job.duration)
+        if($job.prepared) {
+            $segment=[string]$job.prepared
+            Run-Engine @('verify-source',$job.source,'--sha256',$job.source_sha256)
+        } else {
+            Run-Engine @('slice',$job.source,'--out',$segment,'--start',[string]$job.offset,'--duration',[string]$job.duration)
+        }
         Run-Engine @('plan',$segment,'--out',$plan,'--detector',[string]$job.detector,'--reduction-db',[string]$job.reduction_db,'--fade-ms',[string]$job.fade_ms)
+        if($job.profile) {
+            $filtered=Join-Path $jobRoot 'personal.json'
+            Run-Engine @('profile-filter','--plan',$plan,'--profile',[string]$job.profile,'--out',$filtered)
+            $plan=$filtered
+        }
         $meta=Get-Content -LiteralPath ($segment+'.source.json') -Raw -Encoding UTF8|ConvertFrom-Json
+        Run-Engine @('verify-source',$job.source,'--sha256',$meta.source_sha256)
         $result=[ordered]@{status='complete';plan=$plan;prepared=$segment;source_sha256=$meta.source_sha256;frames=$meta.frames}
     } elseif($job.mode -eq 'render') {
         Run-Engine @('verify-source',$job.source,'--sha256',$job.source_sha256)
@@ -61,6 +73,11 @@ try {
         $output=Join-Path $jobRoot (([IO.Path]::GetFileNameWithoutExtension($job.prepared))+'_edit.wav')
         if(-not(Test-Path -LiteralPath ($output+'.edit.json'))) { throw 'Render report missing' }
         $result=[ordered]@{status='complete';output=$output;report=($output+'.edit.json')}
+    } elseif($job.mode -eq 'profile-train' -or $job.mode -eq 'labels-export') {
+        $arguments=@([string]$job.mode,'--out',[string]$job.output)
+        foreach($planFile in $job.plans) {$arguments+=@('--plan',[string]$planFile)}
+        Run-Engine -Arguments $arguments
+        $result=[ordered]@{status='complete';output=$job.output}
     } else { throw 'Unknown job mode' }
 } catch {
     $result=[ordered]@{status=if($_.Exception.Message -eq 'CANCELLED'){'cancelled'}else{'failed'};error=$_.Exception.Message}

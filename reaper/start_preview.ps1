@@ -11,6 +11,11 @@ if(-not(Test-Path -LiteralPath $exe) -or -not(Test-Path -LiteralPath $pointer)) 
 $gate=New-Object Threading.Mutex($false,'Local\BreathClickReaperSandbox')
 if(-not $gate.WaitOne(0)) {$gate.Dispose();throw 'Un collaudo usa la portable: attendere la conclusione'}
 try {
+    foreach($entry in (Get-Content -LiteralPath (Join-Path $portable 'runtime_manifest.json') -Raw -Encoding UTF8|ConvertFrom-Json)) {
+        $runtimePath=[IO.Path]::GetFullPath([string]$entry.Path)
+        if(-not $runtimePath.StartsWith($portable+'\',[StringComparison]::OrdinalIgnoreCase)) {throw 'Manifest runtime esterno alla portable'}
+        if((Get-FileHash -LiteralPath $runtimePath -Algorithm SHA256).Hash -ne $entry.Hash) {throw ('Runtime portable modificato: '+$runtimePath)}
+    }
     $info=Get-Content -LiteralPath $pointer -Raw -Encoding UTF8|ConvertFrom-Json
     $project=[IO.Path]::GetFullPath($info.project)
     if(-not $project.StartsWith($sandbox+'\',[StringComparison]::OrdinalIgnoreCase) -or -not(Test-Path -LiteralPath $project)) { throw 'Il progetto di prova non e disponibile' }

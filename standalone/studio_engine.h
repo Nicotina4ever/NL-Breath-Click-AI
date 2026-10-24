@@ -144,6 +144,9 @@ struct EditResult {
 
 struct EditPlan {
     int schema = 2;
+    // Compact within the voice item, or keep every later cue at its source time.
+    // In preserve mode the removed portion becomes silence with internal fades.
+    bool preserveDuration = false;
     std::string sourcePath;
     std::string sourceRelative;  // relativo al file .plan.json, se possibile
     std::string sourceSha256;

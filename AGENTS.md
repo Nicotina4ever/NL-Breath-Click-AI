@@ -14,7 +14,7 @@ Queste regole valgono per chi lavora dentro
 Non ricostruire la storia della conversazione: il codice e i documenti qui
 sono la fonte autorevole.
 Nelle riprese leggere lo stato corrente e il progresso del traguardo attivo
-(RC2: docs/RC2_PROGRESS.md); non ripetere audit o sviluppo gia' verificati.
+(REAPER: docs/REAPER_PROGRESS.md; standalone RC2: docs/RC2_PROGRESS.md); non ripetere audit o sviluppo gia' verificati.
 
 ## 1. Radice Git e struttura
 
