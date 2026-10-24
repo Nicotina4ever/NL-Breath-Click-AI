@@ -9,7 +9,8 @@ Release pulita da archivio Git: 34/34 CTest in 109,96 s, nessun salto.
 Suite workspace finale dopo fix ascolto/Repeat: 34/34 in 108,94 s, nessun salto.
 Launcher verificato due volte: stessa istanza, runtime immutato, pannello aperto
 nella portable di prova (PID 30480). Entrata: reaper/Apri_BreathClick_Prova.cmd.
-In chiusura checkpoint finale; poi ascolto di copie di voce e catena FX reale.
+Checkpoint finale codice/test: `3860326efde6a77068643cc412440e9f01187b9c`.
+Prossimo: ascolto di copie di voce e catena FX reale, senza ripetere l'audit.
 La consegna standalone e i checkpoint sotto restano conservati sul branch Studio.
 
 Aggiornato 2026-10-24. Branch `codex/studio-v1`. RC2 aggiornata, **non 1.0

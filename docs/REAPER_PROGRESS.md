@@ -74,7 +74,8 @@ Launcher avviato realmente e richiamato una seconda volta: **una sola istanza,
 stesso PID 30480**, pannello e progetto visibili; hash runtime invariati.
 Report `build/reaper-preview-validation.json`. Portable lasciata aperta per
 il collaudo; chiuderla prima di altri test automatici che usano il profilo.
-In chiusura: checkpoint finale. Prossimo: ascolto di voce copiata nell'ambiente
+Checkpoint finale codice/test: `3860326efde6a77068643cc412440e9f01187b9c`.
+Prossimo: ascolto di voce copiata nell'ambiente
 di prova, senza ripetere i test tecnici automatizzati.
 
 Riferimenti API verificati: https://www.reaper.fm/sdk/reascript/reascripthelp.html
