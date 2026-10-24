@@ -1,7 +1,7 @@
 # BreathClick - stato dopo pulizia, 24 ottobre 2026
 
-Branch attivo: codex/reaper-integration. Checkpoint sorgente finale da
-registrare dopo commit; precedente editing diretto 8ebe05a conservato.
+Branch attivo: codex/reaper-integration. Checkpoint pulizia sorgente
+**ecb7a71**, precedente editing diretto 8ebe05a conservato.
 
 ## Risultato
 
