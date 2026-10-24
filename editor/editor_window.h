@@ -140,6 +140,10 @@ private:
     void commandTrainPersonalProfile();
     void commandActivatePersonalProfile(bool activate);
     void commandLearningStatus();
+    void commandManualSelection(int mode);
+    void commandTimeBounds();
+    void commandClicksEnabled(bool enabled);
+    void updateLearningSummary();
     void commandBatchFolder();
     void commandBatchReviewed();
     void commandAttenuationSettings();
@@ -313,6 +317,8 @@ private:
     HWND verticalZoomSlider_ = nullptr;
     HWND verticalZoomValue_ = nullptr;
     HWND legend_ = nullptr;
+    HWND toolRegions_ = nullptr, toolTime_ = nullptr, regionFilter_ = nullptr;
+    HWND learningSummary_ = nullptr;
     HWND tooltip_ = nullptr;
     double verticalZoom_ = 1.0;
     bool regionPanelUpdating_ = false;
@@ -354,6 +360,7 @@ private:
     studio::EditResult preview_;
     std::shared_ptr<const std::vector<float>> previewAudio_;
     bool hasPreview_ = false;
+    int engineApplied_ = -1, engineRejected_ = -1;
     std::string previewSignature_;
     bool buildEditPlan(studio::EditPlan* plan, std::string* error);
 

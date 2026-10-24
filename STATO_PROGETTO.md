@@ -1,9 +1,44 @@
-# STATO — BreathClick Studio 1.0.0-rc.1
+# STATO — BreathClick Studio 1.0.0-rc.2
 
-Aggiornato 2026-10-23. Candidate per collaudo, **non versione finale 1.0**.
-Repository `K:/AI/Auto_Editing/AI_BreathClick`, branch `codex/studio-v1`.
-Non ripetere la presa in carico iniziale: completata dal checkpoint
-`86f9bda999375ba4ab34b49ac160e31fdb551234`. `studio-breathclick` resta su quel commit.
+Aggiornato 2026-10-24, branch locale `codex/studio-v1`. Missione funzionale RC2
+completata e verificata sul workspace; checkpoint e packaging in preparazione.
+Non chiamare 1.0 finale questa candidate. Non ripetere audit o sviluppo completato.
+
+- Baseline RC1 `08585f6`, tag locale `studio-1.0.0-rc.1`, ZIP preservato:
+  `39929691dfbf8b77877855e0ed05d118eed6680a20043707f629757f4f6a5651`.
+- Build Release RC2 riuscita; **31/31 CTest in 102,39 s**, nessun test saltato,
+  log `build/rc2-final-ctest.log`. 600 regioni 5,61 ms/ridisegno; 100 cambi 300 ms.
+- Nuova suite Win32: pixel durante/dopo drag, capture/cancel/autoscroll, confini,
+  Ctrl/Shift e intervallo, manuali, Undo/Redo, filtri/click, Originale/Elaborato,
+  nuova analisi e label, campioni WAV preview/export entro quantizzazione.
+- Copie collaudi A/B: stessi 34/14 intervalli applicati, 0 rifiutati; durata
+  invariata e delta fuori interventi 0.0. B conserva 13 negativi e 3 mancati
+  positivi; nessuna perdita o conversione negativa->positiva. Fusion realmente
+  eseguita, 12.706/4.642 frame. Log `build/rc2-professional.log`.
+- Dipendenze: 111/111 SHA conformi. Nessun modello/dataset/originale modificato;
+  nessun push, REAPER o configurazione globale. File privati solo sotto build.
+
+Registro completo e difetti corretti: `docs/RC2_PROGRESS.md`. Missione e matrice
+prove: `docs/MISSION_RC2.md`, `docs/RC2_ACCEPTANCE.md`. RC1 storica:
+`docs/RELEASE_VALIDATION_RC1.md`. Guida umana: `docs/COLLAUDO_RC2.md`.
+
+## Prossima azione concreta
+
+Creare il checkpoint locale dei soli sorgenti/docs/test verificati. Da quel
+commit produrre archivio sorgente nuovo, build Release da zero e tutti i 31
+test con dipendenze fissate, poi `scripts/package_studio.ps1` e verifica dello
+ZIP estratto con `-PythonExecutable ... -RunGuiTests`. Registrare commit, hash
+ZIP e risultati in `docs/RELEASE_VALIDATION.md`; conservare la RC1 invariata.
+
+## Collaudi umani ancora necessari
+
+Ascolto professionale dei raccordi e della voce, uso sul dispositivo reale,
+Windows pulito senza Visual Studio, DPI/temi diversi dal banco a 96 DPI,
+profilo su registrazioni indipendenti con label sufficienti. Nessuna accuratezza
+percettiva o miglioramento di rilevamento dichiarato. I tre positivi di B non
+bastano a creare un profilo valido. Nessun fine-tuning Respiro-en.
+
+## Cronologia RC1 (conservata)
 
 ## Traguardi e commit locali
 

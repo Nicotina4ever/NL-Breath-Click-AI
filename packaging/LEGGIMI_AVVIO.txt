@@ -1,4 +1,4 @@
-BreathClick Studio 1.0.0-rc.1 — avvio rapido
+BreathClick Studio 1.0.0-rc.2 — avvio rapido
 
 1. Estrarre lo ZIP in una cartella scrivibile.
 2. Avviare: bc_studio.exe
@@ -26,5 +26,5 @@ atomica con report .edit.json e piano .plan.json.
 Prima del collaudo leggere BETA_TEST_PROTOCOL.md.
 Licenze e attribuzioni: THIRD_PARTY_NOTICES.md e LICENSES/.
 
-Versione 1.0.0-rc.1 — release candidata, non ancora validata su macchina
+Versione 1.0.0-rc.2 — release candidata, non ancora validata su macchina
 pulita ne' su materiale professionale reale.

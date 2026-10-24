@@ -1,4 +1,4 @@
-# Build riproducibile — BreathClick Studio 1.0.0-rc.1
+# Build riproducibile — BreathClick Studio 1.0.0-rc.2
 
 Windows 10/11 x64, Visual Studio 2022 con C++/Windows SDK, CMake 3.28.6
 (verificato). Python con NumPy e SoundFile serve solo al collaudo; il runtime
@@ -29,9 +29,21 @@ ctest --test-dir build -C Release --output-on-failure
 ```
 
 La configurazione di release richiede CLI, editor, Studio, test e import Python
-funzionanti. **29 test** sono registrati; SKIP non equivale a PASS. I test GUI
+funzionanti. **31 test** sono registrati; SKIP non equivale a PASS. I test GUI
 richiedono il desktop Windows accessibile e sono serializzati. Nel sandbox
 senza finestre possono fallire: ripeterli sul desktop, senza inventare esiti.
+
+RC2: `ctest --test-dir build -C Release -R "bc_rc2_tests|bc_studio_rc2_gui" -V`
+isola il test numerico degli interventi e quello Win32 (pixel, capture,
+multi-selezione, trasporto, persistenza e confronto PCM preview/export).
+Il verificatore ZIP ripete anche la nuova suite GUI sui binari estratti.
+Il test Fusion usa una fixture vuota a soglia permissiva solo per esercitare
+il trasferimento degli score; non ne deriva alcuna misura di accuratezza.
+
+Per i collaudi professionali locali predisporre copie sotto build/validation e
+usare `standalone/tests/audit_professional_rc2.py --copies <copie> --bin <binari>`.
+Non puntarlo a materiale_flat o AI_Fiati: rifiuta directory protette. Nessuna
+fixture privata richiesta dalla suite obbligatoria o distribuita nel pacchetto.
 
 ## Checkout o build separati
 
@@ -64,7 +76,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package_studio.ps1 `
   -DependencyRoot "<dipendenze>" -ModelDirectory "<dipendenze>/models/generale" `
   -SourceCommit "<commit-sorgente-dei-binari>"
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify_release.ps1 `
-  -ZipPath dist/BreathClickStudio_1.0.0-rc.1.zip `
+  -ZipPath dist/BreathClickStudio_1.0.0-rc.2.zip `
   -PythonExecutable "<python.exe>" -RunGuiTests
 ```
 

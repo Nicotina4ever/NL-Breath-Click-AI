@@ -216,12 +216,14 @@ void EditorWindow::createRegionPanel() {
     SetWindowSubclass(regionPanel_, regionPanelSubclass, 1, 0);
 
     auto makeStatic = [&](const wchar_t* text, int x, int y, int w, int h) {
+        if (y >= 70) y += 36;
         HWND control = CreateWindowExW(0, L"STATIC", text, WS_CHILD | WS_VISIBLE | SS_LEFT,
                                        x, y, w, h, regionPanel_, nullptr, instance_, nullptr);
         SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(uiFont_), TRUE);
         return control;
     };
     auto makeButton = [&](int id, const wchar_t* text, int x, int y, int w, int h) {
+        if (y >= 70) y += 36;
         HWND control = CreateWindowExW(0, L"BUTTON", text,
                                        WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
                                        x, y, w, h, regionPanel_,
@@ -233,8 +235,9 @@ void EditorWindow::createRegionPanel() {
 
     regionTitle_ = makeStatic(L"Respiro selezionato", 8, 4, 280, 20);
     regionCounters_ = makeStatic(L"Rilevati 0 | Inclusi 0 | Esclusi 0 | Manuali 0",
-                                 8, 24, 280, 18);
-    regionState_ = makeStatic(L"Nessun evento selezionato", 8, 44, 280, 18);
+                                 8, 24, 280, 50);
+    regionState_ = makeStatic(L"Nessun evento selezionato", 8, 58, 280, 18);
+    MoveWindow(regionState_, 8, 80, 280, 18, FALSE);
     makeStatic(L"Inizio", 8, 70, 62, 18);
     regionStartValue_ = makeStatic(L"-", 74, 70, 96, 18);
     SetWindowLongPtrW(regionStartValue_, GWLP_ID, 3105);
@@ -257,7 +260,7 @@ void EditorWindow::createRegionPanel() {
     makeStatic(L"Ampiezza (solo vista)", 8, 266, 284, 18);
     verticalZoomSlider_ = CreateWindowExW(0, TRACKBAR_CLASSW, L"",
                                           WS_CHILD | WS_VISIBLE | TBS_HORZ | TBS_NOTICKS,
-                                          8, 286, 220, 22, regionPanel_,
+                                          8, 322, 220, 22, regionPanel_,
                                           reinterpret_cast<HMENU>(static_cast<INT_PTR>(3104)),
                                           instance_, nullptr);
     SendMessageW(verticalZoomSlider_, TBM_SETRANGE, TRUE, MAKELPARAM(0, 3));
@@ -267,6 +270,24 @@ void EditorWindow::createRegionPanel() {
     makeButton(EditorCommand::kViewZoomOut, L"Zoom -", 8, 316, 86, 26);
     makeButton(EditorCommand::kViewZoomFit, L"Adatta", 102, 316, 86, 26);
     makeButton(EditorCommand::kViewZoomIn, L"Zoom +", 196, 316, 86, 26);
+    toolRegions_ = makeButton(EditorCommand::kToolRegions, L"REGIONI", 8, 348, 135, 26);
+    toolTime_ = makeButton(EditorCommand::kToolTimeSelection, L"SELEZIONE TEMPO", 151, 348, 135, 26);
+    regionFilter_ = CreateWindowExW(0, L"COMBOBOX", L"", WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL,
+        8, 416, 278, 220, regionPanel_, reinterpret_cast<HMENU>(EditorCommand::kRegionFilter), instance_, nullptr);
+    for (const wchar_t* text : {L"Tutti gli eventi", L"Respiri", L"Click", L"Manuali", L"Automatici", L"Esclusi", L"Incerti / possibile parlato"})
+        SendMessageW(regionFilter_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(text));
+    SendMessageW(regionFilter_, WM_SETFONT, reinterpret_cast<WPARAM>(uiFont_), TRUE);
+    SendMessageW(regionFilter_, CB_SETCURSEL, 0, 0);
+    makeButton(EditorCommand::kRegionsInTimeSelection, L"Eventi nell'intervallo", 8, 412, 135, 26);
+    makeButton(EditorCommand::kClicksDisable, L"Escludi tutti i click", 151, 412, 135, 26);
+    makeButton(EditorCommand::kManualAttenuate, L"Attenua selezione...", 8, 444, 135, 26);
+    makeButton(EditorCommand::kManualSilence, L"Silenzia selezione", 151, 444, 135, 26);
+    makeButton(EditorCommand::kManualCut, L"Taglia selezione", 8, 476, 135, 26);
+    makeButton(EditorCommand::kManualHalve, L"Dimezza durata", 151, 476, 135, 26);
+    makeButton(EditorCommand::kManualRestore, L"Ripristina intervallo", 8, 508, 135, 26);
+    makeButton(EditorCommand::kTimeSelectionBounds, L"Confini selezione...", 151, 508, 135, 26);
+    learningSummary_ = makeStatic(L"", 8, 540, 278, 58);
+    SetWindowLongPtrW(learningSummary_, GWLP_ID, 3110);
 
     legend_ = CreateWindowExW(0, L"STATIC", L"",
                               WS_CHILD | WS_VISIBLE | SS_LEFTNOWORDWRAP,
@@ -292,8 +313,8 @@ void EditorWindow::layoutRegionPanel() {
 void EditorWindow::updateLegend() {
     if (!legend_) return;
     SetWindowTextW(legend_,
-        L"N/P evento   A includi   R escludi   L ascolta   Canc esclude   "
-        L"Ctrl+Z/Y annulla/ripristina   Ctrl+rotella zoom   +/? zoom   F1 aiuto");
+        L"Onda originale | Giallo: respiro | Rosso: click | Ciano: manuale | Grigio: escluso | Blu/viola: selezionato | "
+        L"Ctrl+clic multipla, Shift+clic intervallo | Esc azzera selezione | Ctrl+Z/Y annulla/ripristina");
 }
 
 void EditorWindow::refreshRegionPanel(bool force) {
@@ -301,23 +322,30 @@ void EditorWindow::refreshRegionPanel(bool force) {
     if (!regionPanel_ || regionPanelUpdating_) return;
     regionPanelUpdating_ = true;
 
-    int total = 0;
     int included = 0;
     int excluded = 0;
     int manual = 0;
+    int clicks = 0, detected = 0;
     if (document_.isLoaded()) {
-        total = static_cast<int>(document_.regions().size());
         for (const EditRegion& region : document_.regions()) {
             if (region.enabled && region.approved) ++included;
             else ++excluded;
             if (!region.fromDetection) ++manual;
+            else ++detected;
+            if (region.kind == DetectionKind::Click) ++clicks;
         }
     }
 
-    wchar_t counters[160] = {};
-    swprintf(counters, 160, L"Rilevati %d  |  Inclusi %d  |  Esclusi %d  |  Manuali %d",
-             total, included, excluded, manual);
-    SetWindowTextW(regionCounters_, counters);
+    wchar_t counters[180] = {};
+    swprintf(counters, 180, L"Rilevati %d | Inclusi %d | Esclusi %d\nManuali %d | Click %d\n",
+             detected, included, excluded, manual, clicks);
+    std::wstring countText = counters;
+    countText += engineApplied_ < 0 ? L"Motore: anteprima da aggiornare" :
+        L"Applicati " + std::to_wstring(engineApplied_) + L" | Rifiutati " + std::to_wstring(engineRejected_);
+    SetWindowTextW(regionCounters_, countText.c_str());
+    SendMessageW(toolRegions_, BM_SETSTATE, !view_.timeSelectionTool(), 0);
+    SendMessageW(toolTime_, BM_SETSTATE, view_.timeSelectionTool(), 0);
+    updateLearningSummary();
 
     const int index = document_.isLoaded() ? view_.selectedRegion() : -1;
     const bool valid = index >= 0 && index < static_cast<int>(document_.regions().size());
@@ -340,12 +368,12 @@ void EditorWindow::refreshRegionPanel(bool force) {
     const EditRegion& region = document_.regions()[static_cast<size_t>(index)];
     const bool isIncluded = region.enabled && region.approved;
     const bool isRejected = !isIncluded && region.decisionSource == "user";
-    SetWindowTextW(regionTitle_, region.kind == DetectionKind::Breath
+    SetWindowTextW(regionTitle_, region.manualOperation ? L"Intervento manuale selezionato" : region.kind == DetectionKind::Breath
                                      ? L"Respiro selezionato"
                                      : L"Click selezionato");
-    SetWindowTextW(regionState_, isIncluded
+    SetWindowTextW(regionState_, region.learningLabel == "false_positive" ? L"Falso positivo verificato (negativo)" : isIncluded
         ? (region.trainingEligible ? L"Incluso - confermato training" : L"Incluso")
-        : (isRejected ? L"Escluso (resta nel progetto)" : L"Incluso automaticamente"));
+        : (isRejected ? L"Escluso (resta nel progetto)" : L"Escluso / non incluso"));
 
     const double sampleRate = std::max(1, document_.sampleRate());
     SetWindowTextW(regionStartValue_,
@@ -371,12 +399,47 @@ void EditorWindow::refreshRegionPanel(bool force) {
     swprintf(fade, 96, L"Fade: %.1f ms   |   Margine: %.1f ms",
              region.fadeMs, region.safetyMarginMs);
     SetWindowTextW(regionFade_, fade);
+    if (region.fromDetection && !region.trainingEligible && region.classification == "dsp")
+        SetWindowTextW(regionFade_, L"DSP solo: verificare possibile parlato");
+    if (region.editMode == 3) SetWindowTextW(regionMode_, L"Intervento: Silenzio (durata invariata)");
 
     EnableWindow(regionApply_, TRUE);
-    EnableWindow(regionApprove_, !isIncluded);
-    EnableWindow(regionReject_, isIncluded);
+    EnableWindow(regionApprove_, !isIncluded || view_.selectedRegions().size() > 1);
+    EnableWindow(regionReject_, isIncluded || view_.selectedRegions().size() > 1);
     for (HWND button : regionModeButtons_) if (button) EnableWindow(button, TRUE);
     regionPanelUpdating_ = false;
+}
+
+void EditorWindow::commandTimeBounds() {
+    if (!view_.hasSelection()) return;
+    const double sr = std::max(1, document_.sampleRate());
+    double start = view_.selectionStart() / sr, end = view_.selectionEnd() / sr;
+    if (showBoundsDialog(window_, start, end, &start, &end))
+        view_.setSelection(static_cast<int64_t>(std::llround(start * sr)), static_cast<int64_t>(std::llround(end * sr)));
+}
+
+void EditorWindow::updateLearningSummary() {
+    if (!learningSummary_) return;
+    int positive = 0, negative = 0, editorial = 0, unverified = 0, files = 0;
+    for (int i = 0; i < static_cast<int>(tracks_.size()); ++i) {
+        const AudioDocument* doc = trackDocument(i);
+        if (!doc || !doc->isLoaded()) continue;
+        bool verified = false;
+        for (const auto& r : doc->regions()) {
+            if (r.kind != DetectionKind::Breath || r.manualOperation) continue;
+            const bool human = r.trainingEligible && r.decisionSource == "user";
+            if (human && (r.learningLabel == "breath_confirmed" || r.learningLabel == "missed_breath")) { ++positive; verified = true; }
+            else if (human && r.learningLabel == "false_positive") { ++negative; verified = true; }
+            else if (r.learningLabel == "editorial_exclusion" || (!r.enabled && !human)) ++editorial;
+            else ++unverified;
+        }
+        if (verified) ++files;
+    }
+    wchar_t text[256] = {};
+    swprintf(text, 256, L"Training: +%d / -%d | Editoriali %d | Non verificati %d\n"
+        L"File con label: %d. %s", positive, negative, editorial, unverified, files,
+        (files < 2 || positive < 6 || negative < 6) ? L"Esempi insufficienti" : L"Da validare su file indipendenti");
+    SetWindowTextW(learningSummary_, text);
 }
 
 void EditorWindow::commandRegionEditBounds() {

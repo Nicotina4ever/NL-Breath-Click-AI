@@ -159,6 +159,8 @@ int main() {
         return fail("duplicate examples counted twice");
     duplicated.back().label = bc::LearningLabel::BreathConfirmed;
     if (bc::trainPersonalProfile(duplicated, independent, &error)) return fail("contradictory duplicate accepted");
+    duplicated.back().startFrame += 1;
+    if (bc::trainPersonalProfile(duplicated, independent, &error)) return fail("overlapping opposite labels accepted");
 
     const auto directory = std::filesystem::temp_directory_path() / "bc_learning_tests";
     std::error_code ec;

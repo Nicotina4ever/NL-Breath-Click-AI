@@ -220,6 +220,9 @@ if(WIN32 AND EXISTS "${CMAKE_SOURCE_DIR}/editor/bulk_events_test.ps1")
 endif()
 
 # Test the selected build tree; never fall back to a pre-existing workspace binary.
+add_test(NAME bc_studio_rc2_gui COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+    -File "${CMAKE_SOURCE_DIR}/editor/rc2_workflow_test.ps1")
+set_tests_properties(bc_studio_rc2_gui PROPERTIES TIMEOUT 180 RESOURCE_LOCK windows_gui)
 get_property(BC_DIRECTORY_TESTS DIRECTORY PROPERTY TESTS)
 foreach(BC_TEST IN LISTS BC_DIRECTORY_TESTS)
     set_property(TEST ${BC_TEST} APPEND PROPERTY ENVIRONMENT

@@ -84,8 +84,8 @@ file. Non copiare o modificare i dati protetti esterni; documenta il percorso.
 
 ## 5. Stato corrente e regola di consegna
 
-Versione applicativa **1.0.0-rc.1**; ZIP corrente
-`dist/BreathClickStudio_1.0.0-rc.1.zip` (hash riportato in
+Versione applicativa **1.0.0-rc.2**; ZIP corrente
+`dist/BreathClickStudio_1.0.0-rc.2.zip` (hash riportato in
 `STATO_PROGETTO.md`). Il checkpoint locale Git e' l'ultimo commit del branch;
 `dist/` e' ignorato e va rigenerato con
 `scripts/package_studio.ps1`.
@@ -105,5 +105,5 @@ binarie/ONNX dovranno essere isolate prima dell'integrazione. Dettagli in
 `docs/HANDOFF_CODEX.md`.
 
 Per la candidate: `BUILDING.md` descrive la build separata e la configurazione
-`BC_REQUIRE_RELEASE_TESTS=ON` (29 test). Esiti correnti in STATO; non chiamare
+`BC_REQUIRE_RELEASE_TESTS=ON` (31 test). Esiti correnti in STATO; non chiamare
 1.0 finale una candidate senza i collaudi reali di docs/COLLAUDO_RC.md.

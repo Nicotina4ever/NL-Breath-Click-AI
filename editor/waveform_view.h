@@ -100,6 +100,12 @@ public:
     void selectAllRegions();
     void clearRegionSelection();
     bool isRegionSelected(int index) const;
+    void setTimeSelectionTool(bool active) { timeSelectionTool_ = active; invalidate(); }
+    bool timeSelectionTool() const { return timeSelectionTool_; }
+    void selectRegionsInRange(int64_t start, int64_t end);
+    void setRegionFilter(int filter);
+    int regionFilter() const { return regionFilter_; }
+    bool regionVisible(int index) const;
     bool isDraggingRegion() const {
         return dragMode_ == DragMode::MoveRegion || dragMode_ == DragMode::MoveEdge;
     }
@@ -132,11 +138,11 @@ private:
     void drawWaveform(HDC dc, const RECT& area);
     void drawGainCurve(HDC dc, const RECT& area);
     void drawRegions(HDC dc, const RECT& area);
-    void drawSelection(HDC dc, const RECT& area);
+    void drawSelection(HDC dc, const RECT& area, bool outline = false);
     void drawPlayhead(HDC dc, const RECT& area);
 
     void clampView();
-    void beginDrag(int x, int y);
+    void beginDrag(int x, int y, UINT modifiers);
     void updateDrag(int x, int y);
     void endDrag();
 
@@ -172,7 +178,7 @@ private:
     int hoveredRegion_ = -1;
 
     // Trascinamento in corso
-    enum class DragMode { None, Select, MoveEdge, MoveRegion, Playhead };
+    enum class DragMode { None, Select, SelectionEdge, MoveEdge, MoveRegion, Playhead };
     DragMode dragMode_ = DragMode::None;
     int dragRegion_ = -1;
     int dragEdge_ = 0;
@@ -181,6 +187,10 @@ private:
     int64_t dragOriginalEnd_ = 0;
     bool dragMoved_ = false;
     bool dragHistoryOpen_ = false;
+    bool timeSelectionTool_ = false;
+    int regionFilter_ = 0;
+    int dragMouseX_ = 0, dragMouseY_ = 0;
+    int dpiPixels(int logical) const;
 
     // Punto in cui e' iniziato il trascinamento di selezione.
     //

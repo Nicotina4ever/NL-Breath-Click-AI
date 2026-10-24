@@ -200,7 +200,7 @@ if ($PythonExecutable) {
     }
 }
 if ($RunGuiTests -and -not $StaticOnly) {
-    foreach ($test in @('project_test.ps1','workflow_test.ps1','gui_interaction_test.ps1','detection_settings_test.ps1','performance_test.ps1','bulk_events_test.ps1')) {
+    foreach ($test in @('project_test.ps1','workflow_test.ps1','gui_interaction_test.ps1','detection_settings_test.ps1','performance_test.ps1','bulk_events_test.ps1','rc2_workflow_test.ps1')) {
         & (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "editor\$test")
         if ($LASTEXITCODE -ne 0) { throw "Extracted package GUI test failed: $test" }
     }

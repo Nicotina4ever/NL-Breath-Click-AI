@@ -66,6 +66,9 @@ struct EditRegion {
     // "missed_breath" = respiro mancato aggiunto e confermato,
     // "editorial_exclusion" = escluso per scelta editoriale.
     std::string learningLabel;
+    bool manualOperation = false; // intervento audio, non una label di respiro
+    std::string reason;
+    float dspScore = 0, aiScore = 0, aiMaxProbability = 0;
 
     int64_t lengthSamples() const { return endSample - startSample; }
     double lengthMs(double sampleRate) const {
@@ -115,6 +118,11 @@ struct FadeSettings {
     FadeShape outShape = FadeShape::Cosine;
 };
 
+struct AnalysisProvenance {
+    std::string detector; // empty: legacy session without verifiable provenance
+    int64_t aiFrames = 0;
+};
+
 void applyDocumentEnvelope(AudioBuffer& audio, const FadeSettings& fade, float masterGainDb);
 
 // ---------------------------------------------------------------------------
@@ -143,6 +151,8 @@ public:
     //  Informazione sul contenuto
     // ---------------------------------------------------------------------
     const AudioBuffer& audio() const { return buffer_; }
+    const AnalysisProvenance& analysisProvenance() const { return analysis_; }
+    void setAnalysisProvenance(const AnalysisProvenance& analysis) { analysis_ = analysis; }
     int64_t frameCount() const { return frameCount_; }
     int sampleRate() const { return buffer_.sampleRate; }
     int channels() const { return buffer_.channels; }
@@ -187,8 +197,11 @@ public:
     // trainingEligible. Il journal editoriale non costituisce verita' di training.
     bool exportCorrections(const std::string& path, std::string* error) const;
     bool updateRegion(int index, const EditRegion& region, bool userEdit = true);
+    int applyManualRange(int64_t start, int64_t end, int mode, float reductionDb, double fadeMs);
+    int restoreManualRange(int64_t start, int64_t end);
     bool removeRegion(int index);
     bool setRegionEnabled(int index, bool enabled);
+    void markRegionApplied(int index, bool applied);
     void clearRegions();
 
     // Sostituisce le regioni con quelle derivate dai rilevamenti automatici.
@@ -298,6 +311,7 @@ private:
         std::vector<EditRegion> regions;
         std::vector<Correction> corrections;
         FadeSettings fade;
+        AnalysisProvenance analysis;
         float masterGainDb = 0.0f;
         std::vector<InverseStep> steps;
         size_t bytes = 0;
@@ -332,6 +346,7 @@ private:
     std::vector<EditRegion> regions_;
     std::vector<Correction> corrections_;
     FadeSettings fade_;
+    AnalysisProvenance analysis_;
     float masterGainDb_ = 0.0f;
 
     std::vector<UndoRecord> undoStack_;

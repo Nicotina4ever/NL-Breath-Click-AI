@@ -1,4 +1,4 @@
-# BreathClick Studio 1.0.0-rc.1
+# BreathClick Studio 1.0.0-rc.2
 
 Release candidata per Windows x64, con workflow multi-file per cartelle di
 spot. Il WAV originale non viene mai sovrascritto.
@@ -40,7 +40,7 @@ LEGGIMI_AVVIO.txt              avvio rapido
 BETA_TEST_PROTOCOL.md          protocollo e checklist di collaudo
 CHANGELOG.md                   note della release candidate
 THIRD_PARTY_NOTICES.md         attribuzioni
-BreathClickStudio_1.0.0-rc.1.zip.sha256                 hash del pacchetto (fornito accanto allo ZIP)
+BreathClickStudio_1.0.0-rc.2.zip.sha256                 hash del pacchetto (fornito accanto allo ZIP)
 ```
 
 ## Requisiti
@@ -96,12 +96,12 @@ editoriali. L'autosalvataggio è in `%TEMP%\BreathClick` e si riprende dal menu
 
 ## Stato
 
-Versione **1.0.0-rc.1**: workflow multi-file e progetto, inclusione automatica
+Versione **1.0.0-rc.2**: workflow multi-file e progetto, inclusione automatica
 degli eventi con correzione delle sole eccezioni, importazione WAV/MP3/FLAC ed
 esportazione WAV o MP3 (LAME, CBR/VBR), selezione visibile, Undo/Redo atomici,
 regioni manuali complete, segui cursore, impostazioni persistenti con anteprima
 locale e riconciliazione sicura, prima versione del profilo personale.
-La suite di release registra **29 CTest**: automazione Win32 della GUI,
+La suite di release registra **31 CTest**: automazione Win32 della GUI,
 600 eventi, cronologia, errori di salvataggio, calibratore e audio sintetico
 WAV/MP3/FLAC. Gli esiti effettivi sono nel changelog e nel registro progetto.
 Restano da completare Windows pulito, DPI/tema, uscita audio reale e ascolto.

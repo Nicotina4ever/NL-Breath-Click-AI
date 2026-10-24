@@ -233,7 +233,7 @@ std::vector<LearningExample> collectLearningExamples(const AudioDocument& docume
     if (identity.empty()) return examples; // Cannot guarantee independent recordings.
     for (const EditRegion& region : document.regions()) {
         if (!region.trainingEligible || region.decisionSource != "user" ||
-            region.kind != DetectionKind::Breath) continue;
+            region.kind != DetectionKind::Breath || region.manualOperation) continue;
         const LearningLabel label = learningLabelFromName(region.learningLabel);
         if (label == LearningLabel::Unverified || label == LearningLabel::EditorialExclusion) {
             continue;
@@ -259,6 +259,15 @@ bool trainPersonalProfile(const std::vector<LearningExample>& input,
     std::map<std::string, LearningLabel> seen;
     for (const auto& example : input) {
         if (!verified(example)) continue;
+        for (const auto& previous : examples) {
+            const bool positive = example.label != LearningLabel::FalsePositive;
+            const bool otherPositive = previous.label != LearningLabel::FalsePositive;
+            if (sourceKey(example) == sourceKey(previous) && positive != otherPositive &&
+                example.startFrame < previous.endFrame && previous.startFrame < example.endFrame) {
+                if (error) *error = "etichette positive e negative sovrapposte: verificare i confini";
+                return false;
+            }
+        }
         if (example.endFrame > example.startFrame) {
             const std::string key = sourceKey(example) + ":" + std::to_string(example.startFrame) +
                                     ":" + std::to_string(example.endFrame);

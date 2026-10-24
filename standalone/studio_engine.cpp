@@ -105,6 +105,7 @@ const char* editModeName(EditMode mode) {
         case EditMode::Attenuate: return "attenuate";
         case EditMode::Cut: return "cut";
         case EditMode::Halve: return "halve";
+        case EditMode::Silence: return "silence";
     }
     return "attenuate";
 }
@@ -114,7 +115,34 @@ bool editModeFromName(const std::string& name, EditMode* mode) {
     if (name == "attenuate" || name == "attenua") { *mode = EditMode::Attenuate; return true; }
     if (name == "cut" || name == "taglia") { *mode = EditMode::Cut; return true; }
     if (name == "halve" || name == "dimezza") { *mode = EditMode::Halve; return true; }
+    if (name == "silence" || name == "silenzia") { *mode = EditMode::Silence; return true; }
     return false;
+}
+
+Event eventFromRegion(const EditRegion& r) {
+    Event e;
+    e.kind = r.kind; e.startSample = r.startSample; e.endSample = r.endSample;
+    e.score = r.score; e.reductionDb = r.reductionDb; e.repair = r.repair;
+    e.enabled = r.enabled; e.approved = r.approved;
+    e.state = r.learningLabel == "false_positive" ? "rejected" :
+        (r.learningLabel == "breath_confirmed" || r.learningLabel == "missed_breath") ? "confirmed" :
+        (!r.enabled || !r.approved) ? "excluded" : r.fromDetection ? "proposed" : "manual";
+    e.mode = static_cast<EditMode>(std::clamp(r.editMode, 0, 3));
+    e.keepFraction = r.keepFraction; e.fadeMs = r.fadeMs; e.safetyMarginMs = r.safetyMarginMs;
+    e.decisionSource = r.decisionSource; e.classification = r.classification.empty() && !r.fromDetection ? "manual" : r.classification;
+    e.trainingEligible = r.trainingEligible; e.learningLabel = r.learningLabel;
+    e.source = e.classification; e.reason = r.reason;
+    e.dspScore = r.dspScore; e.aiScore = r.aiScore; e.aiMaxProbability = r.aiMaxProbability;
+    e.manualOperation = r.manualOperation;
+    return e;
+}
+
+Detection detectionFromEvent(const Event& e) {
+    Detection d;
+    d.kind = e.kind; d.startSample = e.startSample; d.endSample = e.endSample; d.peakScore = e.score;
+    d.classification = e.classification; d.reason = e.reason;
+    d.dspScore = e.dspScore; d.aiScore = e.aiScore; d.aiMaxProbability = e.aiMaxProbability;
+    return d;
 }
 
 int64_t TimeMap::mapOriginal(int64_t sample, bool* removed) const {
@@ -267,6 +295,7 @@ bool analyzeFile(const std::string& path, const Settings& settings,
     analysis->detector = detectorMode;
     analysis->events.clear();
     analysis->excludedEvents.clear();
+    analysis->aiInferenceFrames = 0;
 
     const std::vector<float> mono = buffer.toMono();
     const double preFrames = settings.prePadMs * buffer.sampleRate / 1000.0;
@@ -332,6 +361,7 @@ bool analyzeFile(const std::string& path, const Settings& settings,
             if (error) *error = "Respiro-en: " + aiError;
             return false;
         }
+        analysis->aiInferenceFrames = static_cast<int64_t>(aiProbabilities.size());
         for (const AiEvent& ai : detected) {
             int64_t start = static_cast<int64_t>(std::llround(
                 static_cast<double>(ai.startFrame) * 160.0 * buffer.sampleRate / 16000.0 -
@@ -496,16 +526,17 @@ void smoothJoin(AudioBuffer& audio, int64_t outputPosition,
     }
 }
 
-void applyEventGain(AudioBuffer& audio, const Event& event, float reductionDb) {
+void applyEventGain(AudioBuffer& audio, const Event& event, float reductionDb,
+                    std::vector<float>* curve = nullptr) {
     const int64_t frames = audio.frameCount();
     const int64_t start = std::max<int64_t>(0, event.startSample);
     const int64_t end = std::min<int64_t>(frames, event.endSample);
     if (end <= start) return;
-    const int64_t fade = std::max<int64_t>(1, static_cast<int64_t>(
+    const int64_t fade = std::max<int64_t>(0, static_cast<int64_t>(
         std::llround(event.fadeMs * audio.sampleRate / 1000.0)));
-    const int64_t fadeIn = std::min<int64_t>(fade, start);
-    const int64_t fadeOut = std::min<int64_t>(fade, frames - end);
-    const float factor = std::pow(10.0f, reductionDb / 20.0f);
+    const int64_t fadeIn = std::min<int64_t>(fade, (end - start) / 2);
+    const int64_t fadeOut = fadeIn;
+    const float factor = event.mode == EditMode::Silence ? 0 : std::pow(10.0f, reductionDb / 20.0f);
     for (int64_t frame = start; frame < end; ++frame) {
         float gain = factor;
         if (frame < start + fadeIn) {
@@ -515,6 +546,7 @@ void applyEventGain(AudioBuffer& audio, const Event& event, float reductionDb) {
             const double t = static_cast<double>(frame - (end - fadeOut)) / fadeOut;
             gain = factor + (1.0f - factor) * static_cast<float>(0.5 * (1.0 - std::cos(kPi * t)));
         }
+        if (curve) { (*curve)[static_cast<size_t>(frame)] = std::min((*curve)[static_cast<size_t>(frame)], gain); continue; }
         for (int channel = 0; channel < audio.channels; ++channel) {
             audio.samples[static_cast<size_t>(frame) * audio.channels + channel] *= gain;
         }
@@ -653,7 +685,7 @@ bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
     // Tagli e dimezzamenti: si applicano da destra a sinistra.
     std::vector<Event> timeEvents;
     for (const Event& event : approved) {
-        if (event.mode != EditMode::Attenuate) timeEvents.push_back(event);
+        if (event.mode == EditMode::Cut || event.mode == EditMode::Halve) timeEvents.push_back(event);
     }
     std::sort(timeEvents.begin(), timeEvents.end(),
               [](const Event& a, const Event& b) { return a.startSample < b.startSample; });
@@ -702,10 +734,20 @@ bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
     };
     std::vector<CrossfadeJoin> crossfades;
     std::vector<SampleRange> outputRanges = kept;
+    std::vector<bool> overlapJoin(kept.size(), false);
     if (requestedCrossfade > 1 && outputRanges.size() > 1) {
         for (size_t i = 1; i < outputRanges.size(); ++i) {
             SampleRange& left = outputRanges[i - 1];
             SampleRange& right = outputRanges[i];
+            // Interventi manuali: durata esatta del taglio/50%. Raccordi
+            // a rampa, senza sottrarre altri campioni all'intervallo scelto.
+            bool manualJoin = false;
+            for (const auto& event : timeEvents) if (event.manualOperation) {
+                const auto removal = planRemoval(event, original.sampleRate);
+                if (removal.valid && removal.removeStart < right.start && removal.removeEnd > left.end)
+                    manualJoin = true;
+            }
+            if (manualJoin) continue;
             const int64_t leftLength = left.end - left.start;
             const int64_t rightLength = right.end - right.start;
             const int64_t frames = std::min({requestedCrossfade,
@@ -722,6 +764,7 @@ bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
             left.end -= frames;
             right.start += frames;
             crossfades.push_back(join);
+            overlapJoin[i - 1] = true;
             result->crossfadeFrames += frames;
         }
     }
@@ -774,7 +817,7 @@ bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
             result->map.segments.push_back(segment);
             ++joinIndex;
         }
-        if (requestedCrossfade == 0 && i > 0 && maxFade > 0) {
+        if (i > 0 && !overlapJoin[i - 1] && maxFade > 0) {
             smoothJoin(result->audio, outStart, maxFade);
         }
     }
@@ -785,9 +828,12 @@ bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
         return false;
     }
 
-    // Attenuazioni: si applicano dopo la timeline, sulle coordinate mappate.
+    // Una sola curva (minimo dei gain): le sovrapposizioni non moltiplicano
+    // l'attenuazione. I click vengono riparati una volta, prima del gain.
+    std::vector<float> gainCurve(static_cast<size_t>(outputFrames), 1.f);
+    std::vector<RegionOperation> repairs;
     for (const Event& event : approved) {
-        if (event.mode != EditMode::Attenuate) continue;
+        if (event.mode != EditMode::Attenuate && event.mode != EditMode::Silence) continue;
         bool removedStart = false;
         bool removedEnd = false;
         Event mapped = event;
@@ -802,19 +848,16 @@ bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
             continue;
         }
         const float reduction = event.reductionDb.value_or(plan.settings.reductionDb);
-        if (event.kind == DetectionKind::Click && event.repair) {
+        if (event.mode == EditMode::Attenuate && event.kind == DetectionKind::Click && event.repair &&
+            mapped.endSample - mapped.startSample <= original.sampleRate * EditSettings{}.repairMaxMs / 1000.0) {
             RegionOperation operation;
             operation.kind = DetectionKind::Click;
             operation.startSample = mapped.startSample;
             operation.endSample = mapped.endSample;
             operation.reductionDb = reduction;
             operation.repair = true;
-            EditSettings edit;
-            edit.prePadMs = edit.postPadMs = 0;
-            edit.attackMs = edit.releaseMs = static_cast<float>(event.fadeMs);
-            RegionEditor::applyOperations(result->audio.samples, original.channels,
-                original.sampleRate, {operation}, edit);
-        } else applyEventGain(result->audio, mapped, reduction);
+            repairs.push_back(operation);
+        } else applyEventGain(result->audio, mapped, reduction, &gainCurve);
         EditOperationResult operation;
         operation.event = event;
         operation.applied = true;
@@ -823,6 +866,28 @@ bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
         result->operations.push_back(operation);
         ++result->appliedEvents;
     }
+
+    std::sort(repairs.begin(), repairs.end(), [](const auto& a, const auto& b) { return a.startSample < b.startSample; });
+    std::vector<RegionOperation> mergedRepairs;
+    for (const auto& repair : repairs) {
+        if (!mergedRepairs.empty() && repair.startSample <= mergedRepairs.back().endSample)
+            mergedRepairs.back().endSample = std::max(mergedRepairs.back().endSample, repair.endSample);
+        else mergedRepairs.push_back(repair);
+    }
+    EditSettings repairSettings;
+    repairSettings.prePadMs = repairSettings.postPadMs = 0;
+    // Lunghe catene di click non diventano un'interpolazione di parlato.
+    for (const auto& repair : mergedRepairs) {
+        if (repair.endSample - repair.startSample > original.sampleRate * EditSettings{}.repairMaxMs / 1000.0) {
+            Event mapped; mapped.startSample = repair.startSample; mapped.endSample = repair.endSample;
+            mapped.fadeMs = plan.settings.fadeMs;
+            applyEventGain(result->audio, mapped, repair.reductionDb, &gainCurve);
+        } else RegionEditor::applyOperations(result->audio.samples, original.channels,
+                    original.sampleRate, {repair}, repairSettings);
+    }
+    for (int64_t frame = 0; frame < outputFrames; ++frame)
+        for (int ch = 0; ch < original.channels; ++ch)
+            result->audio.samples[static_cast<size_t>(frame * original.channels + ch)] *= gainCurve[static_cast<size_t>(frame)];
 
     for (const Event& event : timeEvents) {
         const PlannedRemoval removal = planRemoval(event, original.sampleRate);
@@ -1616,6 +1681,8 @@ bool writeEditPlanJson(const std::string& path, const EditPlan& plan,
         << "  \"crossfade_ms\": " << plan.settings.crossfadeMs << ",\n"
         << "  \"marker_scope\": \"" << jsonEscape(plan.markerScope) << "\",\n"
         << "  \"detector\": \"" << jsonEscape(plan.settings.detector) << "\",\n"
+        << "  \"effective_detector\": \"" << jsonEscape(plan.analysis.detector.empty() ? "unknown_legacy" : plan.analysis.detector) << "\",\n"
+        << "  \"ai_inference_frames\": " << plan.analysis.aiFrames << ",\n"
         << "  \"events\": [\n";
     for (size_t i = 0; i < plan.events.size(); ++i) {
         const Event& event = plan.events[i];
@@ -1631,6 +1698,8 @@ bool writeEditPlanJson(const std::string& path, const EditPlan& plan,
             << ", \"classification\": \"" << jsonEscape(event.classification.empty() ? event.source : event.classification) << "\""
             << ", \"decision_source\": \"" << jsonEscape(event.decisionSource) << "\""
             << ", \"training_eligible\": " << (event.trainingEligible ? "true" : "false")
+            << ", \"learning_label\": \"" << jsonEscape(event.learningLabel) << "\""
+            << ", \"manual_operation\": " << (event.manualOperation ? "true" : "false")
             << ", \"mode\": \"" << editModeName(event.mode) << "\""
             << ", \"keep_fraction\": " << event.keepFraction
             << ", \"fade_ms\": " << event.fadeMs
@@ -1790,6 +1859,9 @@ bool loadEditPlanJson(const std::string& path, EditPlan* output,
     if (readObjectNumber(json, "crossfade_ms", number)) plan->settings.crossfadeMs = number;
     readObjectString(json, "marker_scope", plan->markerScope);
     readObjectString(json, "detector", plan->settings.detector);
+    readObjectString(json, "effective_detector", plan->analysis.detector);
+    if (plan->analysis.detector == "unknown_legacy") plan->analysis.detector.clear();
+    if (readObjectNumber(json, "ai_inference_frames", number)) plan->analysis.aiFrames = static_cast<int64_t>(number);
 
     if (readObjectNumber(json, "master_gain_db", number)) plan->masterGainDb = static_cast<float>(number);
     if (readObjectNumber(json, "fade_in_seconds", number)) plan->fade.inSeconds = number;
@@ -1812,6 +1884,8 @@ bool loadEditPlanJson(const std::string& path, EditPlan* output,
         readObjectBool(object, "approved", event.approved);
         readObjectString(object, "state", event.state);
         readObjectString(object, "classification", event.classification);
+        readObjectString(object, "learning_label", event.learningLabel);
+        readObjectBool(object, "manual_operation", event.manualOperation);
         readObjectString(object, "decision_source", event.decisionSource);
         readObjectBool(object, "training_eligible", event.trainingEligible);
         std::string mode;
@@ -1969,6 +2043,7 @@ bool writeAnalysisJson(const std::string& path, const Analysis& analysis,
         << "  \"frames\": " << analysis.frames << ",\n"
         << "  \"duration_s\": " << std::setprecision(6) << analysis.durationSeconds << ",\n"
         << "  \"detector\": \"" << jsonEscape(analysis.detector) << "\",\n"
+        << "  \"ai_inference_frames\": " << analysis.aiInferenceFrames << ",\n"
         << "  \"events\": [\n";
     for (size_t i = 0; i < analysis.events.size(); ++i) {
         const Event& e = analysis.events[i];

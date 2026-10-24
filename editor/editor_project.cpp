@@ -455,30 +455,11 @@ studio::SessionData EditorWindow::makeSessionFor(const AudioDocument& doc) const
     session.masterGainDb = doc.masterGainDb();
     session.reductionDb = editSettings_.breathReductionDb;
     session.fadeMs = editFadeMs_;
+    session.detector = studioDetector_;
+    session.analysis = doc.analysisProvenance();
+    session.aiThreshold = aiThreshold_;
     for (const EditRegion& region : doc.regions()) {
-        studio::Event event;
-        event.startSample = region.startSample;
-        event.endSample = region.endSample;
-        event.score = region.score;
-        event.kind = region.kind;
-        event.reductionDb = region.reductionDb;
-        event.repair = region.repair;
-        event.enabled = region.enabled && region.approved;
-        event.approved = event.enabled;
-        if (!event.enabled) {
-            event.state = region.decisionSource == "user" ? "excluded" : "proposed";
-        } else if (region.trainingEligible) {
-            event.state = "confirmed";
-        } else {
-            event.state = region.fromDetection ? "proposed" : "manual";
-        }
-        event.mode = static_cast<studio::EditMode>(std::max(0, std::min(2, region.editMode)));
-        event.keepFraction = region.keepFraction;
-        event.fadeMs = region.fadeMs;
-        event.safetyMarginMs = region.safetyMarginMs;
-        event.decisionSource = region.decisionSource;
-        event.classification = region.classification;
-        event.trainingEligible = region.trainingEligible;
+        studio::Event event = studio::eventFromRegion(region);
         session.events.push_back(event);
     }
     return session;
@@ -501,13 +482,14 @@ bool EditorWindow::applySessionTo(AudioDocument* doc,
                               correction.source);
     }
     doc->setFade(session.fade);
+    doc->setAnalysisProvenance(session.analysis);
     doc->setMasterGainDb(session.masterGainDb);
     // Le decisioni sono gia' nelle regioni; gli eventi servono a ripristinare
     // modalita' e stato per sessioni scritte da versioni precedenti.
     for (const studio::Event& event : session.events) {
         for (size_t i = 0; i < doc->regions().size(); ++i) {
             EditRegion region = doc->regions()[i];
-            if (region.startSample != event.startSample || region.endSample != event.endSample) continue;
+            if (region.kind != event.kind || region.startSample != event.startSample || region.endSample != event.endSample) continue;
             region.approved = event.approved;
             region.enabled = event.enabled;
             region.editMode = static_cast<int>(event.mode);
@@ -877,15 +859,12 @@ bool EditorWindow::analyzeActiveTrack(bool interactive, std::string* error) {
                 continue;
             }
         }
-        Detection detection;
-        detection.kind = event.kind;
-        detection.startSample = event.startSample;
-        detection.endSample = event.endSample;
-        detection.peakScore = event.score;
+        Detection detection = studio::detectionFromEvent(event);
         detections.push_back(detection);
     }
     const AudioDocument::ReconcileResult reconciled =
         document_.reconcileRegions(detections, editSettings_);
+    document_.setAnalysisProvenance({analysis.detector, analysis.aiInferenceFrames});
     if (profileRejected > 0) {
         setStatusMessage("profilo personale: " + std::to_string(profileRejected) +
                          " proposte filtrate");
@@ -905,8 +884,11 @@ bool EditorWindow::analyzeActiveTrack(bool interactive, std::string* error) {
     }
     view_.setSelectedRegion(-1);
     view_.refreshDocument(false);
-    analysisSummary_ = "analisi " + studioDetector_ + ": " +
+    analysisSummary_ = "analisi " + analysis.detector + ": " +
                        std::to_string(analysis.events.size()) + " eventi";
+    if (analysis.aiInferenceFrames > 0)
+        analysisSummary_ += "; ONNX eseguito: " + std::to_string(analysis.aiInferenceFrames) + " frame";
+    deviceStatus_ = analysis.aiInferenceFrames > 0 ? "CPU + Respiro-en ONNX" : "CPU DSP";
     if (reconciled.ambiguous > 0)
         analysisSummary_ += "; " + std::to_string(reconciled.ambiguous) + " conflitti conservati";
     if (profileRejected > 0)
@@ -935,9 +917,13 @@ bool EditorWindow::exportActiveTrackTo(const std::string& outputPath, std::strin
     studio::writeEditPlanJson(outputPath + ".plan.json", plan, &reportError);
     for (size_t i = 0; i < document_.regions().size(); ++i) {
         EditRegion region = document_.regions()[i];
-        if (!region.approved) continue;
-        region.applied = true;
-        document_.updateRegion(static_cast<int>(i), region);
+        if (!region.approved || !region.enabled) continue;
+        bool applied = false;
+        for (const auto& operation : result.operations) {
+            if (operation.applied && operation.event.kind == region.kind &&
+                operation.event.startSample == region.startSample && operation.event.endSample == region.endSample) applied = true;
+        }
+        document_.markRegionApplied(static_cast<int>(i), applied);
     }
     if (activeTrack_ >= 0) {
         trackExported_[static_cast<size_t>(activeTrack_)] = true;
@@ -946,6 +932,8 @@ bool EditorWindow::exportActiveTrackTo(const std::string& outputPath, std::strin
         setTrackStatus(activeTrack_);
     }
     view_.refreshDocument(false);
+    engineApplied_ = result.appliedEvents; engineRejected_ = result.rejectedEvents;
+    refreshRegionPanel(true);
     refreshTrackStatus();
     return true;
 }
@@ -1091,7 +1079,6 @@ void EditorWindow::commandProjectMarkReviewed() {
         region.approved = true;
         region.enabled = true;
         region.decisionSource = "user";
-        region.trainingEligible = false;
         document_.updateRegion(static_cast<int>(i), region);
     }
     document_.endUndoGroup();

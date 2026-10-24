@@ -318,7 +318,7 @@ void WaveformView::selectAllRegions() {
     selectedRegions_.clear();
     if (document_) {
         for (size_t i = 0; i < document_->regions().size(); ++i) {
-            selectedRegions_.push_back(static_cast<int>(i));
+            if (regionVisible(static_cast<int>(i))) selectedRegions_.push_back(static_cast<int>(i));
         }
     }
     selectedRegion_ = selectedRegions_.empty() ? -1 : selectedRegions_.front();
@@ -431,6 +431,7 @@ void WaveformView::drawWaveform(HDC dc, const RECT& area) {
     HBRUSH laneBrush = CreateSolidBrush(EditorColors::kLaneBackground);
     FillRect(dc, &area, laneBrush);
     DeleteObject(laneBrush);
+    drawSelection(dc, area);
 
     if (!document_ || !document_->isLoaded() || peaks_.empty()) {
         // Invece del vuoto, si dice cosa fare: una finestra completamente nera
@@ -600,6 +601,7 @@ void WaveformView::drawRegions(HDC dc, const RECT& area) {
     // il riempimento della regione coprirebbe la selezione (il difetto visto
     // nell'uso reale). Due passate, non un colore leggermente diverso.
     auto drawOne = [&](size_t index, bool selected) {
+        if (!regionVisible(static_cast<int>(index))) return;
         const EditRegion& region = regions[index];
         const int x1 = xAtFrame(region.startSample);
         const int x2 = xAtFrame(region.endSample);
@@ -619,7 +621,10 @@ void WaveformView::drawRegions(HDC dc, const RECT& area) {
 
         COLORREF fillColor = isBreath ? EditorColors::kBreathSoft : EditorColors::kClickSoft;
         COLORREF edgeColor = isBreath ? EditorColors::kBreath : EditorColors::kClick;
-        if (region.applied) {
+        if (region.manualOperation) {
+            fillColor = RGB(28, 70, 82); edgeColor = RGB(90, 210, 220);
+        }
+        if (region.applied && isIncluded) {
             fillColor = RGB(38, 86, 56);
             edgeColor = RGB(86, 196, 112);
         } else if (!isIncluded) {
@@ -719,7 +724,7 @@ void WaveformView::drawRegions(HDC dc, const RECT& area) {
     }
 }
 
-void WaveformView::drawSelection(HDC dc, const RECT& area) {
+void WaveformView::drawSelection(HDC dc, const RECT& area, bool outline) {
     if (!hasSelection()) return;
 
     const int x1 = xAtFrame(selectionStart_);
@@ -729,9 +734,63 @@ void WaveformView::drawSelection(HDC dc, const RECT& area) {
     if (right <= left) return;
 
     RECT rect = {left, area.top, right, area.bottom};
+    if (outline) {
+        RECT band = {left, area.bottom - dpiPixels(8), right, area.bottom};
+        HBRUSH bandBrush = CreateSolidBrush(EditorColors::kSelection);
+        FillRect(dc, &band, bandBrush); DeleteObject(bandBrush);
+        HPEN pen = CreatePen(PS_SOLID, dpiPixels(2), EditorColors::kSelectionEdge);
+        HPEN previous = static_cast<HPEN>(SelectObject(dc, pen));
+        for (int x : {x1, x2}) {
+            MoveToEx(dc, x, area.top, nullptr); LineTo(dc, x, area.bottom);
+            RECT handle = {x - dpiPixels(3), area.top, x + dpiPixels(4), area.top + dpiPixels(12)};
+            HBRUSH brush = CreateSolidBrush(EditorColors::kSelectionHandle);
+            FillRect(dc, &handle, brush); DeleteObject(brush);
+        }
+        SelectObject(dc, previous); DeleteObject(pen);
+        return;
+    }
     HBRUSH brush = CreateSolidBrush(EditorColors::kSelection);
     FillRect(dc, &rect, brush);
     DeleteObject(brush);
+}
+
+int WaveformView::dpiPixels(int logical) const {
+    HDC dc = GetDC(window_);
+    const int dpi = dc ? GetDeviceCaps(dc, LOGPIXELSX) : 96;
+    if (dc) ReleaseDC(window_, dc);
+    return std::max(1, MulDiv(logical, dpi, 96));
+}
+
+bool WaveformView::regionVisible(int index) const {
+    if (!document_ || index < 0 || index >= static_cast<int>(document_->regions().size())) return false;
+    const auto& r = document_->regions()[index];
+    switch (regionFilter_) {
+        case 1: return r.kind == DetectionKind::Breath;
+        case 2: return r.kind == DetectionKind::Click;
+        case 3: return !r.fromDetection;
+        case 4: return r.fromDetection;
+        case 5: return !r.enabled || !r.approved;
+        case 6: return r.fromDetection && !r.trainingEligible &&
+            (r.classification == "dsp" || r.score < .5f);
+        default: return true;
+    }
+}
+
+void WaveformView::setRegionFilter(int filter) {
+    regionFilter_ = std::clamp(filter, 0, 6);
+    clearRegionSelection(); invalidate();
+    if (onRegionSelected) onRegionSelected(-1);
+}
+
+void WaveformView::selectRegionsInRange(int64_t start, int64_t end) {
+    selectedRegions_.clear(); selectedRegion_ = -1;
+    if (document_) for (int i = 0; i < static_cast<int>(document_->regions().size()); ++i) {
+        const auto& r = document_->regions()[i];
+        if (regionVisible(i) && r.startSample < end && r.endSample > start) {
+            selectedRegions_.push_back(i); selectedRegion_ = i;
+        }
+    }
+    invalidate();
 }
 
 void WaveformView::drawPlayhead(HDC dc, const RECT& area) {
@@ -756,12 +815,10 @@ void WaveformView::paint(HDC target, const RECT& client) {
     // Ordine di disegno: sfondo, selezione, forma d'onda, curva di guadagno,
     // regioni, testina. La selezione sta sotto la forma d'onda perche' altrimenti
     // ne coprirebbe il contenuto.
-    if (document_ && document_->isLoaded()) {
-        drawSelection(dc, area);
-    }
     drawWaveform(dc, area);
     drawGainCurve(dc, area);
     drawRegions(dc, area);
+    drawSelection(dc, area, true);
     drawRuler(dc, client);
     drawPlayhead(dc, area);
 
@@ -771,7 +828,7 @@ void WaveformView::paint(HDC target, const RECT& client) {
 // ---------------------------------------------------------------------------
 //  Interazione
 // ---------------------------------------------------------------------------
-void WaveformView::beginDrag(int x, int y) {
+void WaveformView::beginDrag(int x, int y, UINT modifiers) {
     if (!document_ || !document_->isLoaded()) return;
 
     dragMoved_ = false;
@@ -785,7 +842,31 @@ void WaveformView::beginDrag(int x, int y) {
 
     const int64_t frame = frameAtX(x);
     int edge = 0;
-    const int insideIndex = document_->regionIndexAt(frame);
+    int insideIndex = -1;
+    for (int i = static_cast<int>(document_->regions().size()) - 1; i >= 0; --i) {
+        const auto& r = document_->regions()[i];
+        if (regionVisible(i) && frame >= r.startSample && frame < r.endSample) { insideIndex = i; break; }
+    }
+    if (timeSelectionTool_) {
+        if (hasSelection() && (std::abs(x - xAtFrame(selectionStart_)) <= dpiPixels(6) ||
+                               std::abs(x - xAtFrame(selectionEnd_)) <= dpiPixels(6))) {
+            dragAnchor_ = std::abs(x - xAtFrame(selectionStart_)) < std::abs(x - xAtFrame(selectionEnd_))
+                ? selectionEnd_ : selectionStart_;
+            dragMode_ = DragMode::SelectionEdge;
+        } else {
+            clearRegionSelection();
+            if (onRegionSelected) onRegionSelected(-1);
+            dragMode_ = DragMode::Select; dragAnchor_ = frame; setSelection(frame, frame);
+        }
+        return;
+    }
+    if (insideIndex >= 0 && (modifiers & MK_SHIFT) && selectedRegion_ >= 0) {
+        const auto& anchor = document_->regions()[static_cast<size_t>(selectedRegion_)];
+        const auto& target = document_->regions()[static_cast<size_t>(insideIndex)];
+        selectRegionsInRange(std::min(anchor.startSample, target.startSample), std::max(anchor.endSample, target.endSample));
+        if (onRegionSelected) onRegionSelected(selectedRegion_);
+        return;
+    }
 
     // Un respiro molto corto, a zoom "adatta", occupa pochi pixel: se si
     // riservasse la tolleranza dei bordi a tutta la regione sarebbe
@@ -807,6 +888,9 @@ void WaveformView::beginDrag(int x, int y) {
     }
 
     if (edgeIndex >= 0) {
+        if (!regionVisible(edgeIndex)) edgeIndex = -1;
+    }
+    if (edgeIndex >= 0) {
         dragMode_ = DragMode::MoveEdge;
         dragRegion_ = edgeIndex;
         dragEdge_ = edge;
@@ -822,7 +906,7 @@ void WaveformView::beginDrag(int x, int y) {
     // subito e prepara lo spostamento. Non serve Alt: l'utente deve poter
     // cliccare un respiro e vederlo selezionato.
     if (insideIndex >= 0) {
-        if (GetKeyState(VK_CONTROL) & 0x8000) {
+        if (modifiers & MK_CONTROL) {
             toggleSelectedRegion(insideIndex);
             if (onRegionSelected) onRegionSelected(selectedRegion_);
             return;
@@ -865,6 +949,7 @@ void WaveformView::updateDrag(int x, int y) {
             if (onCursorMoved) onCursorMoved(clamped);
             break;
 
+        case DragMode::SelectionEdge:
         case DragMode::Select: {
             // L'ancoraggio e' il punto dove il trascinamento e' iniziato.
             //
@@ -925,6 +1010,7 @@ void WaveformView::updateDrag(int x, int y) {
 }
 
 void WaveformView::endDrag() {
+    KillTimer(window_, 71);
     const DragMode finishedMode = dragMode_;
     const int finishedRegion = dragRegion_;
     const bool moved = dragMoved_;
@@ -990,12 +1076,15 @@ LRESULT WaveformView::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
         case WM_LBUTTONDOWN:
             SetFocus(window_);
             SetCapture(window_);
-            beginDrag(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
+            beginDrag(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam), static_cast<UINT>(wParam));
+            dragMouseX_ = GET_X_LPARAM(lParam); dragMouseY_ = GET_Y_LPARAM(lParam);
+            if (dragMode_ != DragMode::None) SetTimer(window_, 71, 40, nullptr);
             return 0;
 
         case WM_MOUSEMOVE: {
             const int x = GET_X_LPARAM(lParam);
             const int y = GET_Y_LPARAM(lParam);
+            dragMouseX_ = x; dragMouseY_ = y;
 
             if (dragMode_ != DragMode::None) {
                 updateDrag(x, y);
@@ -1004,6 +1093,7 @@ LRESULT WaveformView::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
 
             // Il cursore cambia sui bordi delle regioni: e' l'unico modo per far
             // capire che si possono trascinare.
+            if (timeSelectionTool_) { SetCursor(LoadCursor(nullptr, IDC_IBEAM)); return 0; }
             if (document_ && document_->isLoaded() && y >= kRulerHeight) {
                 const int64_t frame = frameAtX(x);
                 const int insideIndex = document_->regionIndexAt(frame);
@@ -1042,6 +1132,12 @@ LRESULT WaveformView::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
             if (GetCapture() == window_) ReleaseCapture();
             return 0;
 
+        case WM_TIMER:
+            if (wParam == 71 && dragMode_ != DragMode::None &&
+                (dragMouseX_ < dpiPixels(12) || dragMouseX_ > width_ - dpiPixels(12)))
+                updateDrag(dragMouseX_, dragMouseY_);
+            return 0;
+
         case WM_CAPTURECHANGED:
             if (dragMode_ != DragMode::None) endDrag();
             return 0;
@@ -1067,8 +1163,9 @@ LRESULT WaveformView::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
             const int y = GET_Y_LPARAM(lParam);
 
             if (document_ && document_->isLoaded()) {
-                const int index = document_->regionIndexAt(frameAtX(x));
-                selectedRegion_ = index;
+                int index = document_->regionIndexAt(frameAtX(x));
+                if (!regionVisible(index) || timeSelectionTool_) index = selectedRegion_;
+                if (index >= 0 && !isRegionSelected(index)) setSelectedRegion(index);
                 if (onRegionSelected) onRegionSelected(index);
                 invalidate();
 

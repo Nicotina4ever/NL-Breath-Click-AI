@@ -794,7 +794,7 @@ bool EditorWindow::create(HINSTANCE instance) {
 
     window_ = CreateWindowExW(0, kWindowClass, L"BreathClick Studio " BC_STUDIO_VERSION_W,
                               WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
-                              CW_USEDEFAULT, CW_USEDEFAULT, 1180, 700,
+                              CW_USEDEFAULT, CW_USEDEFAULT, 1180, 820,
                               nullptr, nullptr, instance, this);
     if (!window_) {
         return false;
@@ -918,6 +918,7 @@ void EditorWindow::createChildren() {
     view_.onDoubleClick = [this](int64_t frame) {
         // Doppio clic: porta la testina li' e suona da quel punto.
         view_.setPlayhead(frame);
+        if (studioMode_) { view_.clearSelection(); commandPlayMode(abOriginal_); return; }
         if (!document_.isLoaded()) return;
         if (!ensurePlayerOpen()) return;
         renderIfNeeded(true);
@@ -959,6 +960,15 @@ void EditorWindow::createMenus() {
         {MF_STRING, EditorCommand::kProjectNextFile, L"File successivo\tCtrl+PagGiù"}};
 
     const MenuEntry editEntries[] = {
+        {MF_STRING, EditorCommand::kToolRegions, L"Strumento REGIONI"},
+        {MF_STRING, EditorCommand::kToolTimeSelection, L"Strumento SELEZIONE TEMPORALE"},
+        {MF_STRING, EditorCommand::kTimeSelectionBounds, L"Modifica confini della selezione..."},
+        {MF_SEPARATOR, 0, nullptr},
+        {MF_STRING, EditorCommand::kManualAttenuate, L"Attenua selezione (dB e fade)..."},
+        {MF_STRING, EditorCommand::kManualSilence, L"Sostituisci selezione con silenzio"},
+        {MF_STRING, EditorCommand::kManualCut, L"Taglia selezione (piano non distruttivo)"},
+        {MF_STRING, EditorCommand::kManualHalve, L"Dimezza durata della selezione"},
+        {MF_STRING, EditorCommand::kManualRestore, L"Ripristina interventi manuali nell'intervallo"},
         {MF_STRING, EditorCommand::kEditUndo, L"Annulla\tCtrl+Z"},
         {MF_STRING, EditorCommand::kEditRedo, L"Ripristina\tCtrl+Y"},
         {MF_SEPARATOR, 0, nullptr},
@@ -989,6 +999,9 @@ void EditorWindow::createMenus() {
         {MF_STRING, EditorCommand::kStudioAttenuationSettings, L"Attenuazione e fade..."}};
 
     const MenuEntry regionEntries[] = {
+        {MF_STRING, EditorCommand::kRegionsInTimeSelection, L"Seleziona eventi nell'intervallo temporale"},
+        {MF_STRING, EditorCommand::kClicksDisable, L"Escludi tutti i click"},
+        {MF_STRING, EditorCommand::kClicksEnable, L"Reincludi tutti i click"},
         {MF_STRING, EditorCommand::kRegionAddAtSelection, L"Aggiungi regione sulla selezione"},
         {MF_STRING, EditorCommand::kRegionConfirm, L"Includi evento"},
         {MF_STRING, EditorCommand::kRegionReject, L"Escludi evento (resta nel progetto)"},
@@ -1292,6 +1305,18 @@ LRESULT EditorWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
         case WM_APP + 317: return view_.dragMoved() ? 1 : 0;
         case WM_APP + 312: return static_cast<LRESULT>(view_.playhead());
         case WM_APP + 318: return followPlayhead_ ? 1 : 0;
+        case WM_APP + 319: return static_cast<LRESULT>(view_.selectedRegions().size());
+        case WM_APP + 320: return hasPreview_ ? 1 : 0;
+        case WM_APP + 321: return hasPreview_ ? static_cast<LRESULT>(preview_.audio.frameCount()) : -1;
+        case WM_APP + 322: {
+            const size_t i = static_cast<size_t>(wParam) * document_.channels();
+            return hasPreview_ && i < preview_.audio.samples.size() ? static_cast<LRESULT>(std::llround(preview_.audio.samples[i] * 1000000.)) : 0;
+        }
+        case WM_APP + 323: {
+            const size_t i = static_cast<size_t>(wParam) * document_.channels();
+            return i < document_.audio().samples.size() ? static_cast<LRESULT>(std::llround(document_.audio().samples[i] * 1000000.)) : 0;
+        }
+        case WM_APP + 324: return static_cast<LRESULT>(std::llround(player_.sampleAt(static_cast<int64_t>(wParam)) * 1000000.));
         default: break;
     }
     switch (message) {
@@ -1525,6 +1550,8 @@ void EditorWindow::updateStatusBar() {
              std::to_string(click) + " click";
     if (studioMode_) {
         int inclusi = 0;
+        const auto& provenance = document_.analysisProvenance();
+        testo += "  |  analisi effettiva: " + (provenance.detector.empty() ? std::string("non documentata") : provenance.detector);
         int esclusi = 0;
         int applicati = 0;
         for (const EditRegion& regione : document_.regions()) {
@@ -1538,12 +1565,13 @@ void EditorWindow::updateStatusBar() {
         if (applicati > 0) {
             testo += "  |  applicati: " + std::to_string(applicati);
         }
+        if (engineApplied_ >= 0) testo += "  |  motore applicati: " + std::to_string(engineApplied_) + ", rifiutati: " + std::to_string(engineRejected_);
         const int index = view_.selectedRegion();
         if (index >= 0 && index < static_cast<int>(document_.regions().size())) {
             const EditRegion& regione = document_.regions()[static_cast<size_t>(index)];
-            const char* modi[] = {"attenua", "taglia", "dimezza"};
+            const char* modi[] = {"attenua", "taglia", "dimezza", "silenzia"};
             testo += "  |  evento: ";
-            testo += modi[std::max(0, std::min(2, regione.editMode))];
+            testo += modi[std::max(0, std::min(3, regione.editMode))];
             if (regione.editMode == 2) {
                 char percent[32] = {};
                 snprintf(percent, sizeof(percent), " %.0f%%", regione.keepFraction * 100.0);
@@ -1589,10 +1617,12 @@ void EditorWindow::refreshDeviceStatus() {
     // Il rilevamento e' DSP puro: nessun modello, nessuna GPU. La riga lo dice
     // esplicitamente perche' in passato il programma poteva usare ONNX e la
     // differenza contava.
-    deviceStatus_ = "CPU (solo DSP)";
+    deviceStatus_ = studioMode_ ? "CPU; metodo richiesto: " + studioDetector_ : "CPU (solo DSP)";
 }
 
 void EditorWindow::markDocumentChanged(bool rebuildPeaks) {
+    engineApplied_ = engineRejected_ = -1;
+    if (playerUsesPreview_) { player_.stop(); playerUsesPreview_ = false; }
     hasPreview_ = false;
     documentDirty_ = true;
     projectDirty_ = true;
@@ -1617,6 +1647,9 @@ void EditorWindow::markDocumentChanged(bool rebuildPeaks) {
 
 void EditorWindow::renderIfNeeded(bool force) {
     if (!document_.isLoaded()) return;
+    // Studio playback is rendered exclusively through EditPlan/TimeMap.
+    // The legacy timer must never replace Original or Processed buffers.
+    if (studioMode_) { renderPending_ = false; return; }
     if (!renderPending_ && !force) return;
     if (view_.isDraggingRegion()) return;
 
@@ -1740,6 +1773,26 @@ void EditorWindow::updateCommandState() {
 void EditorWindow::onCommand(int commandId) {
     // I comandi che la vista manda come WM_COMMAND hanno gia' il loro id.
     switch (commandId) {
+        case EditorCommand::kToolRegions:
+        case EditorCommand::kToolTimeSelection:
+            view_.setTimeSelectionTool(commandId == EditorCommand::kToolTimeSelection);
+            refreshRegionPanel(true);
+            setStatusMessage(view_.timeSelectionTool() ? "SELEZIONE TEMPORALE: trascina ovunque; bordi modificabili" : "REGIONI: Ctrl+clic multipla, Shift+clic intervallo");
+            break;
+        case EditorCommand::kManualAttenuate: commandManualSelection(0); break;
+        case EditorCommand::kManualSilence: commandManualSelection(3); break;
+        case EditorCommand::kManualCut: commandManualSelection(1); break;
+        case EditorCommand::kManualHalve: commandManualSelection(2); break;
+        case EditorCommand::kManualRestore: commandManualSelection(-1); break;
+        case EditorCommand::kTimeSelectionBounds: commandTimeBounds(); break;
+        case EditorCommand::kClicksDisable: commandClicksEnabled(false); break;
+        case EditorCommand::kClicksEnable: commandClicksEnabled(true); break;
+        case EditorCommand::kRegionsInTimeSelection:
+            view_.selectRegionsInRange(view_.selectionStart(), view_.selectionEnd());
+            refreshRegionPanel(true); updateCommandState(); break;
+        case EditorCommand::kRegionFilter:
+            view_.setRegionFilter(static_cast<int>(SendMessageW(regionFilter_, CB_GETCURSEL, 0, 0)));
+            break;
         // --- file ---------------------------------------------------------
         case EditorCommand::kFileOpen: commandOpen(); break;
         case EditorCommand::kFileOpenInTrack: addTrackAndLoad(askOpenPath()); break;
@@ -1939,7 +1992,19 @@ void EditorWindow::onContextMenu(int screenX, int screenY) {
         punto.x = finestra.left + 40;
         punto.y = finestra.top + kToolbarHeight + 40;
     }
-    TrackPopupMenu(regionMenu_, TPM_RIGHTBUTTON, punto.x, punto.y, 0, window_, nullptr);
+    if (view_.timeSelectionTool() && view_.hasSelection()) {
+        HMENU menu = CreatePopupMenu();
+        AppendMenuW(menu, MF_STRING, EditorCommand::kManualAttenuate, L"Attenua (dB e fade)...");
+        AppendMenuW(menu, MF_STRING, EditorCommand::kManualSilence, L"Sostituisci con silenzio");
+        AppendMenuW(menu, MF_STRING, EditorCommand::kManualCut, L"Taglia");
+        AppendMenuW(menu, MF_STRING, EditorCommand::kManualHalve, L"Dimezza durata");
+        AppendMenuW(menu, MF_STRING, EditorCommand::kManualRestore, L"Ripristina interventi manuali");
+        AppendMenuW(menu, MF_STRING, EditorCommand::kTimeSelectionBounds, L"Modifica confini...");
+        AppendMenuW(menu, MF_STRING, EditorCommand::kRegionsInTimeSelection, L"Seleziona eventi nell'intervallo");
+        AppendMenuW(menu, MF_STRING, EditorCommand::kEditDeselect, L"Cancella selezione (Esc)");
+        TrackPopupMenu(menu, TPM_RIGHTBUTTON, punto.x, punto.y, 0, window_, nullptr);
+        DestroyMenu(menu);
+    } else TrackPopupMenu(regionMenu_, TPM_RIGHTBUTTON, punto.x, punto.y, 0, window_, nullptr);
 }
 
 // ---------------------------------------------------------------------------
@@ -2508,6 +2573,8 @@ bool EditorWindow::openSessionFile(const std::string& path) {
     editFadeMs_ = session.fadeMs;
     editSettings_.attackMs = static_cast<float>(session.fadeMs);
     editSettings_.releaseMs = static_cast<float>(session.fadeMs);
+    if (!session.detector.empty()) studioDetector_ = session.detector;
+    aiThreshold_ = session.aiThreshold;
     editSettings_.prePadMs = 0.0f;
     editSettings_.postPadMs = 0.0f;
     if (activeTrack_ >= 0) {
@@ -2598,36 +2665,20 @@ bool EditorWindow::buildEditPlan(studio::EditPlan* plan, std::string* error) {
     plan->masterGainDb = document_.masterGainDb();
     plan->fade = document_.fade();
     plan->settings = makeStudioSettings();
+    plan->analysis = document_.analysisProvenance();
     plan->settings.reductionDb = editSettings_.breathReductionDb;
     plan->settings.fadeMs = editFadeMs_;
     plan->settings.crossfadeMs = editCrossfadeMs_;
     plan->markerScope = "voice";
     plan->settings.detector = studioDetector_;
+    if (!plan->analysis.detector.empty()) plan->settings.detector = plan->analysis.detector;
     plan->events.clear();
     plan->markers.clear();
     for (const EditRegion& region : document_.regions()) {
         // L'inclusione e' il flag di piano; non richiede una conferma
         // individuale. Un evento escluso resta nel documento ma non entra qui.
         if (!region.enabled || !region.approved) continue;
-        studio::Event event;
-        event.startSample = region.startSample;
-        event.endSample = region.endSample;
-        event.score = region.score;
-        event.kind = region.kind;
-        event.reductionDb = region.reductionDb;
-        event.repair = region.repair;
-        event.enabled = true;
-        event.approved = true;
-        event.state = region.trainingEligible ? "confirmed"
-                     : (region.fromDetection ? "proposed" : "manual");
-        event.mode = static_cast<studio::EditMode>(
-            std::max(0, std::min(2, region.editMode)));
-        event.keepFraction = region.keepFraction;
-        event.fadeMs = region.fadeMs;
-        event.safetyMarginMs = region.safetyMarginMs;
-        event.decisionSource = region.decisionSource;
-        event.classification = region.classification;
-        event.trainingEligible = region.trainingEligible;
+        studio::Event event = studio::eventFromRegion(region);
         plan->events.push_back(event);
     }
     return true;
@@ -2786,6 +2837,9 @@ void EditorWindow::commandRegionStep(int delta) {
     }
     int index = view_.selectedRegion();
     index = index < 0 ? (delta > 0 ? 0 : count - 1) : (index + delta + count) % count;
+    int attempts = 0;
+    while (!view_.regionVisible(index) && attempts++ < count) index = (index + delta + count) % count;
+    if (!view_.regionVisible(index)) { setStatusMessage("nessun evento nel filtro corrente"); return; }
     view_.setSelectedRegion(index);
     const EditRegion& region = document_.regions()[static_cast<size_t>(index)];
     view_.setPlayhead(region.startSample);
@@ -2809,6 +2863,8 @@ void EditorWindow::commandPreview() {
     auto copy = std::make_shared<std::vector<float>>(preview_.audio.samples);
     previewAudio_ = copy;
     hasPreview_ = true;
+    engineApplied_ = preview_.appliedEvents; engineRejected_ = preview_.rejectedEvents;
+    refreshRegionPanel(true);
     player_.stop();
     char message[256] = {};
     snprintf(message, sizeof(message),
@@ -3164,6 +3220,7 @@ void EditorWindow::commandRedo() {
 }
 
 void EditorWindow::commandDeleteSelection() {
+    if (studioMode_ && view_.timeSelectionTool() && view_.hasSelection()) { commandManualSelection(1); return; }
     // Canc su un evento lo ESCLUDE dal piano, senza toglierlo dal documento:
     // deve restare visibile e riattivabile. La rimozione definitiva e' nel
     // menu contestuale "Elimina definitivamente".
@@ -3172,6 +3229,7 @@ void EditorWindow::commandDeleteSelection() {
         return;
     }
     if (!view_.hasSelection()) return;
+    if (studioMode_) { commandManualSelection(1); return; }
 
     player_.stop();
     const int64_t start = view_.selectionStart();
@@ -3186,6 +3244,7 @@ void EditorWindow::commandDeleteSelection() {
 }
 
 void EditorWindow::commandCutSelection() {
+    if (studioMode_) { commandManualSelection(1); return; }
     if (!view_.hasSelection()) return;
 
     player_.stop();
@@ -3224,6 +3283,7 @@ void EditorWindow::commandCutSelection() {
 }
 
 void EditorWindow::commandSilenceSelection() {
+    if (studioMode_) { commandManualSelection(3); return; }
     if (!view_.hasSelection()) return;
 
     player_.stop();
@@ -3236,6 +3296,15 @@ void EditorWindow::commandSilenceSelection() {
 
 void EditorWindow::commandCropToSelection() {
     if (!view_.hasSelection()) return;
+    if (studioMode_) {
+        document_.beginUndoGroup("Ritaglia con piano");
+        const int64_t start = view_.selectionStart(), end = view_.selectionEnd();
+        if (start > 0) document_.applyManualRange(0, start, 1, editSettings_.breathReductionDb, editFadeMs_);
+        if (end < document_.frameCount()) document_.applyManualRange(end, document_.frameCount(), 1, editSettings_.breathReductionDb, editFadeMs_);
+        document_.endUndoGroup();
+        markDocumentChanged(false);
+        return;
+    }
 
     player_.stop();
     if (!document_.cropToRange(view_.selectionStart(), view_.selectionEnd())) return;
@@ -3255,7 +3324,42 @@ void EditorWindow::commandSelectAll() {
     updateCommandState();
 }
 
+void EditorWindow::commandManualSelection(int mode) {
+    if (!view_.hasSelection()) { setStatusMessage("SELEZIONE TEMPORALE: trascinare prima un intervallo"); return; }
+    const int64_t start = view_.selectionStart(), end = view_.selectionEnd();
+    float reduction = editSettings_.breathReductionDb;
+    double fade = editFadeMs_;
+    if (mode == 0 && !showAttenuationDialog(window_, reduction, fade, nullptr)) return;
+    commandStop();
+    if (mode < 0) {
+        const int restored = document_.restoreManualRange(start, end);
+        view_.clearRegionSelection();
+        markDocumentChanged(false);
+        setStatusMessage(std::to_string(restored) + " interventi manuali rimossi; sorgente intatto");
+    } else {
+        const int index = document_.applyManualRange(start, end, mode, reduction, fade);
+        if (index < 0) return;
+        view_.setSelectedRegion(index);
+        markDocumentChanged(false);
+        setStatusMessage(std::string("intervento manuale: ") + studio::editModeName(static_cast<studio::EditMode>(mode)) + "; Undo disponibile");
+    }
+}
+
+void EditorWindow::commandClicksEnabled(bool enabled) {
+    document_.beginUndoGroup(enabled ? "Reincludi click" : "Escludi click");
+    for (int i = 0; i < static_cast<int>(document_.regions().size()); ++i) {
+        auto region = document_.regions()[i];
+        if (region.kind != DetectionKind::Click) continue;
+        region.enabled = region.approved = enabled;
+        document_.updateRegion(i, region);
+    }
+    document_.endUndoGroup();
+    markDocumentChanged(false);
+    setStatusMessage(enabled ? "click inclusi" : "click esclusi (label di training invariate)");
+}
+
 void EditorWindow::commandInsertSilence() {
+    if (studioMode_) { setStatusMessage("Per mantenere la timeline originale usare Silenzia selezione"); return; }
     if (!document_.isLoaded()) return;
 
     player_.stop();
@@ -3442,7 +3546,6 @@ void EditorWindow::commandRegionDecision(bool confirm) {
         region.enabled = confirm;
         region.approved = confirm;
         region.decisionSource = "user";
-        region.trainingEligible = false;
         document_.updateRegion(index, region);
         document_.recordCorrection(region.kind, region.startSample, region.endSample,
                                    confirm, confirm ? "inclusione utente" : "esclusione utente");
@@ -3480,7 +3583,6 @@ void EditorWindow::commandRegionDecisionAll(bool approve) {
         region.approved = approve;
         region.enabled = approve;
         region.decisionSource = "user";
-        region.trainingEligible = false;
         document_.updateRegion(static_cast<int>(i), region);
         document_.recordCorrection(region.kind, region.startSample, region.endSample,
                                    approve, approve ? "inclusione gruppo" : "esclusione gruppo");
@@ -3529,6 +3631,16 @@ void EditorWindow::commandRegionToggleRepair() {
 
 void EditorWindow::commandShortenRegions(float keepFraction) {
     if (!document_.isLoaded()) return;
+    if (studioMode_) {
+        document_.beginUndoGroup("Riduci durata respiri");
+        for (int i = 0; i < static_cast<int>(document_.regions().size()); ++i) {
+            auto r = document_.regions()[i];
+            if (r.kind != DetectionKind::Breath || !r.enabled || !r.approved || r.manualOperation) continue;
+            r.editMode = 2; r.keepFraction = keepFraction;
+            document_.updateRegion(i, r);
+        }
+        document_.endUndoGroup(); markDocumentChanged(false); return;
+    }
 
     // Si lavora sui FIATI, che sono quelli che allungano gli spot.
     const int count = document_.shortenRegions(DetectionKind::Breath, keepFraction, true);
@@ -3575,6 +3687,7 @@ void EditorWindow::commandLearningLabel(LearningLabel label) {
     for (int index : indices) {
         if (index < 0 || index >= static_cast<int>(document_.regions().size())) continue;
         EditRegion region = document_.regions()[static_cast<size_t>(index)];
+        if (region.kind != DetectionKind::Breath || region.manualOperation) continue;
         region.learningLabel = learningLabelName(label);
         switch (label) {
             case LearningLabel::BreathConfirmed:
@@ -3789,11 +3902,6 @@ void EditorWindow::commandPlay() {
     }
 
     if (studioMode_) {
-        if (!hasPreview_) {
-            commandPlayMode(true);
-            setStatusMessage("originale; premere Anteprima per ascoltare l'elaborato");
-            return;
-        }
         commandPlayMode(abOriginal_);
         return;
     }
@@ -3841,10 +3949,8 @@ void EditorWindow::commandPlayMode(bool original) {
         abOriginal_ = true;
         setStatusMessage("ascolto ORIGINALE");
     } else if (studioMode_) {
-        if (!hasPreview_) {
-            setStatusMessage("generare prima l'anteprima per ascoltare l'elaborato");
-            return;
-        }
+        if (!hasPreview_) commandPreview();
+        if (!hasPreview_) return;
         if (!ensurePlayerOpen()) return;
         player_.setAudio(previewAudio_, preview_.audio.frameCount());
         playerUsesPreview_ = true;

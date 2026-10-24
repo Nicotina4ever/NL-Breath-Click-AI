@@ -327,6 +327,7 @@ int commandPlan(int argc, char** argv) {
     plan.sampleRate = analysis.sampleRate;
     plan.channels = analysis.channels;
     plan.settings = settings;
+    plan.analysis = {analysis.detector, analysis.aiInferenceFrames};
     plan.events = analysis.events;
     for (auto& event : plan.events) {
         event.mode = bc::studio::EditMode::Attenuate;
@@ -407,6 +408,7 @@ int commandEdit(int argc, char** argv) {
         plan.sampleRate = analysis.sampleRate;
         plan.channels = analysis.channels;
         plan.settings = settings;
+        plan.analysis = {analysis.detector, analysis.aiInferenceFrames};
         plan.events = analysis.events;
         for (auto& event : plan.events) {
             event.mode = mode;

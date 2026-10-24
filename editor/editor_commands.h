@@ -10,6 +10,11 @@ namespace bc {
 namespace EditorCommand {
 
 enum Id : int {
+    kToolRegions = 2500, kToolTimeSelection = 2501,
+    kManualAttenuate = 2502, kManualSilence = 2503, kManualCut = 2504,
+    kManualHalve = 2505, kManualRestore = 2506, kTimeSelectionBounds = 2507,
+    kRegionsInTimeSelection = 2508, kClicksDisable = 2509, kClicksEnable = 2510,
+    kRegionFilter = 2511,
     // Aiuto.
     //
     // 1701 e non 1400: 1400 era gia' occupato da kViewZoomIn, quindi F1 e lo

@@ -31,6 +31,9 @@ struct Detection {
     // -1 = modello non applicato (analisi senza --ai).
     float modelScore = -1.0f;
     float meanScore = 0.0f;
+    std::string classification;
+    std::string reason;
+    float dspScore = 0, aiScore = 0, aiMaxProbability = 0;
 
     int64_t lengthSamples() const { return endSample - startSample; }
     double startSeconds(double sampleRate) const {

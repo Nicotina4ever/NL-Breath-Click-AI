@@ -49,15 +49,17 @@ std::filesystem::path executableDirectory() {
 }
 
 std::string resolveModelPath(const std::string& configured) {
+    if (!configured.empty()) {
+        std::error_code ec;
+        const auto path = std::filesystem::u8path(configured);
+        return std::filesystem::is_regular_file(path, ec) ? path.u8string() : std::string{};
+    }
     std::vector<std::filesystem::path> candidates;
-    if (!configured.empty()) candidates.emplace_back(std::filesystem::u8path(configured));
     const auto exe = executableDirectory();
     candidates.push_back(exe / "models" / "generale" / "respiro-en-dinamico.onnx");
     candidates.push_back(exe / "models" / "generale" / "respiro-en.onnx");
     candidates.push_back(exe / "respiro-en-dinamico.onnx");
     candidates.push_back(exe / "respiro-en.onnx");
-    candidates.push_back(std::filesystem::current_path() / "models" / "generale" / "respiro-en-dinamico.onnx");
-    candidates.push_back(std::filesystem::current_path() / "models" / "generale" / "respiro-en.onnx");
     for (const auto& candidate : candidates) {
         std::error_code ec;
         if (std::filesystem::is_regular_file(candidate, ec)) return candidate.u8string();
@@ -70,7 +72,6 @@ std::string resolveRuntimeDll() {
     const auto exe = executableDirectory();
     std::vector<std::filesystem::path> candidates = {
         exe / "onnxruntime.dll",
-        std::filesystem::current_path() / "onnxruntime.dll",
         exe / "runtime" / "onnxruntime.dll",
     };
     for (const auto& candidate : candidates) {

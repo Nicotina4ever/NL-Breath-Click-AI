@@ -1,48 +1,43 @@
-# Collaudo breve — BreathClick Studio 1.0.0-rc.1
+# Collaudo pratico — BreathClick Studio 1.0.0-rc.2
 
-Le verifiche tecniche automatizzabili sono eseguite dall'agente sul pacchetto.
-Non occorre ricompilare o ripetere CTest. Questo foglio raccoglie le prove che
-richiedono il tuo ambiente e l'ascolto. Usa copie di due take, nessun originale.
+Usa copie di uno spot e cuffie/monitor gia' configurati. Non occorre ricompilare
+o ripetere CTest e verifiche tecniche del motore.
 
-## 10–15 minuti sul tuo ambiente
+1. Estrai la RC2 in una cartella nuova e apri bc_studio.exe e uno spot. Scegli
+   DSP o Fusion e analizza. Il metodo effettivo appare nello stato; un errore
+   del modello deve essere esplicito. Rosso = click, giallo = respiro, ciano =
+   manuale; i colori non indicano label di training.
+2. Con REGIONI usa Ctrl+clic o Shift+clic per un gruppo, oppure SELEZIONE TEMPO
+   -> trascina -> Eventi nell'intervallo. Escludi/R e ascolta. Il filtro Click
+   mostra i click; Escludi tutti i click disattiva gli interventi. Ctrl+Z annulla
+   il gruppo, A reinserisce.
+3. Con SELEZIONE TEMPO trascina anche dove non esistono regioni. Fascia e bordi
+   devono restare visibili dopo rilascio e zoom. Correggi un bordo o usa
+   Confini selezione. Esc cancella solo la selezione.
+4. Prova Attenua selezione (dB/fade) e Silenzia selezione. Confronta Ctrl+1
+   Originale e Ctrl+2 Elaborato: consonanti, code, pause, stereo. La durata
+   resta invariata. Prova Taglia e Dimezza durata e ascolta i raccordi.
+   Ripristina intervallo rimuove gli interventi manuali che lo intersecano;
+   Ctrl+Z/Y annulla/ripristina.
+5. Salva/riapri il progetto e riesegui l'analisi: le eccezioni devono restare.
+   Esporta WAV/MP3, riaprili e ascolta gli stessi punti. Controlla il follow su
+   vista zoomata. Segnala difetti con timecode, modo e impostazioni.
 
-1. Estrai lo ZIP in una cartella nuova e apri `bc_studio.exe`. Registra versione
-   e hash del file `.zip.sha256`, Windows, monitor/DPI e dispositivo audio gia'
-   configurato. Quando disponibile ripeti l'avvio su Windows senza Visual Studio.
-2. Importa un WAV e brevi MP3/FLAC reali. Analizza, scegli una regione e cambia
-   zoom. A DPI 125/150% e tema chiaro/scuro verifica testo, bordi e maniglie.
-   Annota le combinazioni effettivamente provate; non contare quelle assenti.
-3. Apri Impostazioni, muovi rapidamente sensibilita'/soglia e prova Prima/Dopo.
-   Annulla, poi riapri e conferma una modifica. Aggiungi/sposta una regione,
-   escludine un'altra, cambia modo su piu' regioni, usa Ctrl+Z/Ctrl+Y.
-   Salva il progetto, riaprilo e verifica le decisioni. La nuova analisi deve
-   conservare le correzioni; i conflitti devono restare visibili nello stato.
-4. Ascolta Attenua confrontandolo con l'originale: consonanti, finali di parola,
-   pause, rumore di fondo e stereo. Verifica la stessa durata. Prova un raccordo
-   Taglia e uno Dimezza e segnala click, buchi o parole alterate. Con vista zoomata
-   verifica Segui cursore ON/OFF, scroll manuale e ritorno alla testina.
-5. Esporta WAV e MP3, riaprili e ascolta i medesimi punti. Conserva progetto e
-   report. Comunica l'eventuale difetto con file di test locale, timecode,
-   impostazioni e modo; non occorre inviare registrazioni private.
+## Apprendimento: solo label ascoltate
 
-## Profilo personale, quando hai dati verificabili
+Escludi/Includi sono scelte di montaggio. Apprendimento -> Falso positivo
+registra una negativa esplicita, conservata nella sessione anche se il piano
+non la applica. Conferma respiro/mancato registra una positiva. Il riepilogo
+mostra i dati disponibili: non inventare label per raggiungere la soglia.
+Servono almeno 6 positivi e 6 negativi su almeno due registrazioni indipendenti,
+con entrambe le classi sui file separati; copie rinominate non bastano. I tre
+mancati confermati di B da soli non sono sufficienti. Il calibratore non
+modifica Respiro-en e non recupera automaticamente i mancati.
 
-Conferma etichette realmente ascoltate su due registrazioni differenti: almeno
-6 positivi e 6 negativi complessivi, con entrambe le classi sui file separati.
-Le copie rinominate dello stesso take non valgono come due registrazioni.
-Usa Impara dalle correzioni, annota rifiuto o metriche separate miss/falsi
-positivi, prova attivazione/disattivazione e riavvio. Non creare label fittizie
-per raggiungere il minimo. Dati insufficienti devono produrre un rifiuto chiaro.
-Il calibratore filtra le proposte e non recupera automaticamente un respiro
-mancato. Questa prova su voci reali resta necessaria per chiudere AC-12.
+## Esito da annotare
 
-## Esito da registrare
-
-- ZIP/versione/hash:
-- Windows pulito senza Visual Studio: provato / non provato:
-- DPI/tema effettivamente provati:
-- Audio/dispositivo, take e modi provati:
-- Progetto/Undo/follow/ascolto: esito e timecode di eventuali problemi:
-- Profilo personale: dati disponibili, esito, miss e falsi positivi:
-
-Finche' questi punti non sono chiusi, il nome resta **1.0.0-rc.1**.
+Versione/hash, Windows/dispositivo audio, DPI/tema effettivamente provati, modi
+ascoltati e timecode dei problemi. Quando disponibile provare avvio su Windows
+senza Visual Studio e leggibilita' a DPI 125/150% e temi chiaro/scuro. Non
+cambiare configurazioni globali per ripetere test gia' automatizzati. Nessun
+invio di audio privato richiesto. La 1.0 finale attende questo ascolto.

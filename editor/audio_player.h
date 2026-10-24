@@ -58,6 +58,11 @@ public:
     // Volume di ascolto, non incide sull'esportazione.
     void setMonitorGain(float gain) { monitorGain_.store(gain, std::memory_order_relaxed); }
     float monitorGain() const { return monitorGain_.load(std::memory_order_relaxed); }
+    float sampleAt(int64_t frame, int channel = 0) const {
+        std::lock_guard<std::mutex> guard(audioMutex_);
+        const int64_t index = frame * channels_ + channel;
+        return samples_ && index >= 0 && index < static_cast<int64_t>(samples_->size()) ? (*samples_)[static_cast<size_t>(index)] : 0.f;
+    }
 
     const std::string& lastError() const { return lastError_; }
 

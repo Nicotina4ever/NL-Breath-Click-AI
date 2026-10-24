@@ -252,7 +252,7 @@ $startUndo = Seconds (PanelValue $panel 3105)
 $endUndo = Seconds (PanelValue $panel 3106)
 Check 'Undo riporta la regione alla posizione precedente' `
     ([math]::Abs($startUndo - $start1) -lt 0.04 -and [math]::Abs($endUndo - $end1) -lt 0.04) `
-    "prima=$start1 dopo=$startUndo"
+    "prima=$start1 dopo=$startUndo docStart=$([Gui]::SendMessageW($script:hwnd,0x812e,[IntPtr]0,[IntPtr]0)) docEnd=$([Gui]::SendMessageW($script:hwnd,0x812f,[IntPtr]0,[IntPtr]0)) selected=$([Gui]::SendMessageW($script:hwnd,0x8132,[IntPtr]0,[IntPtr]0)) undo=$([Gui]::SendMessageW($script:hwnd,0x8133,[IntPtr]0,[IntPtr]0))"
 Command 1101  # Ctrl+Y / Ripristina
 ClickWave $view (XForSeconds (($start2 + $end2) / 2.0))
 $startRedo = Seconds (PanelValue $panel 3105)

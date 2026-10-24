@@ -162,6 +162,10 @@ bool saveSession(const std::string& path, const SessionData& session,
         << "  \"fade_out_enabled\": " << (session.fade.outEnabled ? "true" : "false") << ",\n"
         << "  \"reduction_db\": " << session.reductionDb << ",\n"
         << "  \"fade_ms\": " << session.fadeMs << ",\n"
+        << "  \"detector\": \"" << escape(session.detector) << "\",\n"
+        << "  \"effective_detector\": \"" << escape(session.analysis.detector) << "\",\n"
+        << "  \"ai_inference_frames\": " << session.analysis.aiFrames << ",\n"
+        << "  \"ai_threshold\": " << session.aiThreshold << ",\n"
         << "  \"master_gain_db\": " << session.masterGainDb << ",\n"
         << "  \"regions\": [\n";
     for (size_t i = 0; i < session.regions.size(); ++i) {
@@ -183,6 +187,11 @@ bool saveSession(const std::string& path, const SessionData& session,
             << ", \"decision_source\": \"" << escape(r.decisionSource) << "\""
             << ", \"classification\": \"" << escape(r.classification) << "\""
             << ", \"training_eligible\": " << (r.trainingEligible ? "true" : "false")
+            << ", \"manual_operation\": " << (r.manualOperation ? "true" : "false")
+            << ", \"reason\": \"" << escape(r.reason) << "\""
+            << ", \"dsp_score\": " << r.dspScore
+            << ", \"ai_score\": " << r.aiScore
+            << ", \"ai_max_probability\": " << r.aiMaxProbability
             << ", \"learning_label\": \"" << escape(r.learningLabel) << "\"}";
         if (i + 1 < session.regions.size()) out << ",";
         out << "\n";
@@ -217,6 +226,8 @@ bool saveSession(const std::string& path, const SessionData& session,
             << ", \"classification\": \"" << escape(event.classification) << "\""
             << ", \"decision_source\": \"" << escape(event.decisionSource) << "\""
             << ", \"training_eligible\": " << (event.trainingEligible ? "true" : "false")
+            << ", \"learning_label\": \"" << escape(event.learningLabel) << "\""
+            << ", \"manual_operation\": " << (event.manualOperation ? "true" : "false")
             << ", \"source\": \"" << escape(event.source) << "\""
             << ", \"reason\": \"" << escape(event.reason) << "\""
             << ", \"dsp_score\": " << event.dspScore
@@ -297,6 +308,17 @@ bool loadSession(const std::string& path, SessionData* output,
     readBool(json, "fade_out_enabled", session->fade.outEnabled);
 
     session->regions.clear();
+    readString(json, "detector", session->detector);
+    readString(json, "effective_detector", session->analysis.detector);
+    if (readNumber(json, "ai_inference_frames", number)) session->analysis.aiFrames = static_cast<int64_t>(number);
+    double aiThreshold = .064;
+    if (readNumber(json, "ai_threshold", aiThreshold) && (aiThreshold < 0 || aiThreshold > 1)) {
+        if (error) *error = "soglia AI non valida"; return false;
+    }
+    session->aiThreshold = static_cast<float>(aiThreshold);
+    if (!session->detector.empty() && session->detector != "dsp" && session->detector != "ai" && session->detector != "fusion") {
+        if (error) *error = "metodo di rilevamento non valido"; return false;
+    }
     for (const std::string& object : objectsInArray(json, "regions")) {
         EditRegion region;
         int kind = 0;
@@ -322,6 +344,11 @@ bool loadSession(const std::string& path, SessionData* output,
         readString(object, "classification", region.classification);
         readBool(object, "training_eligible", region.trainingEligible);
         readString(object, "learning_label", region.learningLabel);
+        readBool(object, "manual_operation", region.manualOperation);
+        readString(object, "reason", region.reason);
+        if (readNumber(object, "dsp_score", value)) region.dspScore = static_cast<float>(value);
+        if (readNumber(object, "ai_score", value)) region.aiScore = static_cast<float>(value);
+        if (readNumber(object, "ai_max_probability", value)) region.aiMaxProbability = static_cast<float>(value);
         session->regions.push_back(region);
     }
     session->events.clear();
@@ -343,6 +370,8 @@ bool loadSession(const std::string& path, SessionData* output,
         if (readNumber(object, "fade_ms", value)) event.fadeMs = value;
         if (readNumber(object, "safety_margin_ms", value)) event.safetyMarginMs = value;
         readString(object, "classification", event.classification);
+        readString(object, "learning_label", event.learningLabel);
+        readBool(object, "manual_operation", event.manualOperation);
         readString(object, "decision_source", event.decisionSource);
         readBool(object, "training_eligible", event.trainingEligible);
         readString(object, "source", event.source);
@@ -376,7 +405,7 @@ bool loadSession(const std::string& path, SessionData* output,
     for (const auto& region : session->regions) {
         if (region.reductionDb > 0 || region.fadeMs < 0 || region.fadeMs > 60000 ||
             region.keepFraction < 0 || region.keepFraction > 1 ||
-            region.safetyMarginMs < 0 || region.safetyMarginMs > 60000 || region.editMode < 0 || region.editMode > 2) {
+            region.safetyMarginMs < 0 || region.safetyMarginMs > 60000 || region.editMode < 0 || region.editMode > 3) {
             if (error) *error = "parametri regione non validi";
             return false;
         }

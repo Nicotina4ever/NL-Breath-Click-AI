@@ -2,6 +2,10 @@
 
 Branch `codex/studio-v1`, base `86f9bda`. Nessun push, REAPER non avviato.
 
+2026-10-24: sviluppo RC2 dal checkpoint `08585f6`; registro corrente in
+`RC2_PROGRESS.md`, missione in `MISSION_RC2.md`. La cronologia RC1 qui sotto
+resta conservata; non ripetere la presa in carico.
+
 ## Baseline e rilevamento locale
 
 Build Release e baseline desktop: 26/26 test in 69,23 s. ZIP originale

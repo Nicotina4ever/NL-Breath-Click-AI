@@ -109,7 +109,14 @@ def main():
             run(CLI, "analyze", base, "--detector", detector, "--json", json_path)
             data = json.load(open(json_path, encoding="utf-8"))
             assert data["detector"] == detector, data["detector"]
+            assert data["ai_inference_frames"] > 0, "ONNX inference not executed"
             print(f"OK {detector}: runtime ONNX caricato, {len(data['events'])} eventi")
+
+        missing = subprocess.run([CLI, "analyze", base, "--detector", "fusion",
+                                  "--model", os.path.join(temp, "missing.onnx")],
+                                 capture_output=True, text=True, timeout=60)
+        assert missing.returncode != 0 and "Respiro-en" in missing.stdout + missing.stderr
+        print("OK Fusion: missing explicit model fails without silent substitution")
 
         assert sha(base) == original_hash
         print("PIPELINE TEST OK")

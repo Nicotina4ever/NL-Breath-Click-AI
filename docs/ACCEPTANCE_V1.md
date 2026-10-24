@@ -1,16 +1,14 @@
 # BreathClick Studio — Acceptance V1
 
-## Stato candidate 1.0.0-rc.1 (2026-10-23)
+## Stato candidate 1.0.0-rc.2 (2026-10-24)
 
-Build da zero dell'archivio sorgente `b100a24`: **29/29 CTest desktop in
-74,88 s**, nessun test saltato. ZIP estratto: **38 file / 33 dipendenze PE**,
-GUI, audio sintetico e codec opzionale verificati. Worker cancellabile/cache,
-calibratore indipendente, impostazioni/motore, persistenza e riconciliazione
-verificati. Evidenze, hash e limiti in `RELEASE_VALIDATION.md` e
-`../STATO_PROGETTO.md`.
-Windows pulito, DPI/tema, follow audio reale, ascolto e profilo su due take reali
-restano aperti. Vedere `COLLAUDO_RC.md`.
-
+RC2: Release e **31/31 CTest desktop in 102,39 s**, nessun test saltato.
+Verifica numerica sulle copie dei due collaudi passata. Funzioni e 14 prove
+richieste mappate in `RC2_ACCEPTANCE.md`; registro in `RC2_PROGRESS.md`.
+Build da archivio sorgente e ZIP RC2 ancora da verificare; non dichiararli
+passati prima degli esiti in `RELEASE_VALIDATION.md`. RC1 conservata.
+Restano ascolto professionale, Windows pulito, DPI/temi e profilo su voci
+indipendenti con label sufficienti. Vedere `COLLAUDO_RC2.md`.
 
 Criteri verificabili per arrivare dalla release candidata **0.2.1-beta** alla
 standalone **1.0**. Questo documento descrive cosa deve essere dimostrato, non
@@ -48,9 +46,9 @@ Legenda stato:
   .\tools\cmake-3.28.6-windows-x86_64\bin\ctest.exe `
     --test-dir build -C Release --output-on-failure
   ```
-- Atteso corrente: **29/29**, con `BC_REQUIRE_RELEASE_TESTS=ON`.
+- Atteso corrente: **31/31**, con `BC_REQUIRE_RELEASE_TESTS=ON`.
 - Non e' accettabile dichiarare verde un test saltato per fixture mancante.
-- Stato: **PASS RC** (29/29 da build nuova, nessun test obbligatorio saltato).
+- Stato: **PASS RC** (31/31 da build nuova, nessun test obbligatorio saltato).
 
 ## AC-03 Pacchetto portatile
 
@@ -63,7 +61,7 @@ Legenda stato:
     -File scripts\package_studio.ps1
   powershell -NoProfile -ExecutionPolicy Bypass `
     -File scripts\verify_release.ps1 `
-    -ZipPath dist\BreathClickStudio_1.0.0-rc.1.zip `
+    -ZipPath dist\BreathClickStudio_1.0.0-rc.2.zip `
     -PythonExecutable "<python.exe>" -RunGuiTests
   ```
 - Stato: **PASS RC** per manifest, dipendenze PE, GUI con/senza LAME, CLI e
@@ -220,7 +218,7 @@ Legenda stato:
 
 La standalone 1.0 non si dichiara finche' non sono soddisfatti tutti:
 
-- [ ] build e tutti i 29 test su macchina Windows pulita (AC-01/AC-02);
+- [ ] build e tutti i 31 test su macchina Windows pulita (AC-01/AC-02);
 - [ ] ZIP estratto verificato con GUI/CLI e WAV/MP3/FLAC reali (AC-03/AC-04);
 - [ ] GUI verificata a DPI 125/150% e tema chiaro/scuro (AC-05);
 - [ ] Undo/Redo e regioni manuali verificati dall'utente su materiale reale
@@ -232,4 +230,4 @@ La standalone 1.0 non si dichiara finche' non sono soddisfatti tutti:
 - [x] nessun test obbligatorio saltato e limiti noti dichiarati per questa RC;
 - [x] nessun push/REAPER/originale modificato (AC-14).
 
-Fino ad allora la designazione corretta e' **release candidata 1.0.0-rc.1**.
+Fino ad allora la designazione corretta e' **release candidata 1.0.0-rc.2**.

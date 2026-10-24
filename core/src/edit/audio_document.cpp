@@ -80,6 +80,7 @@ bool AudioDocument::adopt(AudioBuffer buffer, const std::string& displayName) {
 
     regions_.clear();
     fade_ = FadeSettings{};
+    analysis_ = {};
     masterGainDb_ = 0.0f;
     clearHistory();
     rebuildFrameCount();
@@ -131,6 +132,7 @@ AudioDocument::UndoRecord AudioDocument::captureState(const std::string& label) 
     record.regions = regions_;
     record.corrections = corrections_;
     record.fade = fade_;
+    record.analysis = analysis_;
     record.masterGainDb = masterGainDb_;
     return record;
 }
@@ -245,6 +247,7 @@ bool AudioDocument::applyHistoryStep(std::vector<UndoRecord>& from,
     reverse.regions = regions_;
     reverse.corrections = corrections_;
     reverse.fade = fade_;
+    reverse.analysis = analysis_;
     reverse.masterGainDb = masterGainDb_;
     reverse.steps.reserve(record.steps.size());
 
@@ -259,6 +262,7 @@ bool AudioDocument::applyHistoryStep(std::vector<UndoRecord>& from,
     regions_ = record.regions;
     corrections_ = record.corrections;
     fade_ = record.fade;
+    analysis_ = record.analysis;
     masterGainDb_ = record.masterGainDb;
 
     rebuildFrameCount();
@@ -301,6 +305,7 @@ void AudioDocument::cancelUndoGroup() {
     regions_ = undoGroupBase_.regions;
     corrections_ = undoGroupBase_.corrections;
     fade_ = undoGroupBase_.fade;
+    analysis_ = undoGroupBase_.analysis;
     masterGainDb_ = undoGroupBase_.masterGainDb;
     undoGroupActive_ = false;
     undoGroupChanged_ = false;
@@ -675,11 +680,36 @@ bool AudioDocument::updateRegion(int index, const EditRegion& region, bool userE
 
     // Explicit editing must survive subsequent analysis even when it remains
     // included and originated in the automatic detector.
-    if (userEdit) updated.decisionSource = "user";
+    if (userEdit) { updated.decisionSource = "user"; updated.applied = false; }
 
     regions_[static_cast<size_t>(index)] = updated;
     pushUndo(std::move(record));
     return true;
+}
+
+int AudioDocument::applyManualRange(int64_t start, int64_t end, int mode, float reduction, double fade) {
+    if (!loaded_ || start < 0 || end > frameCount_ || end <= start || mode < 0 || mode > 3 ||
+        !std::isfinite(reduction) || reduction > 0 || !std::isfinite(fade) || fade < 0 || fade > 60000) return -1;
+    EditRegion region;
+    region.startSample = start; region.endSample = end;
+    region.editMode = mode; region.reductionDb = reduction; region.fadeMs = fade;
+    region.manualOperation = true; region.classification = "manual";
+    region.decisionSource = "user"; region.approved = region.enabled = true;
+    return addRegion(region);
+}
+
+int AudioDocument::restoreManualRange(int64_t start, int64_t end) {
+    if (end <= start) return 0;
+    int count = 0;
+    beginUndoGroup("Ripristina interventi manuali");
+    for (int i = static_cast<int>(regions_.size()) - 1; i >= 0; --i) {
+        const auto& region = regions_[i];
+        if (region.manualOperation && region.startSample < end && region.endSample > start) {
+            removeRegion(i); ++count;
+        }
+    }
+    endUndoGroup();
+    return count;
 }
 
 bool AudioDocument::removeRegion(int index) {
@@ -698,6 +728,11 @@ bool AudioDocument::setRegionEnabled(int index, bool enabled) {
     regions_[static_cast<size_t>(index)].enabled = enabled;
     pushUndo(std::move(record));
     return true;
+}
+
+void AudioDocument::markRegionApplied(int index, bool applied) {
+    if (index < 0 || index >= static_cast<int>(regions_.size())) return;
+    regions_[static_cast<size_t>(index)].applied = applied;
 }
 
 void AudioDocument::clearRegions() {
@@ -825,6 +860,11 @@ AudioDocument::ReconcileResult AudioDocument::reconcileRegions(
                 // dell'utente (modo/margine/fade) ma aggiorna lo score.
                 EditRegion updated = region;
                 updated.score = detections[matches.front()].peakScore;
+                updated.classification = detections[matches.front()].classification;
+                updated.reason = detections[matches.front()].reason;
+                updated.dspScore = detections[matches.front()].dspScore;
+                updated.aiScore = detections[matches.front()].aiScore;
+                updated.aiMaxProbability = detections[matches.front()].aiMaxProbability;
                 next.push_back(updated);
                 ++result.kept;
             }
@@ -855,7 +895,11 @@ AudioDocument::ReconcileResult AudioDocument::reconcileRegions(
         region.score = detection.peakScore;
         region.fromDetection = true;
         region.decisionSource = "automatic";
-        region.classification = detection.kind == DetectionKind::Breath ? "dsp" : "dsp";
+        region.classification = detection.classification.empty() ? "dsp" : detection.classification;
+        region.reason = detection.reason;
+        region.dspScore = detection.dspScore;
+        region.aiScore = detection.aiScore;
+        region.aiMaxProbability = detection.aiMaxProbability;
         region.trainingEligible = false;
         region.editMode = 0;
         region.fadeMs = settings.attackMs;

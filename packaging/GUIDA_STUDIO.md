@@ -1,4 +1,4 @@
-# Guida operativa — BreathClick Studio 1.0.0-rc.1
+# Guida operativa — BreathClick Studio 1.0.0-rc.2
 
 Questa guida descrive la versione consegnata. Non copre REAPER, training o
 strumenti di sviluppo. Il WAV originale non viene mai modificato.
@@ -30,6 +30,28 @@ non serve approvarli uno per uno. Le proposte automatiche **non sono**
 etichette di training (`training_eligible = false`).
 
 ## 3. Correggere le eccezioni
+
+Scegli **REGIONI** per gli eventi o **SELEZIONE TEMPO** per trascinare ovunque.
+Con lo strumento temporale la fascia resta visibile dopo il rilascio: i bordi
+sono trascinabili e **Confini selezione...** permette la correzione numerica.
+Esc cancella la selezione senza modificare l'audio. Pulsanti e menu contestuale:
+Attenua (dB/fade), Silenzia, Taglia, Dimezza durata, Ripristina. Gli interventi
+sono nel piano, annullabili e salvati nel progetto; la waveform resta sulla
+timeline originale. Attenua/Silenzia mantengono la durata; Taglia/Dimezza la
+ricompattano e usano la TimeMap per il playback.
+
+Per molti eventi usa Shift+clic, oppure seleziona un intervallo e premi
+**Eventi nell'intervallo**. Includi/Escludi e Undo agiscono sul gruppo. Il filtro
+cambia solo la vista: respiri, click, manuali, automatici, esclusi, incerti.
+Per disattivare i click usa **Escludi tutti i click**; il menu Regione offre
+anche **Reincludi tutti i click**. L'indicatore di possibile parlato segnala
+proposte da verificare, non label confermate.
+
+Giallo = respiro, rosso = click, ciano = manuale, grigio = escluso, blu/viola =
+selezione. Originale (Ctrl+1) usa il sorgente; Elaborato (Ctrl+2) genera il piano
+corrente se necessario. Le modifiche invalidano l'anteprima. Le attenuazioni
+sovrapposte non si sommano. Conflitti fra interventi di timeline sono segnalati
+prima dell'export: correggere o ripristinare uno degli interventi.
 
 La forma d'onda risponde al mouse:
 
@@ -188,7 +210,7 @@ normale del programma non richiede Python.
 - Ogni file riceve `*_breathclick.wav`, `.edit.json` e `.plan.json`; nella
   cartella compare `breathclick_export_report.json`.
 
-I file senza eventi inclusi vengono saltati e riportati nel manifest.
+Un file senza eventi inclusi puo' essere esportato invariato; il report indica zero interventi.
 
 ## 8. Salvataggio, riapertura e recupero
 

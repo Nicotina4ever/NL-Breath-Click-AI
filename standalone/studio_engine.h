@@ -36,7 +36,7 @@ struct Settings {
     std::string detector = "dsp";
 };
 
-enum class EditMode { Attenuate = 0, Cut = 1, Halve = 2 };
+enum class EditMode { Attenuate = 0, Cut = 1, Halve = 2, Silence = 3 };
 
 const char* editModeName(EditMode mode);
 bool editModeFromName(const std::string& name, EditMode* mode);
@@ -70,7 +70,12 @@ struct Event {
     float dspScore = 0.0f;
     float aiScore = 0.0f;
     float aiMaxProbability = 0.0f;
+    std::string learningLabel;
+    bool manualOperation = false;
 };
+
+Event eventFromRegion(const EditRegion& region);
+Detection detectionFromEvent(const Event& event);
 
 struct TimelineMarker {
     int64_t timeSample = 0;
@@ -145,6 +150,7 @@ struct EditPlan {
     int sampleRate = 0;
     int channels = 0;
     Settings settings;
+    AnalysisProvenance analysis;
     float masterGainDb = 0;
     FadeSettings fade;
     std::vector<Event> events;
@@ -172,6 +178,7 @@ struct Analysis {
     int64_t frames = 0;
     double durationSeconds = 0.0;
     std::string detector;
+    int64_t aiInferenceFrames = 0;
     std::vector<Event> events;
     std::vector<Event> excludedEvents;
 };
