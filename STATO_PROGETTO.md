@@ -1,3 +1,31 @@
+# NL Breath Click Studio — documentazione pubblica, 25 ottobre 2026
+
+Pubblicato su main il commit di sola documentazione **70f016b3d16416ab9a50beb037bffe72051c5c54**,
+figlio del precedente main pubblico 86a0f25. Il ramo privato resta
+**codex/breath-mouth-rc3**; nessun sorgente RC3 promosso su main.
+
+- README italiano/inglese con download diretti, scelta fra prodotti indipendenti,
+  avvio rapido, licenza e assistenza. Guide pratiche standalone e REAPER/ReaPack;
+  indice sviluppatori separato. Distinzione esplicita RC2/esperimenti click e
+  Windows/applicazioni macOS-Linux non ancora disponibili.
+- Note RC2 per utilizzatori unificate; dettagli tecnici conservati in
+  docs/development/RC2_CHANGELOG.md. Istruzioni locali RC3 trasferite dalla
+  guida pubblica a docs/RELEASE_1.0.0-rc.3.md, senza pubblicare quel file.
+- About, homepage verso il download RC2 e topic aggiornati tramite API.
+  Modificato soltanto il corpo della release esistente: tag, commit sorgente,
+  stato prerelease e sette asset (ID, dimensioni e digest) invariati.
+- Verifiche documentali: diff --check; 45 collegamenti interni senza errori;
+  UTF-8; controllo albero/storia pubblica senza segnalazioni; confronto byte dei
+  README pubblicati e GET anonime 200 su repository e release con testi nuovi.
+  Rapporti locali in build/docs_publication/. Nessuna build o suite audio/GUI
+  ripetuta: il compito riguarda solo documentazione, senza modifiche al motore.
+- Checkpoint locale: docs: publish bilingual presentation and practical user guides
+  (questo commit). Checkpoint motore precedente 37619a8 conservato.
+
+Prossima azione sul motore: ascolto umano della RC3 sperimentale gia' pronta,
+poi eventuali correzioni; nessuna nuova release RC3 pubblicata. Per riprendere
+il lavoro tecnico usare il registro sottostante, senza rifare l'audit.
+
 # NL Breath Click Studio — Breath & Mouth Engine, 25 ottobre 2026
 
 ## RC3 sperimentale locale pronta per ascolto
