@@ -216,7 +216,8 @@ La 1.0 Windows non si dichiara finche' non sono soddisfatti tutti:
 - [x] originali e installazione professionale preservati (AC-14);
 - [ ] respiri/click indipendenti, riparazione utile e voce preservata su
       registrazioni reali con conferma d'ascolto dell'utente (AC-17);
-- [ ] pacchetti Windows standalone/REAPER indipendenti collaudati (AC-18).
+- [x] pacchetti Windows standalone/REAPER indipendenti collaudati in cartelle
+      isolate sul banco Windows esistente (AC-18); macchina pulita ancora AC-01/03.
 
 Fino ad allora: RC2 pubblicata, RC3 sperimentale locale. Nessuna stabile
 o indicazione Latest soltanto per modificare la presentazione GitHub.

@@ -49,7 +49,7 @@ local function run()
     X.undo(false);test(not X.state(item).result,'One Undo restores original click/source')
     X.undo(true);test(X.state(item).result~=nil,'One Redo restores repaired source')
     if BCS_TEST_BOUNDS_DIALOG then
-        _G.BCS_PANEL_NO_RUN=true;local UI=dofile(here..'/../BreathClickStudio.lua');_G.BCS_PANEL_NO_RUN=nil
+        _G.BCS_PANEL_NO_RUN=true;local UI=dofile(package..'/BreathClickStudio.lua');_G.BCS_PANEL_NO_RUN=nil
         UI.selected={[index]=true};local event=X.state(item).plan.events[index]
         assert(J.write(root..'/bounds_request.json',{title='Bordi evento - coordinate originali in secondi',first=event.start,last=event['end'],sample_rate=48000}))
         UI.action('Bordi...') -- Actual REAPER modal; the owned driver confirms its defaults.

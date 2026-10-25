@@ -81,9 +81,11 @@ def main():
             frames=48000;impulse=16800
             clean=[int(2400*math.sin(2*math.pi*223*i/48000)) for i in range(frames)]
             samples=clean.copy();samples[impulse]+=18000
-            with wave.open(str(click_source),'wb') as wav:
-                wav.setnchannels(1);wav.setsampwidth(2);wav.setframerate(48000)
-                wav.writeframes(struct.pack('<'+'h'*frames,*samples))
+            # Float reference keeps the exact residual identity separate from
+            # PCM16 export quantization (already covered by the codec suite).
+            pcm=struct.pack('<'+'f'*frames,*(s/32768 for s in samples))
+            click_source.write_bytes(b'RIFF'+struct.pack('<I',36+len(pcm))+b'WAVEfmt '+
+                struct.pack('<IHHIIHH',16,3,1,48000,48000*4,4,32)+b'data'+struct.pack('<I',len(pcm))+pcm)
             click_sha=hashlib.sha256(click_source.read_bytes()).hexdigest()
             detected={}
             for mode,breaths,clicks in [('breaths',1,0),('clicks',0,1),('both',1,1)]:
@@ -103,9 +105,13 @@ def main():
             call('difference',click_source,'--plan',plan_path,'--out-dir',target)
             def read_float(path):
                 raw=path.read_bytes();pos=12
+                fmt=None
                 while pos+8<=len(raw):
                     tag,size=struct.unpack_from('<4sI',raw,pos)
-                    if tag==b'data':return struct.unpack_from('<'+'f'*(size//4),raw,pos+8)
+                    if tag==b'fmt ':fmt=struct.unpack_from('<HHIIHH',raw,pos+8)
+                    if tag==b'data':
+                        assert fmt and fmt[0]==3 and fmt[1]==1 and fmt[5]==32,'Expected mono float reference output'
+                        return struct.unpack_from('<'+'f'*(size//4),raw,pos+8)
                     pos+=8+size+(size&1)
                 raise AssertionError('Missing rendered PCM')
             edited=read_float(target/'voice_impulse_edit.wav')

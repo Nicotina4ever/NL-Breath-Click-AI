@@ -2,7 +2,8 @@
 [CmdletBinding()]
 param([string]$ReaperExecutable='',
       [string]$WorkRoot='', [string]$Script='', [switch]$KeepOpen, [int]$TimeoutSeconds=240,
-      [string]$TestProject='', [switch]$RunGuiInputTests,[string]$PackageDirectory='',[switch]$CloseReaPackReports,[switch]$RunBoundsDialogTest)
+      [string]$TestProject='', [switch]$RunGuiInputTests,[string]$PackageDirectory='',[switch]$CloseReaPackReports,[switch]$RunBoundsDialogTest,
+      [string]$AudioFixture='')
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'portable_host.ps1')
 $repo=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -114,6 +115,11 @@ if($PackageDirectory) {
     $PackageDirectory=(Resolve-Path -LiteralPath $PackageDirectory).Path
     if(-not $PackageDirectory.StartsWith($buildRoot,[StringComparison]::OrdinalIgnoreCase)){throw 'Only isolated build-local package tests are allowed'}
     $code+="BCS_TEST_PACKAGE_DIR = $(ConvertTo-LuaLiteral $PackageDirectory.Replace('\','/'))`n"
+}
+if($AudioFixture) {
+    $AudioFixture=(Resolve-Path -LiteralPath $AudioFixture).Path
+    if(-not $AudioFixture.StartsWith($buildRoot,[StringComparison]::OrdinalIgnoreCase)){throw 'Audio fixture must be an isolated build-local copy'}
+    $code+="BCS_TEST_AUDIO = $(ConvertTo-LuaLiteral $AudioFixture.Replace('\','/'))"+[char]10
 }
 if($TestProject) {
     $TestProject=(Resolve-Path -LiteralPath $TestProject).Path

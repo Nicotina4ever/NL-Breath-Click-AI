@@ -87,6 +87,13 @@ impulso riparato e il residuo con la CLI estratta di ciascun prodotto.
 `mouth_click.lua -PackageDirectory` tramite il runner usa e controlla il
 backend del pacchetto, senza ricadere sul motore di sviluppo.
 
+`voice_trial.lua` esegue anche importazione, intervento singolo, A/B/residuo,
+Undo/Redo e riapertura in REAPER su una copia vocale reale. Il runner accetta
+`-AudioFixture <copia-sotto-build>` e `-PackageDirectory <ZIP-estratto-sotto-build>`.
+Questo test richiede una copia con una proposta impulsiva breve; non attribuisce
+etichette umane ne' conferma che l'impulso sia saliva anziche' mouse/tastiera.
+I progetti e i report restano privati sotto build.
+
 Comandi di build, suite e pacchetto in BUILDING.md. Conservare i report
 locali delle esecuzioni. Lo ZIP va verificato estratto con ambiente e
 temporanei isolati: questa prova non equivale a Windows pulito.

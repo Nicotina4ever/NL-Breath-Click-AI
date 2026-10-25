@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MPL-2.0
+﻿# SPDX-License-Identifier: MPL-2.0
 # ============================================================================
 #  detection_settings_test.ps1 — verifica GUI reale delle impostazioni.
 #
@@ -7,6 +7,7 @@
 #  non toccare le impostazioni reali dell'utente.
 # ============================================================================
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'test_window.ps1')
 Add-Type @"
 using System;
 using System.Text;
@@ -65,13 +66,13 @@ function StartStudio() {
         Start-Sleep -Milliseconds 200
         $proc.Refresh()
         if ($proc.HasExited) { throw "studio terminato ($($proc.ExitCode))" }
-        if ($proc.MainWindowHandle -ne [IntPtr]::Zero) { return $proc }
+        if (([BcTestWindow]::Find($proc.Id)) -ne [IntPtr]::Zero) { return $proc }
     }
     throw 'finestra studio non comparsa'
 }
 function OpenSettings($proc) {
     $script:foundSettings = [IntPtr]::Zero
-    [void][DsGui]::PostMessageW($proc.MainWindowHandle, 0x0111, [IntPtr]1201, [IntPtr]0)
+    [void][DsGui]::PostMessageW(([BcTestWindow]::Find($proc.Id)), 0x0111, [IntPtr]1201, [IntPtr]0)
     for ($i = 0; $i -lt 30; $i++) {
         Start-Sleep -Milliseconds 200
         $dialog = FindDialog $proc.Id
@@ -148,9 +149,9 @@ try {
         $saved = if ($match.Success) { [double]::Parse($match.Groups[1].Value, [Globalization.CultureInfo]::InvariantCulture) } else { -1 }
         Check ([math]::Abs($saved - 0.35) -lt 0.001) "soglia salvata ($saved)"
     }
-    $regionsAfterSettings = [int][DsGui]::SendMessageW($studioProcess.MainWindowHandle, 0x812D, [IntPtr]0, [IntPtr]0)
+    $regionsAfterSettings = [int][DsGui]::SendMessageW(([BcTestWindow]::Find($studioProcess.Id)), 0x812D, [IntPtr]0, [IntPtr]0)
     Check ($regionsAfterSettings -eq 0) 'anteprima e OK non modificano il progetto'
-    [void][DsGui]::PostMessageW($studioProcess.MainWindowHandle, 0x0010, [IntPtr]0, [IntPtr]0)
+    [void][DsGui]::PostMessageW(([BcTestWindow]::Find($studioProcess.Id)), 0x0010, [IntPtr]0, [IntPtr]0)
     Start-Sleep -Milliseconds 700
     if (-not $studioProcess.HasExited) { Stop-Process -Id $studioProcess.Id -Force }
 
@@ -175,27 +176,27 @@ try {
         $saved = if ($match.Success) { [double]::Parse($match.Groups[1].Value, [Globalization.CultureInfo]::InvariantCulture) } else { -1 }
         Check ([math]::Abs($saved - 0.35) -lt 0.001) 'Annulla non ha modificato il file'
     }
-    [void][DsGui]::SendMessageW($studioProcess.MainWindowHandle,0x111,[IntPtr]1200,[IntPtr]0)
-    $regionCount=[int][DsGui]::SendMessageW($studioProcess.MainWindowHandle,0x812d,[IntPtr]0,[IntPtr]0)
+    [void][DsGui]::SendMessageW(([BcTestWindow]::Find($studioProcess.Id)),0x111,[IntPtr]1200,[IntPtr]0)
+    $regionCount=[int][DsGui]::SendMessageW(([BcTestWindow]::Find($studioProcess.Id)),0x812d,[IntPtr]0,[IntPtr]0)
     Check ($regionCount -gt 0) 'click-only GUI analysis produces candidates'
     for($r=0;$r -lt $regionCount;$r++) {
-        Check (([int][DsGui]::SendMessageW($studioProcess.MainWindowHandle,0x8145,[IntPtr]$r,[IntPtr]0)) -eq 1) 'actual GUI analysis includes only click categories'
+        Check (([int][DsGui]::SendMessageW(([BcTestWindow]::Find($studioProcess.Id)),0x8145,[IntPtr]$r,[IntPtr]0)) -eq 1) 'actual GUI analysis includes only click categories'
     }
     foreach($mode in @('breaths','both')) {
         # Fresh proposals remove prior detections; human decisions are tested in
         # the RC2 workflow regression and are intentionally not erased here.
-        [void][DsGui]::SendMessageW($studioProcess.MainWindowHandle,0x111,[IntPtr]1202,[IntPtr]0)
+        [void][DsGui]::SendMessageW(([BcTestWindow]::Find($studioProcess.Id)),0x111,[IntPtr]1202,[IntPtr]0)
         $dialog=OpenSettings $studioProcess
         [void][DsGui]::SendMessageW([DsGui]::GetDlgItem($dialog,3060),0xf1,[IntPtr]1,[IntPtr]0)
         $clickFlag=if($mode -eq 'both'){1}else{0}
         [void][DsGui]::SendMessageW([DsGui]::GetDlgItem($dialog,3061),0xf1,[IntPtr]$clickFlag,[IntPtr]0)
         [void][DsGui]::PostMessageW($dialog,0x111,[IntPtr]3008,[IntPtr]0)
         Start-Sleep -Milliseconds 400
-        [void][DsGui]::SendMessageW($studioProcess.MainWindowHandle,0x111,[IntPtr]1200,[IntPtr]0)
-        $count=[int][DsGui]::SendMessageW($studioProcess.MainWindowHandle,0x812d,[IntPtr]0,[IntPtr]0)
+        [void][DsGui]::SendMessageW(([BcTestWindow]::Find($studioProcess.Id)),0x111,[IntPtr]1200,[IntPtr]0)
+        $count=[int][DsGui]::SendMessageW(([BcTestWindow]::Find($studioProcess.Id)),0x812d,[IntPtr]0,[IntPtr]0)
         $nb=0;$nc=0
         for($r=0;$r -lt $count;$r++) {
-            $kind=[int][DsGui]::SendMessageW($studioProcess.MainWindowHandle,0x8145,[IntPtr]$r,[IntPtr]0)
+            $kind=[int][DsGui]::SendMessageW(([BcTestWindow]::Find($studioProcess.Id)),0x8145,[IntPtr]$r,[IntPtr]0)
             if($kind -eq 0){$nb++}else{$nc++}
         }
         Check ($nb -gt 0 -and (($mode -eq 'both' -and $nc -gt 0) -or ($mode -eq 'breaths' -and $nc -eq 0))) "actual standalone analysis $mode : breaths=$nb clicks=$nc"

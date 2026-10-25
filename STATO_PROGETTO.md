@@ -5,6 +5,55 @@ con qualita' confermata su voce reale. Nessuna stabile/tag/release RC3 da
 pubblicare ora; RC2 e indice ReaPack pubblico invariati. Ramo
 **codex/breath-mouth-rc3**, checkpoint precedente f2e8063.
 
+## Consegna locale RC3 completata
+
+Binari e due ZIP dal checkpoint **c9ff5492af4d737eaa4ec28c2df9d00421a5a3c0**.
+Le successive correzioni riguardano solo harness/verificatori e documentazione,
+senza modifiche ai sorgenti del motore o agli script REAPER distribuiti.
+
+- ZIP in **dist/rc3/**, indipendenti; SHA-256:
+  - Standalone: **66c3367aa91dd0f06dfebb9f3bbfea6d8e0aebc456815912053528220fce2e00**.
+  - REAPER Beta: **24c2598c8931a48938af821e0b1de04b9e246d16bf1c54df5d2f32728581da51**.
+  I sette artefatti locali RC2 sono byte-identici al prima. Nessun push,
+  tag, release o aggiornamento ReaPack effettuati in questa missione.
+- Build Release con provenienza c9ff549; **37/37 CTest, 115,97 s**, nessun
+  salto: build/rc3/ctest_trial_final.log. Pacchetto estratto: sette suite GUI,
+  111 file/33 dipendenze PE, WAV/MP3/FLAC e codec opzionale PASS in
+  verify_standalone_trial_final.log. Installazioni indipendenti: PASS in
+  install_trial_result.json, inclusi tre modi, residuo, Fusion, integrita',
+  aggiornamenti idempotenti e rifiuto di SHA errato/file utente estranei.
+- REAPER reale, stessa portable e stesso **PID 10760**: **103 controlli editing**,
+  **26 click/dialogo Bordi** e **28 su copia di voce reale**. Run rispettivi:
+  build/reaper_sandbox/runs/rc3_package_{direct,mouth,voice}_trial.
+  Ogni run usa il backend estratto da ZIP REAPER. Countdown reale 9,094 s,
+  una pressione normale su Still Evaluating abilitato; poi riuso senza attesa.
+- Audio nativo sintetico/TimeMap PASS; residuo click errore **0.0**, PCM
+  intatto quando Auto rinuncia. Voce reale: **12 confronti** (sei estratti per
+  ciascun pacchetto) identici all'anteprima, e REAPER identico sul tratto
+  provato: nove campioni modificati, residuo errore **0.0**, tre originali
+  con SHA immutati. Rapporti real_voice_package_result.json e private_voice_trial/.
+  Nessuna etichetta umana o conclusione di qualita' percettiva da questi numeri.
+- Avvio e riuso launcher REAPER verificati nello stesso PID: launcher_trial_*.log.
+  **editor/Ascolta_RC3.cmd** apre il confronto locale; **editor/Prova_RC3.cmd**
+  e **reaper/Prova_RC3.cmd** restano gli avvii delle applicazioni sperimentali.
+
+Regressioni del banco risolte durante la consegna: esteso il riconoscimento
+PID+classe a TUTTI i test che usavano MainWindowHandle, anche impostazioni,
+performance e workflow RC2. Un test distribuzione interpretava PCM16 come
+float: riferimento click separato in Float32 con controllo esplicito del fmt;
+non era un errore del motore. Un processo del primo test fallito bloccava il
+link dell'EXE: chiusa soltanto quella finestra sintetica posseduta dal test,
+poi rebuild riuscita. Nessun intervento su istanze professionali o originali.
+
+**Prossima azione:** ascolto dell'utente da editor/Ascolta_RC3.cmd, distinguendo
+saliva da mouse/tastiera. Indicare pochi punti in cui il click resta oppure
+la voce viene alterata; usarli per miglioramenti DSP misurabili senza farli
+diventare automaticamente training. AC-17 resta parziale: gli schiocchi
+sovrapposti al parlato NON sono ancora dichiarati risolti. Windows pulito,
+DPI 125/150% e catene FX professionali restano da collaudare prima della 1.0.
+
+## Preparazione del checkpoint c9ff549
+
 - Aggiornati AC-17/18 e uscita 1.0: click, tutela della voce e due installazioni
   indipendenti. macOS/Linux e denoise non bloccano la 1.0 Windows.
 - Pacchetti locali RC3 predisposti con istruzioni d'ascolto e descrizioni
@@ -25,9 +74,7 @@ pubblicare ora; RC2 e indice ReaPack pubblico invariati. Ramo
 - Nuovo strumento riproducibile scripts/prepare_voice_trial.py: legge gli
   input senza modificarli, output solo sotto build, niente upload.
 
-Prossima azione: timbrare questo checkpoint nei binari, confezionare i due
-ZIP RC3 e collaudare estratti/GUI/REAPER nella stessa portable. Poi ascolto
-dell'utente su schiocchi naturali e voce prima di qualsiasi stabile.
+Preparazione sopra completata dalla consegna locale registrata all'inizio.
 
 # NL Breath Click Studio — documentazione pubblica, 25 ottobre 2026
 

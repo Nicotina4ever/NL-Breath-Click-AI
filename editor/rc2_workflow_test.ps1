@@ -1,6 +1,7 @@
-# SPDX-License-Identifier: MPL-2.0
+﻿# SPDX-License-Identifier: MPL-2.0
 # Real Win32 controls, mouse capture, painted pixels and persisted editor state.
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'test_window.ps1')
 Add-Type -ReferencedAssemblies System.Drawing @"
 using System;
 using System.Drawing;
@@ -145,7 +146,7 @@ function Closed($dialog) {
 $proc=Start-Process -WindowStyle Normal -FilePath (Join-Path $bin 'bc_studio.exe') -ArgumentList @('--session',"`"$session`"") -PassThru
 try {
  $script:h=[IntPtr]::Zero
- for($i=0;$i -lt 60;$i++) { Start-Sleep -Milliseconds 100; $proc.Refresh(); if($proc.HasExited){throw 'GUI exited'}; if($proc.MainWindowHandle -ne 0){$script:h=$proc.MainWindowHandle;break} }
+ for($i=0;$i -lt 60;$i++) { Start-Sleep -Milliseconds 100; $proc.Refresh(); if($proc.HasExited){throw 'GUI exited'}; if(([BcTestWindow]::Find($proc.Id)) -ne 0){$script:h=([BcTestWindow]::Find($proc.Id));break} }
  Check ($script:h -ne 0) 'main window'
  $script:view=[Rc2Gui]::GetDlgItem($script:h,2000)
  $panel=[Rc2Gui]::GetDlgItem($script:h,3201)
@@ -344,8 +345,8 @@ try {
  finally { $env:TEMP=$savedTemp; $env:TMP=$savedTmp }
  $primaryHandle=$script:h
  try {
-   for($i=0;$i -lt 60;$i++) { Start-Sleep -Milliseconds 100; $fusionProc.Refresh(); if($fusionProc.MainWindowHandle -ne 0){break} }
-   $script:h=$fusionProc.MainWindowHandle
+   for($i=0;$i -lt 60;$i++) { Start-Sleep -Milliseconds 100; $fusionProc.Refresh(); if(([BcTestWindow]::Find($fusionProc.Id)) -ne 0){break} }
+   $script:h=([BcTestWindow]::Find($fusionProc.Id))
    Check ($script:h -ne 0) 'fresh Fusion fixture opened'
    Cmd 1207; Cmd 1200
    Start-Sleep -Seconds 11
