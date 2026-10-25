@@ -293,7 +293,7 @@ function UI.open(title,development)
         if ok and keep then reaper.defer(frame)
         elseif not ok then X.cancel(); reaper.ShowMessageBox(tostring(keep),'NL Breath Click Studio',0) end
     end
-    frame()
+    reaper.defer(frame) -- Let the native gfx window finish initialization first.
 end
 if _G.BCS_PANEL_NO_RUN then return UI end
 UI.open()

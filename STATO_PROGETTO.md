@@ -3,8 +3,8 @@
 ## RC3 sperimentale locale pronta per ascolto
 
 Branch **codex/breath-mouth-rc3**, da codex/reaper-integration c94ab1c.
-Checkpoint motore **f3cfb1a**; questo checkpoint corregge inoltro all'host,
-Bordi REAPER e dialogo standalone. Non pubblicare la storia Git privata.
+Checkpoint motore **f3cfb1a**, confini/modalita' **be256c2**; questo checkpoint
+conclude il launcher e l'inoltro nativo al singolo host. Non pubblicare la storia Git privata.
 **Nessuna release/tag/binario RC3 pubblicati.** RC2/tag/7 asset immutati:
 verifica reale API + due ZIP anonime in build/rc3/release_public_verification.json.
 
@@ -16,13 +16,14 @@ Auto verifica previsione sui campioni adiacenti e accordo bidirezionale; rinunci
 con report esplicito se rischiosa. Le alternative forzate richiedono ascolto.
 
 Verifiche concluse, senza test obbligatori saltati:
-- Release, diff --check, **37/37 CTest, 116,54 s**:
-  build/rc3/ctest_verified.log. GUI reale: tre modalita', edit, residuo,
+- Release, diff --check, **37/37 CTest, 116,97 s**:
+  build/rc3/ctest_delivery_final.log. GUI reale: tre modalita', edit, residuo,
   preview/export, Undo, salvataggio e confini a precisione di campione.
 - REAPER **102 controlli editing**, **25 click/dialogo nativo**, **20 fasi
-  mouse/tastiera**, sul medesimo **PID 37712** della singola portable.
-  Run rc3_host_direct, rc3_bounds_verified, rc3_host_gui_ready sotto
-  build/reaper_sandbox/runs. Audio TimeMap conservato delta **0.0**;
+  mouse/tastiera**. Ultimi 102 + 25 sul medesimo **PID 35260** della singola
+  portable: run rc3_native_direct_verified e rc3_native_mouth_verified. Le 20
+  fasi input erano gia' PASS in rc3_host_gui_ready sul precedente PID 37712.
+  Tutti sotto build/reaper_sandbox/runs. Audio TimeMap conservato delta **0.0**;
   residuo esatto, Attenua esatta e PCM originale bit-identico quando Auto rinuncia.
 - Countdown reale precedentemente osservato: **9,39 s**, una normale pressione
   su Still Evaluating abilitato. Ultimi run gia' pronti: nessun dialogo presente.
@@ -41,9 +42,15 @@ Verifiche concluse, senza test obbligatori saltati:
 Problemi intermedi risolti, da non occultare/ripetere:
 - -nonewinst ha creato un secondo processo; il vecchio runner verificava il PID
   precedente. I vecchi run sono superati dai tre run vincolati al PID sopra.
-  I due host di test sono stati chiusi normalmente, salvando il progetto di prova
-  modificato nel suo percorso esistente. Ora portable_host.lua/.ps1 inoltrano
-  richieste a un HWND/PID verificato, senza avviare un processo di ripiego.
+  Gli host di test precedenti sono stati chiusi normalmente, salvando il
+  progetto sintetico modificato nel suo percorso esistente. Il controller finale
+  registra portable_dispatch.lua come azione nativa: WM_COMMAND sul preciso
+  HWND/PID, richieste consumate una sola volta, nessun polling permanente o
+  processo di ripiego. Protocollo 2, azione 53015, riuso finale PASS.
+- Il writer JSON immutabile rifiutava host.json/ready.json gia' presenti:
+  questi soli stati rigenerabili vengono ricreati; progetti/audio restano
+  protetti. Corretto anche il binding null di File.Replace in PowerShell e
+  differito il primo frame gfx per completare l'inizializzazione nativa.
 - Un tentativo GUI e' stato differito per puntatore occupato; dopo la risposta
   dell'utente Mouse libero, ripetizione reale 20/20 PASS.
 - Parser Bordi REAPER: due campi venivano letti come tre. Standalone: il dialogo
@@ -53,9 +60,10 @@ Problemi intermedi risolti, da non occultare/ripetere:
   fixture/test e decisioni editoriali non diventano dati umani di training.
 
 Prova: **editor/Prova_RC3.cmd** (preferenze isolate) e **reaper/Prova_RC3.cmd**
-(stessa portable, sorgente RC3, progetto separato). Il secondo avvio riusa il
-pannello. Nessun audio privato, copia portable o backup massivo creato.
-Dopo il commit stampare BC_SOURCE_COMMIT con HEAD e ricontrollare capabilities.
+(stessa portable, sorgente RC3, progetto separato). Apertura stabile e secondo avvio che riusa il pannello verificati
+con il controller definitivo (build/rc3/launcher_final*.log). Nessun audio privato, copia portable o backup massivo creato.
+Provenienza dei binari in build/rc3/capabilities.json; metadato del checkpoint
+aggiornato e verificato prima della consegna.
 Prossima azione: ascolto dell'utente su copie di schiocchi naturali nel parlato,
 con Originale/Elaborato/Solo rimosso e confronto dei metodi, prima di una release.
 Non ripetere audit RC2 o test gia' passati senza una regressione concreta.

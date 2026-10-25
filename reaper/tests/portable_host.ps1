@@ -7,7 +7,10 @@ using System;using System.Text;using System.Runtime.InteropServices;
 public class BcsHostIdentity {
  [DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr h,out uint p);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetClassName(IntPtr h,StringBuilder b,int n);
+ [DllImport("user32.dll")]static extern bool PostMessage(IntPtr h,uint m,IntPtr w,IntPtr l);
  public static bool Matches(long window,int process){uint p;GetWindowThreadProcessId((IntPtr)window,out p);var b=new StringBuilder(128);GetClassName((IntPtr)window,b,128);return p==process&&b.ToString()=="REAPERwnd";}
+ public static bool Dispatch(long window,int process,int action){return action>0&&action<65536&&Matches(window,process)&&PostMessage((IntPtr)window,0x111,(IntPtr)action,IntPtr.Zero);}
+ public static void ReplacePointer(string pending,string path){if(System.IO.File.Exists(path))System.IO.File.Replace(pending,path,null);else System.IO.File.Move(pending,path);}
 }
 '@
 }
@@ -34,7 +37,7 @@ function Send-BcsHostScript([int]$OwnedProcessId,[string]$Sandbox,[string]$Scrip
             if($hostInfo){
                 $token=[regex]::Match([string]$hostInfo.main_window,'(?:0x)?([0-9a-fA-F]{8,16})')
                 $resource=[IO.Path]::GetFullPath([string]$hostInfo.resource)
-                if($hostInfo.protocol -eq 1 -and $resource -eq (Join-Path $Sandbox 'portable') -and $token.Success -and
+                if($hostInfo.protocol -eq 2 -and $resource -eq (Join-Path $Sandbox 'portable') -and $token.Success -and
                    [BcsHostIdentity]::Matches([Convert]::ToInt64($token.Groups[1].Value,16),$OwnedProcessId)){break}
                 $hostInfo=$null # A previous process may have left a stale record.
             }
@@ -51,6 +54,11 @@ function Send-BcsHostScript([int]$OwnedProcessId,[string]$Sandbox,[string]$Scrip
     $ack=Join-Path $Sandbox ('host_requests\'+$id+'.result.json')
     $json=@{script=$resolved}|ConvertTo-Json -Compress
     [IO.File]::WriteAllText($request+'.tmp',$json,[Text.UTF8Encoding]::new($false));[IO.File]::Move($request+'.tmp',$request)
+    $pointer=Join-Path $Sandbox 'host_request.json'
+    $pointerText=@{name=([IO.Path]::GetFileName($request))}|ConvertTo-Json -Compress
+    [IO.File]::WriteAllText($pointer+'.tmp',$pointerText,[Text.UTF8Encoding]::new($false))
+    [BcsHostIdentity]::ReplacePointer($pointer+'.tmp',$pointer)
+    if(-not [BcsHostIdentity]::Dispatch([Convert]::ToInt64($token.Groups[1].Value,16),$OwnedProcessId,$hostInfo.action)){throw 'Initialization: native command not delivered to owned host'}
     $clock.Restart()
     while(-not(Test-Path -LiteralPath $ack) -and $clock.Elapsed.TotalSeconds -lt 15){Start-Sleep -Milliseconds 100}
     if(-not(Test-Path -LiteralPath $ack)){throw 'Initialization: portable dispatcher did not acknowledge the request; no fallback process started'}

@@ -77,6 +77,18 @@ public class BcsPreviewWindow {
     $child=if($running.Count){$running[0]}else{Start-Process -FilePath $exe -ArgumentList $arguments -PassThru -WindowStyle $style}
     Wait-BcsPortableHost -OwnedProcessId $child.Id -Report (Join-Path $sandbox 'initialization_preview.json')
     Send-BcsHostScript -OwnedProcessId $child.Id -Sandbox $sandbox -Script $bootstrap
+    if($Development) {
+        $readyClock=[Diagnostics.Stopwatch]::StartNew();$stableSince=-1.0
+        while($readyClock.Elapsed.TotalSeconds -lt 15) {
+            if([BcsPreviewWindow]::ShowDevelopment($child.Id,$false)) {
+                if($stableSince -lt 0){$stableSince=$readyClock.Elapsed.TotalSeconds}
+                if($readyClock.Elapsed.TotalSeconds-$stableSince -ge .5){break}
+            } else {$stableSince=-1.0}
+            Start-Sleep -Milliseconds 100
+        }
+        if($stableSince -lt 0 -or $readyClock.Elapsed.TotalSeconds-$stableSince -lt .5){throw 'Initialization: experimental panel did not become usable; see the owned REAPER window'}
+        if($Visible){[void][BcsPreviewWindow]::ShowDevelopment($child.Id,$true)}
+    }
     $ownerId=if($running.Count){$running[0].Id}else{$child.Id}
     $processFile=if($Development){'preview_rc3_process.json'}else{'preview_process.json'}
     [ordered]@{pid=$ownerId;project=$project;resource=$portable;development=$Development.IsPresent;started=(Get-Date -Format o)} |

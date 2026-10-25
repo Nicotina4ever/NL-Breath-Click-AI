@@ -40,6 +40,7 @@ if BCS_PREVIEW_DEVELOPMENT then
     -- Only the test profile is affected. Do not write these preferences globally.
     _G.BCS_PANEL_NO_RUN=true;local UI=dofile(here..'/BreathClickStudio.lua');_G.BCS_PANEL_NO_RUN=nil
     UI.open('NL Breath Click Studio - RC3 sperimentale',true)
+    os.remove(root..'/ready.json') -- Regenerable preview status, never project/audio data.
     assert(UI.bridge.J.write(root..'/ready.json',{status='ready',version=UI.identity.version,engine=UI.bridge.engine(),project=project}))
     return
 end
