@@ -2,6 +2,59 @@
 
 Non pubblicata: la RC2 e i suoi asset rimangono invariati.
 
+## Prova d'ascolto: respiri e click
+
+Nella standalone estrai tutto lo ZIP e apri **bc_studio.exe**. Non serve
+REAPER. Per provare dentro REAPER, il suo ZIP contiene il motore completo
+e non richiede la standalone: segui il README.txt in un profilo di prova.
+In questo workspace restano disponibili **editor/Prova_RC3.cmd** e
+**reaper/Prova_RC3.cmd**, che riusa la singola portable isolata esistente.
+
+1. Apri una copia di una breve registrazione con uno schiocco vicino o
+   sovrapposto alla voce. Parti da un passaggio di pochi secondi.
+2. Attiva **Rileva click** e disattiva **Rileva respiri** per sentire soltanto
+   il lavoro sui click. Nella standalone queste opzioni sono in **F2**;
+   in REAPER sono nel pannello. In seguito prova anche le altre due combinazioni.
+3. Analizza e rivedi le proposte. Se manca un click, seleziona il suo breve
+   intervallo. Nella standalone usa **Regioni → Aggiungi regione sulla
+   selezione**, poi **Tipo: click**. In REAPER **Click mancato** aggiunge
+   e conferma il click sulla selezione temporale. Correggi i bordi senza
+   comprendere una sillaba intera.
+4. Seleziona il click e scegli **Ripara click / De-click**, modalità **Auto**.
+   Le proposte incerte richiedono revisione. Auto può conservare l'originale:
+   questo esito significa che non ha trovato una ricostruzione abbastanza sicura.
+5. Alterna **Originale**, **Elaborato** e **Solo rimosso**, ascoltando anche le
+   parole vicine. In Solo rimosso, parti di consonanti o della voce indicano
+   che l'intervento va rivisto. Per il primo confronto evita tagli sui respiri.
+6. Prova **Annulla/Ripeti**, poi salva, riapri ed esporta in WAV. I click
+   devono mantenere la durata. In REAPER conserva **BreathClick Media** con il progetto.
+
+**Lineare** e **Predittiva** sono alternative da confrontare su un singolo
+evento; possono peggiorare il parlato. La riparazione tratta al massimo
+45 ms per evento. Non aumentare l'intervallo per includere un'intera parola.
+Un click non riconosciuto resta un problema aperto anche se l'audio è preservato.
+
+Per il riscontro bastano il tempo del punto, il trattamento scelto e una
+descrizione: click ancora presente, voce alterata oppure risultato utile.
+Non occorre pubblicare o inviare registrazioni private su GitHub.
+
+### English listening trial
+
+Extract the standalone ZIP and run **bc_studio.exe**, or install the complete
+REAPER ZIP in a test profile. The products work independently.
+Open a copy of a short voice recording. Enable clicks only (**F2** in the
+standalone), analyze, review the boundaries and use **Auto** click repair.
+Compare Original, Processed and Removed signal, including the neighbouring
+words. If speech appears in the removed signal, revise or undo the edit.
+Auto may leave risky audio unchanged. Linear and Predictive are forced
+alternatives for careful comparison, not guaranteed improvements.
+Try Undo/Redo, save/reopen and WAV export. Keep BreathClick Media with REAPER
+projects. Report the timestamp and whether the click remained or the voice
+changed; private recordings need not be uploaded. Natural saliva over speech
+still requires listening validation before a stable release.
+
+## Riferimenti tecnici
+
 - Respiri/click indipendenti, categorie e annotazioni separate in standalone
   e REAPER, stesso motore DSP/CLI/SDK. Nessun nuovo modello AI.
 - Ricostruzione click lineare/Burg, Originale/Elaborato/Solo rimosso,

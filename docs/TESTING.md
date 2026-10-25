@@ -2,6 +2,12 @@
 
 ## Suite automatica
 
+I harness Windows condividono `editor/test_window.ps1`: identificano la
+classe BreathClickEditorWindow nel PID figlio. MainWindowHandle puo' invece
+indicare UAC Input Indicator o un'altra finestra IME e produrre falsi errori
+di inizializzazione/controlli. Il riconoscimento non dipende dal titolo o
+dalla prima finestra visibile. La verifica del pacchetto usa lo stesso criterio.
+
 `ctest --test-dir build -C Release --output-on-failure`: 33 test sul tag RC2;
 37 sul ramo sperimentale RC3 con GUI Windows completa. La CI headless registra
 24 su Windows e 23 su Linux/macOS (il worker POSIX sostituisce PowerShell).
@@ -61,6 +67,25 @@ tre gruppi di click di lingua, e confronta lineare/Burg/Auto su tre mix
 artificiali di click reale e voce reale. Auto deve rinunciare ai mix rischiosi.
 Misure MSE e fixture isolate non attestano naturalezza percettiva, precisione
 su saliva reale nel parlato o prestazioni su un corpus annotato indipendente.
+
+Per estratti di registrazioni autorizzate, solo copie locali:
+
+```text
+python scripts/prepare_voice_trial.py --input <registrazione.wav> --work build/rc3/ascolto --cli build/bin/Release/bc_studio_cli.exe --seconds 8 --compare-methods
+```
+
+Il percorso di output deve essere nuovo e sotto build. Lo script controlla
+SHA originali, durata, PCM fuori dagli eventi, residuo e identita' fra Auto
+da piano e il vero comando process. Le alternative forzate includono anche
+proposte incerte e sono confronti d'ascolto, non raccomandazioni o label.
+ASCOLTA.html funziona localmente senza caricare audio online. Report e WAV
+privati non entrano in Git o nei pacchetti. Mouse/tastiera in coda vanno
+distinti dagli schiocchi della bocca durante la revisione umana.
+
+Il verificatore delle due distribuzioni prova anche le tre modalita', un
+impulso riparato e il residuo con la CLI estratta di ciascun prodotto.
+`mouth_click.lua -PackageDirectory` tramite il runner usa e controlla il
+backend del pacchetto, senza ricadere sul motore di sviluppo.
 
 Comandi di build, suite e pacchetto in BUILDING.md. Conservare i report
 locali delle esecuzioni. Lo ZIP va verificato estratto con ambiente e

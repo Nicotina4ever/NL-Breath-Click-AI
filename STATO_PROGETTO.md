@@ -1,3 +1,34 @@
+# NL Breath Click Studio — RC3 verso la stabile, 25 ottobre 2026
+
+Strategia aggiornata: la prima 1.0 stabile deve includere respiri E click,
+con qualita' confermata su voce reale. Nessuna stabile/tag/release RC3 da
+pubblicare ora; RC2 e indice ReaPack pubblico invariati. Ramo
+**codex/breath-mouth-rc3**, checkpoint precedente f2e8063.
+
+- Aggiornati AC-17/18 e uscita 1.0: click, tutela della voce e due installazioni
+  indipendenti. macOS/Linux e denoise non bloccano la 1.0 Windows.
+- Pacchetti locali RC3 predisposti con istruzioni d'ascolto e descrizioni
+  coerenti; output separato dist/rc3, senza sovrascrivere manifest o ZIP RC2.
+  Verificatori estesi alle tre modalita', impulso, residuo e backend REAPER
+  estratto. Il test mouth_click ora rispetta davvero PackageDirectory.
+- Release build eseguita. Primo CTest: 31/37, sei harness avevano scelto
+  UAC Input Indicator anziche' l'editor. Causa osservata con EnumWindows.
+  Corretto PID+classe condiviso in editor/test_window.ps1: ripetizione 6/6,
+  poi **37/37 CTest, 116,06 s**, nessun salto, log ctest_trial_fixed.log.
+- Su indicazione dell'utente: sei copie brevi da tre registrazioni flat,
+  analisi e confronti in build/rc3/private_voice_trial/ASCOLTA.html.
+  SHA originali invariati, durata/residuo/PCM esterno agli eventi e Auto
+  preview/process identici. 85 proposte non annotate: Auto applica quattro
+  microinterventi, rinuncia a sei ricostruzioni; gli altri restano da rivedere.
+  Non e' una misura di precisione o qualita' della saliva. Lineare/Predittiva
+  forzate disponibili per ascolto, senza generare training umano.
+- Nuovo strumento riproducibile scripts/prepare_voice_trial.py: legge gli
+  input senza modificarli, output solo sotto build, niente upload.
+
+Prossima azione: timbrare questo checkpoint nei binari, confezionare i due
+ZIP RC3 e collaudare estratti/GUI/REAPER nella stessa portable. Poi ascolto
+dell'utente su schiocchi naturali e voce prima di qualsiasi stabile.
+
 # NL Breath Click Studio — documentazione pubblica, 25 ottobre 2026
 
 Seguito pubblico **a8db874f793cbd2d1a1fcdbc573eef2308307f78**: collegamento

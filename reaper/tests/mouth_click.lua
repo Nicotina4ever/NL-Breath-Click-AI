@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: MPL-2.0
 -- Real DAW regression with synthetic reference media, never a human training sample.
 local here=debug.getinfo(1,'S').source:sub(2):match('^(.*)[/\\]')
-local X=dofile(here..'/../bc_studio_bridge.lua');local J=X.J
+local package=BCS_TEST_PACKAGE_DIR or (here..'/..')
+if BCS_TEST_PACKAGE_DIR then reaper.DeleteExtState('BreathClickStudio','engine',false) end
+local X=dofile(package..'/bc_studio_bridge.lua');local J=X.J
 assert(BCS_TEST_ROOT and reaper.CountTracks(0)==0,'Fresh isolated test tab required')
 local root=BCS_TEST_ROOT:gsub('\\','/');local checks=J.array();local heartbeat=0
 local function test(ok,name)assert(ok,name);checks[#checks+1]=name end
@@ -18,6 +20,9 @@ local function fixture(path,click,uncertain)
     f:write('RIFF',string.pack('<I4',36+#data),'WAVEfmt ',string.pack('<I4I2I2I4I4I2I2',16,3,1,rate,rate*4,4,32),'data',string.pack('<I4',#data),data);f:close()
 end
 local function run()
+    if BCS_TEST_PACKAGE_DIR then
+        test(X.engine():sub(1,#package)==package,'Independent packaged click engine; no standalone/development backend')
+    end
     local source=root..'/click.wav';local clean=root..'/clean.wav';fixture(source,true);fixture(clean,false)
     reaper.InsertTrackAtIndex(0,false);local track=reaper.GetTrack(0,0)
     local function new_item(position,file)

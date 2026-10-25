@@ -1,7 +1,9 @@
 # Criteri per NL Breath Click Studio 1.0
 
-La versione corrente resta una candidate. Verifiche attuali e collaudo umano
-in TESTING.md. I criteri sotto rimangono le condizioni di uscita della 1.0.
+La prima stabile comprende respiri e click, anche in presenza di parlato.
+La RC3 resta sperimentale e locale; RC2 pubblicata invariata. Verifiche attuali
+e collaudo umano in TESTING.md. macOS/Linux e denoise ambientale non sono
+prerequisiti della 1.0 Windows. I criteri sotto sono le condizioni di uscita.
 
 ## AC-01 Build riproducibile
 
@@ -27,7 +29,8 @@ in TESTING.md. I criteri sotto rimangono le condizioni di uscita della 1.0.
   .\tools\cmake-3.28.6-windows-x86_64\bin\ctest.exe `
     --test-dir build -C Release --output-on-failure
   ```
-- Atteso corrente: **31/31**, con `BC_REQUIRE_RELEASE_TESTS=ON`.
+- Atteso: **33/33 sul tag RC2, 37/37 sulla RC3 Windows completa**, con
+  `BC_REQUIRE_RELEASE_TESTS=ON`; aggiornare il conteggio quando cambia la suite.
 - Non e' accettabile dichiarare verde un test saltato per fixture mancante.
 - Stato: **PASS RC** (31/31 da build nuova, nessun test obbligatorio saltato).
 
@@ -180,7 +183,8 @@ in TESTING.md. I criteri sotto rimangono le condizioni di uscita della 1.0.
 ## AC-14 Dati protetti e confini
 
 - Criterio: nessuna modifica a `materiale_flat`, `AI_Fiati/_lavoro/modello`,
-  dataset, annotazioni, pesi, REAPER, originali; nessun push GitHub.
+  dataset, annotazioni, pesi, originali o REAPER professionale. REAPER di prova
+  solo nella portable/profilo isolati; pubblicazioni solo se autorizzate.
 - Evidenza: hash degli originali nei test workflow; stato Git e policy
   `AGENTS.md`.
 - Stato: **PASS RC** per le prove eseguite; la verifica va ripetuta su ogni
@@ -197,9 +201,9 @@ in TESTING.md. I criteri sotto rimangono le condizioni di uscita della 1.0.
 
 ## AC-16 Criteri di uscita 1.0
 
-La standalone 1.0 non si dichiara finche' non sono soddisfatti tutti:
+La 1.0 Windows non si dichiara finche' non sono soddisfatti tutti:
 
-- [ ] build e tutti i 31 test su macchina Windows pulita (AC-01/AC-02);
+- [ ] build e tutti i test obbligatori su macchina Windows pulita (AC-01/AC-02);
 - [ ] ZIP estratto verificato con GUI/CLI e WAV/MP3/FLAC reali (AC-03/AC-04);
 - [ ] GUI verificata a DPI 125/150% e tema chiaro/scuro (AC-05);
 - [ ] Undo/Redo e regioni manuali verificati dall'utente su materiale reale
@@ -209,6 +213,41 @@ La standalone 1.0 non si dichiara finche' non sono soddisfatti tutti:
       (AC-11);
 - [ ] profilo personale end-to-end su due registrazioni reali (AC-12);
 - [x] nessun test obbligatorio saltato e limiti noti dichiarati per questa RC;
-- [x] nessun push/REAPER/originale modificato (AC-14).
+- [x] originali e installazione professionale preservati (AC-14);
+- [ ] respiri/click indipendenti, riparazione utile e voce preservata su
+      registrazioni reali con conferma d'ascolto dell'utente (AC-17);
+- [ ] pacchetti Windows standalone/REAPER indipendenti collaudati (AC-18).
 
-Fino ad allora la designazione corretta e' **release candidata 1.0.0-rc.2**.
+Fino ad allora: RC2 pubblicata, RC3 sperimentale locale. Nessuna stabile
+o indicazione Latest soltanto per modificare la presentazione GitHub.
+
+## AC-17 Respiri, click e naturalezza della voce
+
+- Tre combinazioni effettive in standalone e REAPER: solo respiri, solo click,
+  entrambi. Stesso motore CLI/SDK, sensibilita', categorie e annotazioni distinte.
+- Trattamenti dedicati: i click non accorciano il file. Single/batch, confini,
+  Undo/Redo e salvataggio/riapertura conservano le decisioni.
+- Originale/Elaborato/Solo rimosso coerenti con l'export. Il residuo e' la
+  differenza allineata all'originale, anche con TimeMap dei respiri.
+- Eventi incerti da rivedere; rinuncia automatica senza modifiche parziali
+  fra canali quando la ricostruzione non e' giustificata. Le label click non
+  entrano nel calibratore respiri e gli esempi del test non sono label umane.
+- Prova percettiva su schiocchi di saliva naturali, anche sovrapposti alla
+  voce, piu' consonanti, attacchi e parlato senza click da preservare.
+  Annotare separatamente click mancati, falsi positivi, danni alla voce ed
+  esiti utili. Confrontare anche gli eventi rifiutati: conservare tutto non
+  dimostra una riparazione efficace. Le misure sintetiche non sostituiscono
+  questi risultati e non attestano miglioramenti di accuratezza.
+- Stato: **PARZIALE RC3**. Funzioni e protezioni tecniche collaudate; ascolto
+  professionale e un insieme di saliva naturale nel parlato ancora necessari.
+
+## AC-18 Due installazioni indipendenti
+
+- Standalone estratta senza REAPER o Python nell'ambiente applicativo.
+- ZIP REAPER con CLI, runtime e modelli propri, senza GUI standalone o copia
+  REAPER inclusa. Collaudo del backend estratto dentro la portable esistente,
+  non del backend di sviluppo selezionato per errore.
+- Manifest, versione e commit corrispondenti; durata, originali, residuo,
+  tre modalita' e Fusion funzionanti in entrambe le installazioni.
+- RC2 e indice ReaPack pubblico invariati durante la prova locale RC3.
+  Pubblicazione 1.0 Windows e Latest solo dopo accettazione della qualita'.
