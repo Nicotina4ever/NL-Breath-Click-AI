@@ -1,58 +1,73 @@
 # NL Breath Click Studio — Breath & Mouth Engine, 25 ottobre 2026
 
-## Checkpoint RC3 sperimentale locale
+## RC3 sperimentale locale pronta per ascolto
 
-Branch **codex/breath-mouth-rc3**, derivato da codex/reaper-integration c94ab1c;
-modifiche della sessione precedente conservate. Non pubblicare la storia privata.
-RC2 pubblica/tag/7 asset verificati realmente via API e download anonimo:
-immutati, due ZIP scaricabili. Report build/rc3/release_public_verification.json.
-**Non pubblicare RC3, tag o binari prima dell'ascolto dell'utente.**
+Branch **codex/breath-mouth-rc3**, da codex/reaper-integration c94ab1c.
+Checkpoint motore **f3cfb1a**; questo checkpoint corregge inoltro all'host,
+Bordi REAPER e dialogo standalone. Non pubblicare la storia Git privata.
+**Nessuna release/tag/binario RC3 pubblicati.** RC2/tag/7 asset immutati:
+verifica reale API + due ZIP anonime in build/rc3/release_public_verification.json.
 
-Completati: tre modalita' respiri/click, DSP distinto, riparazione lineare/Burg,
-Auto con rinuncia su contesto imprevedibile, residuo su campioni originali,
-Undo/Redo, etichette tipizzate persistenti e separazione dal calibratore respiri.
-Attenua e Ripara click distinti; comandi globali di durata lasciano intatti i click.
-Nessuna nuova libreria/modello AI. Timeline/FX/take usano il motore esistente.
+Tre modalita' respiri/click in standalone e REAPER, categorie/label separate,
+lineare/Burg bidirezionale, Auto prudente e Originale/Elaborato/Solo rimosso.
+Click a durata invariata, Attenua distinta da Ripara, Undo/Redo/persistenza.
+Le label click non addestrano il calibratore respiri. Nessun modello/libreria nuova.
+Auto verifica previsione sui campioni adiacenti e accordo bidirezionale; rinuncia
+con report esplicito se rischiosa. Le alternative forzate richiedono ascolto.
 
-Verifiche eseguite (nessun salto):
-- Release incrementale, git diff --check, **37/37 CTest, 117,10 s**;
-  build/rc3/ctest_delivery.log. GUI standalone reale verifica tutte e tre le
-  modalita', preview/export, Originale/Elaborato/Solo rimosso e Undo.
-- REAPER rc3_direct: **103 controlli**, audio conservato delta **0.0**;
-  rc3_gui: **20 fasi mouse/tastiera** PASS. Countdown reale osservato,
-  attesa **9,39 s**, una pressione normale sul pulsante abilitato.
-- REAPER rc3_delivery: **23 controlli** su tre modalita', apprendimento,
-  riparazione/rinuncia/Attenua, A/B/residuo, Undo/Redo e riapertura;
-  durata 96000 frame, residuo e gain error **0.0**, esterno invariato.
-  Stesso PID portable 11960, nessuna seconda copia/runtime/track/take.
-- Fixtures pubbliche locali: p/t/k **0 campioni modificati automaticamente**;
-  click di lingua reali raggruppati in 3 attacchi, 6 proposte (5 incerte).
-  Tre mix artificiali di click reale su voce reale: lineare/Burg forzati
-  peggiorano la MSE rispetto all'originale; Auto rinuncia, PCM identico.
-  Nessuna affermazione di qualita' percettiva o accuratezza su saliva naturale.
-  Fonti/licenze/SHA e misure: tests/public_click_audio.py e build/rc3/public_audio.
+Verifiche concluse, senza test obbligatori saltati:
+- Release, diff --check, **37/37 CTest, 116,54 s**:
+  build/rc3/ctest_verified.log. GUI reale: tre modalita', edit, residuo,
+  preview/export, Undo, salvataggio e confini a precisione di campione.
+- REAPER **102 controlli editing**, **25 click/dialogo nativo**, **20 fasi
+  mouse/tastiera**, sul medesimo **PID 37712** della singola portable.
+  Run rc3_host_direct, rc3_bounds_verified, rc3_host_gui_ready sotto
+  build/reaper_sandbox/runs. Audio TimeMap conservato delta **0.0**;
+  residuo esatto, Attenua esatta e PCM originale bit-identico quando Auto rinuncia.
+- Countdown reale precedentemente osservato: **9,39 s**, una normale pressione
+  su Still Evaluating abilitato. Ultimi run gia' pronti: nessun dialogo presente.
+  Ora host_ready controlla l'host reale prima di inoltrare qualsiasi script;
+  il driver GUI richiede anche progetto/take/pannello pronti e ricontrolla il gate.
+- CI motore/CLI/SDK **40178565586**, sorgente pubblico **b622804** sul solo ramo
+  public/portability-ci: Windows **24/24**, macOS **23/23**, Linux **23/23**,
+  piu' fixture pubbliche e consumer SDK indipendente, tutti PASS. Le successive
+  correzioni GUI/harness Windows sono collaudate localmente; non sono GUI POSIX.
+- Fixture pubbliche locali: p/t/k **0 campioni modificati automaticamente**.
+  Tre attacchi di lingua, 6 proposte (5 incerte). Su tre mix artificiali di click
+  reale e voce reale, lineare/Burg forzati peggiorano la MSE: Auto conserva il PCM.
+  Fonti/licenze/SHA/metriche: tests/public_click_audio.py e build/rc3/public_audio.
+  Confronti ascoltabili forzati in build/rc3/audition, con manifest e attribuzione.
 
-Fallimenti intermedi risolti: il vecchio test di ricostruzione forzava tutte
-le proposte automatiche, incompatibile con la nuova prudenza; ora confronta
-esplicitamente i click sintetici noti con metodo predittivo, stessi limiti.
-Il confronto su voce reale ha motivato il gate di rinuncia (test stereo/batch).
-Le label del harness restano dati di test isolati, non annotazioni umane.
+Problemi intermedi risolti, da non occultare/ripetere:
+- -nonewinst ha creato un secondo processo; il vecchio runner verificava il PID
+  precedente. I vecchi run sono superati dai tre run vincolati al PID sopra.
+  I due host di test sono stati chiusi normalmente, salvando il progetto di prova
+  modificato nel suo percorso esistente. Ora portable_host.lua/.ps1 inoltrano
+  richieste a un HWND/PID verificato, senza avviare un processo di ripiego.
+- Un tentativo GUI e' stato differito per puntatore occupato; dopo la risposta
+  dell'utente Mouse libero, ripetizione reale 20/20 PASS.
+- Parser Bordi REAPER: due campi venivano letti come tre. Standalone: il dialogo
+  inviava WM_QUIT chiudendo l'app. Corretti parser, ciclo modale e precisione;
+  test reali aggiunti. Il driver REAPER ora ignora i campi nascosti e usa WM_GETTEXT.
+- Benchmark sintetico esplicito separato dal criterio conservativo automatico;
+  fixture/test e decisioni editoriali non diventano dati umani di training.
 
-Prova locale: editor/Prova_RC3.cmd (preferenze isolate), reaper/Prova_RC3.cmd
-(unica portable, pannello sorgente RC3 e progetto separato, riavvio idempotente).
-Progetto demo in build/reaper_sandbox/experimental, senza copie di media privati.
-Build corrente identificata provvisoriamente uncommitted-rc3; dopo il commit
-aggiornare BC_SOURCE_COMMIT e verificare capabilities. CI RC3 ancora da eseguire.
+Prova: **editor/Prova_RC3.cmd** (preferenze isolate) e **reaper/Prova_RC3.cmd**
+(stessa portable, sorgente RC3, progetto separato). Il secondo avvio riusa il
+pannello. Nessun audio privato, copia portable o backup massivo creato.
+Dopo il commit stampare BC_SOURCE_COMMIT con HEAD e ricontrollare capabilities.
+Prossima azione: ascolto dell'utente su copie di schiocchi naturali nel parlato,
+con Originale/Elaborato/Solo rimosso e confronto dei metodi, prima di una release.
+Non ripetere audit RC2 o test gia' passati senza una regressione concreta.
 
-Prossima azione: checkpoint locale, CI headless sui tre OS se disponibile,
-poi consegna per ascolto umano di schiocchi veri sovrapposti al parlato.
-Non ripetere audit RC2 o i test GUI gia' passati senza una regressione concreta.
-Restano: ascolto professionale/corpus annotato, Windows realmente pulito,
-GUI/host REAPER nativi macOS/Linux. Gate Windows reale verificato; adapter
-macOS Accessibility non collaudato, X11 fallisce esplicitamente sul dialogo
-se non puo' dimostrare l'abilitazione del pulsante; Wayland non implementato.
+Limiti reali: nessuna prova percettiva professionale/corpus annotato di saliva
+naturale, Windows veramente pulito e catene FX complesse. GUI standalone POSIX
+ancora assente; adapter host macOS Accessibility non collaudato, X11 si ferma
+sul dialogo se non puo' provare lo stato del pulsante; Wayland richiede adapter.
+Nessuna dichiarazione 1.0 stabile, accuratezza o miglioramento percettivo.
 
 ## Stato precedente RC2 (storico)
+
 
 # NL Breath Click Studio — stato al 25 ottobre 2026
 

@@ -242,12 +242,14 @@ function X.add_manual(label,kind)
     return created
 end
 function X.set_bounds(indices,a,b)
-    local ctx=context(); local st=clone(ctx.state); local applied=false
+    local ctx=context(); local st=clone(ctx.state); local applied=false;local changed=false
     selected_events(st,indices,function(e)
         local first,last=X.view(ctx)
         check(a>=first and b>a and b<=last,'Bordi fuori dall\'item visibile')
+        changed=changed or e.start~=a or e['end']~=b
         e.start=a; e['end']=b; e.bcs_edited=true; applied=applied or e.bcs_applied
     end)
+    if not changed then return end
     if applied then start_render({ctx},{st},'correzione bordi')
     else X.review(function(s) s.plan=st.plan end) end
 end

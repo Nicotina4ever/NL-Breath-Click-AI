@@ -8,6 +8,8 @@ Non pubblicata: la RC2 e i suoi asset rimangono invariati.
   Undo/Redo e durata invariata. Auto rinuncia se il contesto non e' prevedibile.
 - Gate di inizializzazione REAPER basato su stato reale del countdown,
   finestra principale, progetto e pannello; singola portable riutilizzata.
+- Confini click a precisione di campione: parser Bordi REAPER corretto e
+  dialogo standalone che conserva le frazioni di millisecondo senza chiudere l'app.
 
 Confronti e istruzioni in USER_GUIDE.md e TESTING.md. Le misure su fixture
 sintetiche e mix artificiali di registrazioni pubbliche non dimostrano qualita'

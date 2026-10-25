@@ -138,7 +138,6 @@ LRESULT CALLBACK boundsDialogProc(HWND window, UINT message, WPARAM wParam, LPAR
             DestroyWindow(window);
             return 0;
         case WM_DESTROY:
-            PostQuitMessage(0);
             return 0;
         default:
             return DefWindowProcW(window, message, wParam, lParam);
@@ -181,8 +180,8 @@ bool showBoundsDialog(HWND parent, double start, double end,
     if (!window) return false;
     wchar_t startText[64] = {};
     wchar_t endText[64] = {};
-    swprintf(startText, 64, L"%.3f", start);
-    swprintf(endText, 64, L"%.3f", end);
+    swprintf(startText, 64, L"%.6f", start);
+    swprintf(endText, 64, L"%.6f", end);
     SetWindowTextW(state.startEdit, startText);
     SetWindowTextW(state.endEdit, endText);
     if (parent) EnableWindow(parent, FALSE);
@@ -190,7 +189,12 @@ bool showBoundsDialog(HWND parent, double start, double end,
     UpdateWindow(window);
 
     MSG message = {};
-    while (IsWindow(window) && GetMessageW(&message, nullptr, 0, 0) > 0) {
+    while (IsWindow(window)) {
+        const BOOL available=GetMessageW(&message,nullptr,0,0);
+        if(available<=0){
+            if(available==0)PostQuitMessage(static_cast<int>(message.wParam));
+            break;
+        }
         if (!IsDialogMessageW(window, &message)) {
             TranslateMessage(&message);
             DispatchMessageW(&message);

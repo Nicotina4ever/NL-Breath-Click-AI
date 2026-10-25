@@ -31,11 +31,23 @@ Accessibility; l'adapter X11 rileva il dialogo ma si ferma se non puo'
 provare lo stato del pulsante. Questi adapter nativi POSIX non sono collaudati
 dalla CI headless; Wayland richiede un adapter dedicato.
 
+La portable di test usa `portable_host.lua` per eseguire richieste in istanze
+ReaScript separate nello stesso processo. Il sender verifica risorsa, HWND e
+PID prima dell'invio; nessun riavvio implicito tramite `-nonewinst` e nessun
+inoltro al REAPER professionale. Se il dispatcher non risponde, e' un errore
+di inizializzazione: non si crea una seconda istanza come ripiego.
+
 `bc_mouth_click_engine` confronta linear/Burg su riferimento sintetico, tre
 modalita' indipendenti, durata, overlap applicato una volta, residuo esatto,
 rinuncia stereo atomica e separazione delle label click dal calibratore.
 `mouth_click.lua` verifica le stesse operazioni in REAPER reale, inclusi
 persistenza, Undo/Redo, Originale/Elaborato/Solo rimosso e rinuncia conservativa.
+Con `run_isolated.ps1 -Script reaper/tests/mouth_click.lua -RunBoundsDialogTest`
+il runner verifica anche il vero dialogo Bordi, con i due controlli visibili
+e conferma normale OK, senza muovere il puntatore. `verify_audio.py result.json`
+controlla i WAV realmente associati alle take, compreso il PCM conservato
+quando Auto rinuncia. Il test GUI standalone verifica che il suo dialogo
+confini non termini l'app e non arrotondi i click al millisecondo.
 
 Confronto aggiuntivo esplicito, non training (download solo con --download):
 

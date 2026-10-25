@@ -14,6 +14,25 @@ result = json.loads(args.report.read_text(encoding='utf-8-sig'))
 assert result['status'] == 'passed'
 source = Path(result['source'])
 raw, rate = sf.read(source, dtype='float32', always_2d=True)
+if 'clean' in result:  # Actual sources attached by mouth_click.lua, not a CLI simulation.
+    clean, _ = sf.read(result['clean'], dtype='float32', always_2d=True)
+    edited, sr = sf.read(result['output'], dtype='float32', always_2d=True)
+    residual, _ = sf.read(result['residual'], dtype='float32', always_2d=True)
+    attenuated, _ = sf.read(result['attenuated'], dtype='float32', always_2d=True)
+    assert sr == rate and raw.shape == clean.shape == edited.shape == residual.shape == attenuated.shape
+    changed = np.any(raw != edited, axis=1)
+    assert np.any(changed) and np.max(np.abs(edited-clean)) < .001
+    assert np.max(np.abs(residual-(raw-edited))) < 1e-7
+    assert np.max(np.abs(attenuated[changed]-raw[changed]*10**(-12/20))) < 1e-7
+    assert np.array_equal(attenuated[~changed],raw[~changed])
+    uncertain, _ = sf.read(result['declined_source'], dtype='float32', always_2d=True)
+    preserved, _ = sf.read(result['declined_output'], dtype='float32', always_2d=True)
+    assert np.array_equal(uncertain,preserved), 'Declined reconstruction changed actual take PCM'
+    report = dict(status='passed', frames=len(raw), modified_frames=int(np.count_nonzero(changed)),
+                  residual_max_error=float(np.max(np.abs(residual-(raw-edited)))), declined_pcm_exact=True)
+    args.report.with_name('click_audio_validation.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
+    print(json.dumps(report));raise SystemExit(0)
+
 direct = 'prepared' in result
 original = sf.read(result['prepared'], dtype='float32', always_2d=True)[0] if direct else raw[36000:252000]
 metrics = []

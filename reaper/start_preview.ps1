@@ -3,6 +3,7 @@
 [CmdletBinding()]
 param([switch]$Visible,[switch]$Development)
 $ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot 'tests\portable_host.ps1')
 $repo=Split-Path -Parent $PSScriptRoot
 $sandbox=Join-Path $repo 'build\reaper_sandbox'
 $portable=Join-Path $sandbox 'portable'
@@ -68,14 +69,14 @@ public class BcsPreviewWindow {
     New-Item -ItemType Directory -Path (Join-Path $env:CommonProgramFiles 'VST3') -Force|Out-Null
     $env:TEMP=Join-Path $portable 'temp';$env:TMP=$env:TEMP
     New-Item -ItemType Directory -Path $env:TEMP -Force|Out-Null
-    $arguments='-newinst -nosplash -cfgfile "'+(Join-Path $portable 'reaper.ini')+'" "'+$project+'" "'+$bootstrap+'"'
-    if($Development) {
-        if($running.Count -and @(Get-Process reaper -ErrorAction SilentlyContinue).Count -ne 1){throw 'Altra istanza REAPER aperta: routing -nonewinst ambiguo, nessun progetto modificato'}
-        $instance=if($running.Count){'-nonewinst'}else{'-newinst'}
-        $arguments=$instance+' -nosplash -cfgfile "'+(Join-Path $portable 'reaper.ini')+'" "'+$bootstrap+'"'
-    }
+    $hostBootstrap=New-BcsHostBootstrap $sandbox
+    $arguments='-newinst -nosplash -cfgfile "'+(Join-Path $portable 'reaper.ini')+'"'
+    if(-not $Development){$arguments+=' "'+$project+'"'}
+    $arguments+=' "'+$hostBootstrap+'"'
     $style=if($Visible){'Normal'}else{'Hidden'}
-    $child=Start-Process -FilePath $exe -ArgumentList $arguments -PassThru -WindowStyle $style
+    $child=if($running.Count){$running[0]}else{Start-Process -FilePath $exe -ArgumentList $arguments -PassThru -WindowStyle $style}
+    Wait-BcsPortableHost -OwnedProcessId $child.Id -Report (Join-Path $sandbox 'initialization_preview.json')
+    Send-BcsHostScript -OwnedProcessId $child.Id -Sandbox $sandbox -Script $bootstrap
     $ownerId=if($running.Count){$running[0].Id}else{$child.Id}
     $processFile=if($Development){'preview_rc3_process.json'}else{'preview_process.json'}
     [ordered]@{pid=$ownerId;project=$project;resource=$portable;development=$Development.IsPresent;started=(Get-Date -Format o)} |

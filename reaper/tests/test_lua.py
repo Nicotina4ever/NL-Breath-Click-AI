@@ -6,7 +6,7 @@ from lupa.lua54 import LuaRuntime, LuaError
 
 root = Path(__file__).resolve().parents[1]
 lua = LuaRuntime(unpack_returned_tuples=True)
-for file in root.glob('*.lua'):
+for file in sorted(root.rglob('*.lua')):
     compiled = lua.eval('loadfile')(file.as_posix())
     assert not isinstance(compiled, tuple), (file, compiled)
 codec = lua.execute(f'return dofile({json.dumps((root / "bc_json.lua").as_posix())})')

@@ -43,6 +43,16 @@ local function run()
     test(reaper.CountTracks(0)==1 and reaper.CountTakes(item)==1,'No duplicate track or take')
     X.undo(false);test(not X.state(item).result,'One Undo restores original click/source')
     X.undo(true);test(X.state(item).result~=nil,'One Redo restores repaired source')
+    if BCS_TEST_BOUNDS_DIALOG then
+        _G.BCS_PANEL_NO_RUN=true;local UI=dofile(here..'/../BreathClickStudio.lua');_G.BCS_PANEL_NO_RUN=nil
+        UI.selected={[index]=true};local event=X.state(item).plan.events[index]
+        assert(J.write(root..'/bounds_request.json',{title='Bordi evento - coordinate originali in secondi',first=event.start,last=event['end'],sample_rate=48000}))
+        UI.action('Bordi...') -- Actual REAPER modal; the owned driver confirms its defaults.
+        assert(reaper.file_exists(root..'/bounds_gui.json'),'Native bounds dialog not confirmed by driver')
+        local after=X.state(item).plan.events[index]
+        test(after.start==event.start and after['end']==event['end'],'Actual Bordi dialog preserves sub-millisecond sample boundaries')
+        test(not UI.bridge.busy and not UI.bridge.last_error,'Unchanged Bordi confirmation does not render or reject an already applied click')
+    end
     X.difference();wait();local _,ctx=X.state(item)
     test(ctx.residual and reaper.GetMediaItemInfo_Value(item,'D_LENGTH')==2,'Removed signal is available on same take')
     local residual=ctx.state.residual.path
@@ -81,7 +91,8 @@ local function run()
     for _,e in ipairs(restored.plan.events)do if e.learning_label=='click_confirmed' and e.repair_method=='linear' then labelled=true end end
     test(labelled,'Save/reopen preserves click truth and algorithm')
     test(X.state(reaper.GetMediaItem(0,3)).plan.events[manual_index].bcs_declined~=nil,'Save/reopen preserves conservative auto decision')
-    return {status='passed',checks=checks,heartbeat=heartbeat,source=source,clean=clean,output=output,residual=residual,attenuated=attenuated,project=root..'/Click editing.rpp'}
+    return {status='passed',checks=checks,heartbeat=heartbeat,source=source,clean=clean,output=output,residual=residual,attenuated=attenuated,
+        declined_source=uncertain,declined_output=cautious.result.path,project=root..'/Click editing.rpp'}
 end
 local task=coroutine.create(run)
 local function frame()

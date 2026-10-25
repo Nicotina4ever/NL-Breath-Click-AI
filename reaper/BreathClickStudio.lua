@@ -102,9 +102,9 @@ function UI.action(name)
         local ctx=X.context(); local e=ctx and ctx.state and ctx.state.plan.events[index]
         assert(e,'Seleziona un respiro')
         local sr=ctx.state.plan.sample_rate
-        local ok,text=reaper.GetUserInputs('Bordi respiro - coordinate originali in secondi',2,'Inizio,Fine',string.format('%.6f,%.6f',e.start/sr,e['end']/sr))
+        local ok,text=reaper.GetUserInputs('Bordi evento - coordinate originali in secondi',2,'Inizio,Fine',string.format('%.6f,%.6f',e.start/sr,e['end']/sr))
         if ok then
-            local a,b,c=text:match('^([^,]+),([^,]+),([^,]+)$'); a=tonumber(a); b=tonumber(b);c=tonumber(c)
+            local a,b=text:match('^([^,]+),([^,]+)$'); a=tonumber(a); b=tonumber(b)
             assert(a and b and a>=0 and b>a and b<=ctx.state.frames/sr,'Intervallo non valido')
             X.set_bounds({[index]=true},math.floor(a*sr+.5),math.floor(b*sr+.5))
         end

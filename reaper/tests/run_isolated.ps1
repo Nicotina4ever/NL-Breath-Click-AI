@@ -2,8 +2,9 @@
 [CmdletBinding()]
 param([string]$ReaperExecutable='',
       [string]$WorkRoot='', [string]$Script='', [switch]$KeepOpen, [int]$TimeoutSeconds=240,
-      [string]$TestProject='', [switch]$RunGuiInputTests,[string]$PackageDirectory='',[switch]$CloseReaPackReports)
+      [string]$TestProject='', [switch]$RunGuiInputTests,[string]$PackageDirectory='',[switch]$CloseReaPackReports,[switch]$RunBoundsDialogTest)
 $ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot 'portable_host.ps1')
 $repo=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if(-not $WorkRoot) { $WorkRoot=Join-Path $repo ('build\reaper_sandbox\runs\run_'+[guid]::NewGuid().ToString('N')) }
 $WorkRoot=[IO.Path]::GetFullPath($WorkRoot)
@@ -19,7 +20,6 @@ try {
 $running=@(Get-Process reaper -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq (Join-Path $portable 'reaper.exe') })
 $reusing=$running.Count -eq 1
 if($running.Count -gt 1) { throw 'Initialization: more than one test portable instance' }
-if($reusing -and @(Get-Process reaper -ErrorAction SilentlyContinue).Count -ne 1) { throw 'Initialization: another REAPER instance exists; refusing ambiguous -nonewinst routing' }
 if($reusing) { $KeepOpen=[switch]$true }
 New-Item -ItemType Directory -Path $WorkRoot -Force | Out-Null
 New-Item -ItemType Directory -Path (Join-Path $portable 'Plugins') -Force | Out-Null
@@ -107,6 +107,7 @@ function ConvertTo-LuaLiteral([string]$Value) {
 }
 $code="BCS_TEST_ROOT = $(ConvertTo-LuaLiteral $WorkRoot)`nBCS_KEEP_OPEN = $($KeepOpen.IsPresent.ToString().ToLowerInvariant())`n"
 $code+="BCS_TEST_IS_GUI = $($RunGuiInputTests.IsPresent.ToString().ToLowerInvariant())`n"
+$code+="BCS_TEST_BOUNDS_DIALOG = $($RunBoundsDialogTest.IsPresent.ToString().ToLowerInvariant())"+[char]10
 $code+="local expected = $(ConvertTo-LuaLiteral $portable.Replace('\','/'))`n"
 $code+="BCS_TEST_RESOURCE = expected`n"
 if($PackageDirectory) {
@@ -141,12 +142,14 @@ $env:TEMP=Join-Path $WorkRoot 'temp'; $env:TMP=$env:TEMP
 New-Item -ItemType Directory -Path $env:APPDATA,$env:LOCALAPPDATA,$env:TEMP,(Join-Path $env:CommonProgramFiles 'VST3') -Force | Out-Null
 $arguments='-newinst -new -nosplash -noactivate -cfgfile "'+(Join-Path $portable 'reaper.ini')+'" "'+$bootstrap+'"'
 if($reusing) {
-    $arguments='-nonewinst -noactivate -cfgfile "'+(Join-Path $portable 'reaper.ini')+'" "'+$bootstrap+'"'
-    $dispatch=Start-Process -FilePath (Join-Path $portable 'reaper.exe') -ArgumentList $arguments -PassThru -WindowStyle Hidden
     $child=$running[0]
 } else {
+    $hostBootstrap=New-BcsHostBootstrap (Split-Path -Parent $portable)
+    $arguments='-newinst -new -nosplash -noactivate -cfgfile "'+(Join-Path $portable 'reaper.ini')+'" "'+$hostBootstrap+'"'
     $child=Start-Process -FilePath (Join-Path $portable 'reaper.exe') -ArgumentList $arguments -PassThru -WindowStyle Hidden
 }
+Wait-BcsPortableHost -OwnedProcessId $child.Id -Report (Join-Path $WorkRoot 'initialization_host.json')
+Send-BcsHostScript -OwnedProcessId $child.Id -Sandbox (Split-Path -Parent $portable) -Script $bootstrap
 $python=Join-Path (Split-Path -Parent $repo) 'python_win/python.exe'
 if(-not(Test-Path -LiteralPath $python)) { $python=(Get-Command python -ErrorAction Stop).Source }
 & $python (Join-Path $PSScriptRoot 'host_ready.py') --pid $child.Id --probe (Join-Path $WorkRoot 'startup_probe.json') --timeout 90 --report (Join-Path $WorkRoot 'initialization.json')
@@ -162,6 +165,9 @@ public class BcsSandboxWindows {
  [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr p,EnumProc c,IntPtr l);
  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h,out uint p);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h,StringBuilder s,int n);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h,StringBuilder s,int n);
+ [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+ [DllImport("user32.dll",EntryPoint="SendMessageW",CharSet=CharSet.Unicode)] public static extern IntPtr ReadText(IntPtr h,uint m,IntPtr w,StringBuilder text);
  [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr h);
  [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h,uint m,IntPtr w,IntPtr l);
 }
@@ -169,7 +175,34 @@ public class BcsSandboxWindows {
 $report=Join-Path $WorkRoot 'result.json'
 $clock=[Diagnostics.Stopwatch]::StartNew()
 $guiDriven=$false
+$boundsDriven=$false
 while(-not(Test-Path -LiteralPath $report) -and -not $child.HasExited -and $clock.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
+    if($RunBoundsDialogTest -and -not $boundsDriven -and (Test-Path -LiteralPath (Join-Path $WorkRoot 'bounds_request.json'))) {
+        $request=Get-Content -LiteralPath (Join-Path $WorkRoot 'bounds_request.json') -Raw -Encoding UTF8|ConvertFrom-Json
+        [BcsSandboxWindows]::EnumWindows({param($h,$l)
+            $owner=[uint32]0;[void][BcsSandboxWindows]::GetWindowThreadProcessId($h,[ref]$owner)
+            $title=New-Object Text.StringBuilder 256;[void][BcsSandboxWindows]::GetWindowText($h,$title,256)
+            if($owner -eq $child.Id -and $title.ToString() -eq $request.title) {
+                $script:boundTexts=@();$script:boundOk=[IntPtr]::Zero
+                [BcsSandboxWindows]::EnumChildWindows($h,{param($control,$unused)
+                    $class=New-Object Text.StringBuilder 128;$text=New-Object Text.StringBuilder 256
+                    [void][BcsSandboxWindows]::GetClassName($control,$class,128);[void][BcsSandboxWindows]::GetWindowText($control,$text,256)
+                    if($class.ToString() -eq 'Edit' -and [BcsSandboxWindows]::IsWindowVisible($control)) {
+                        [void][BcsSandboxWindows]::ReadText($control,0xd,[IntPtr]256,$text);$script:boundTexts+=$text.ToString()
+                    }
+                    if($class.ToString() -eq 'Button' -and $text.ToString() -match '^&?OK$'){$script:boundOk=$control}
+                    return $true
+                },[IntPtr]::Zero)|Out-Null
+                if($script:boundTexts.Count -ne 2 -or $script:boundOk -eq [IntPtr]::Zero){return $true}
+                $first=[double]::Parse($script:boundTexts[0],[Globalization.CultureInfo]::InvariantCulture)
+                $last=[double]::Parse($script:boundTexts[1],[Globalization.CultureInfo]::InvariantCulture)
+                if([math]::Round($first*$request.sample_rate) -ne $request.first -or [math]::Round($last*$request.sample_rate) -ne $request.last){throw 'Bounds defaults lose original samples'}
+                @{status='passed';texts=$script:boundTexts;pid=$child.Id}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $WorkRoot 'bounds_gui.json') -Encoding UTF8
+                [void][BcsSandboxWindows]::SendMessage($script:boundOk,0xf5,[IntPtr]::Zero,[IntPtr]::Zero)
+                $script:boundsDriven=$true
+            };return $true
+        },[IntPtr]::Zero)|Out-Null
+    }
     if($RunGuiInputTests -and -not $guiDriven -and (Test-Path -LiteralPath (Join-Path $WorkRoot 'ui_ready.json'))) {
         try { & (Join-Path $PSScriptRoot 'ui_driver.ps1') -OwnedProcessId $child.Id -EvidenceRoot $WorkRoot }
         catch {

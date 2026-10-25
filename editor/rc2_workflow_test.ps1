@@ -259,6 +259,12 @@ try {
  Check ((Msg $h 0x8130 2) -eq 1) 'click processing restored'
  Cmd 2500; ClickFrame 240060
  Check ((Msg $h 0x8132) -eq 2) 'click selected independently'
+ $clickStart=Msg $h 0x812e 2; $clickEnd=Msg $h 0x812f 2
+ $dialog=OpenModal 2311 'BreathClickBoundsDialog'
+ [void][Rc2Gui]::PostMessageW($dialog,0x111,[IntPtr]1,[IntPtr]0)
+ Start-Sleep -Milliseconds 150
+ Check ([Rc2Gui]::IsWindow($h)) 'bounds dialog OK keeps the standalone running'
+ Check ((Msg $h 0x812e 2) -eq $clickStart -and (Msg $h 0x812f 2) -eq $clickEnd) "bounds dialog OK preserves exact click samples ($clickStart..$clickEnd -> $(Msg $h 0x812e 2)..$(Msg $h 0x812f 2))"
  Cmd 2540
  Cmd 2541
  Check ((Msg $h 0x8131 2) -eq 0) 'click false positive excludes click without breath label contamination'
