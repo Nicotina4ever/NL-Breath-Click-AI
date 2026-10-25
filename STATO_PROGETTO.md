@@ -12,7 +12,8 @@ Lineare vicino ai bordi su intervalli cortissimi: ora quel fallback e' tolto,
 con conservazione esplicita e motivo quando Burg manca di contesto.
 
 Motore nel checkpoint **130d3e3**, seguito dall'allineamento finale della
-diagnostica None/gain e del flag bypass REAPER in questo checkpoint:
+diagnostica None/gain e del flag bypass REAPER in **d604ea9**.
+Binari e due ZIP sperimentali correnti compilati da **d604ea953cb3da77b7494bdaf4274506ba4d7c8a**:
 - Selettore condiviso v2: Lineare con verifica su campioni intatti adiacenti,
   impronta temporale relativa al contesto, indizi impulsivi, banda alta e
   cambio di livello; Burg quando giustificato da prevedibilita'/accordo.
@@ -37,15 +38,33 @@ diagnostica None/gain e del flag bypass REAPER in questo checkpoint:
   None, identita' PCM, label e veri comandi GUI Undo/Redo.
 - Registrazioni pubbliche gia' fissate: p/t/k senza campioni modificati;
   tre mix rischiosi ancora rifiutati. Nessun download o dato umano inventato.
-  REAPER nativo: **30 controlli** mouth/None/dialogo (incluso reset del flag
-  bypass quando si applica un altro metodo), **102** direct/TimeMap PASS
-  nella singola portable PID 28992 (log auto_selection/reaper_{mouth,direct}*). La prima voice di
-  questa fase ha usato ancora il backend c9ff549 ed e' solo un controllo
-  precedente: non contarla come validazione del selettore nuovo.
+  REAPER finale col backend estratto dal nuovo ZIP: **31 controlli**
+  mouth/None/dialogo, **103** direct/TimeMap, **28** su copia di voce reale,
+  tutti PASS nella singola portable PID 28992. Run rc3_auto_pack_{mouth,direct,voice}
+  in build/reaper_sandbox/runs; log auto_selection/pack_*. La prima voice di
+  sviluppo aveva usato ancora c9ff549: non contarla per il selettore nuovo.
+- Pacchetti indipendenti in **dist/rc3/**, SHA-256:
+  - Standalone: **30d49009f0adde01ec84a8059a7fd288231d4789637a89f32c013ec5469a00d4**.
+  - REAPER Beta: **dd16a540b0ae523de55cc192015f881d6b36af28ed350285c9747eff95120685**.
+  Pacchetto standalone estratto: sette suite GUI, 111 file/33 dipendenze PE,
+  WAV/MP3/FLAC e codec MP3 opzionale PASS (auto_selection/verify_studio.log).
+  Installazioni indipendenti PASS (install_result.json): tre modalita',
+  audio/residuo, Fusion, installazione idempotente e rifiuto SHA errato.
+  Dipendenze: 110 file fissati verificati, nessun download o sostituzione.
+- **54 confronti PCM esatti** fra i nove estratti ciechi, tre metodi e i due
+  backend distribuiti. REAPER coincide con entrambi sul piano singolo provato;
+  residuo errore 0.0, audio conservato nelle rinunce. Sei originali con hash
+  immutati, sette artefatti RC2 immutati, nessun audio privato nei pacchetti:
+  auto_selection/delivery_result.json. Ordine cieco e preferenze non rigenerati.
 
-Prossima azione: timbrare il checkpoint, aggiornare e verificare i due ZIP
-RC3 e le prove REAPER con il backend estratto nuovo. Poi ascolto cieco
-dell'utente. RC2/indice ReaPack/pubblico invariati; nessuna stabile o push.
+**Prossima azione:** ascolto cieco dell'utente da editor/Ascolta_RC3.cmd:
+Originale/A/B/C e Solo rimosso, poi Esporta risposte. Preferenze facoltative,
+separate dalle etichette di rilevamento e non ammesse al training. Nessuna
+conclusione percettiva automatica: saliva sovrapposta alla voce resta da
+valutare. Windows pulito, DPI 125/150%, catene FX professionali e CI del nuovo
+codice su macOS/Linux non verificati in questa fase. RC2/indice ReaPack/pubblico
+invariati; nessuna stabile, nuova release o push. Le sezioni seguenti sono
+storiche: i pacchetti e l'ascolto correnti sono quelli indicati sopra.
 
 # NL Breath Click Studio — RC3 verso la stabile, 25 ottobre 2026
 
