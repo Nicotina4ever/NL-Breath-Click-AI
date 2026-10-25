@@ -78,6 +78,7 @@ local function run()
     X.undo(false);test(X.state(item).plan.events[index].repair_method=='linear','Undo restores the preceding repair method')
     X.undo(true);test(X.state(item).plan.events[index].repair_method=='none','Redo restores bypass preference')
     X.repair_method({[index]=true},'linear');X.apply_selected({[index]=true},'repair');wait()
+    test(not X.state(item).plan.events[index].bcs_bypassed,'Applying a new method clears the previous bypass state')
     local second=new_item(3);X.settings.detect_breath=true;X.settings.detect_clicks=false
     X.begin('analyze',{second});wait();local breath=X.state(second)
     for _,e in ipairs(breath.plan.events) do test(e.kind==0,'Breath-only never adds click candidates')end

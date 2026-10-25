@@ -93,6 +93,7 @@ with tempfile.TemporaryDirectory(prefix='nlbc_mouth_') as tmp:
     r=json.loads((out/'ramp_edit.wav.edit.json').read_text());op=r['operations'][0]
     assert np.array_equal(bypass,corrupt) and r['applied_events']==r['declined_events']==0
     assert op['bypassed'] and op['click_strategy']['reason']=='manual_bypass'
+    assert abs(op['click_strategy']['duration_ms']-1000*41/sr)<1e-6
     run('labels-export','--plan',path,'--out',root/'none_labels.json')
     assert json.loads((root/'none_labels.json').read_text())['regions'][0]['learning_label']=='click_confirmed'
     # A successful first-channel prediction must not modify either channel if

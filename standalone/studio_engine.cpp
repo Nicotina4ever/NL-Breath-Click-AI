@@ -924,6 +924,7 @@ bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
             EditOperationResult op;op.event=event;op.bypassed=true;
             op.note="Nessuna riparazione: scelta manuale, originale conservato";
             op.clickRepair.requestedMethod="none";op.clickRepair.reason="manual_bypass";
+            op.clickRepair.durationMs=1000.*(event.endSample-event.startSample)/original.sampleRate;
             result->operations.push_back(op);continue;
         }
         if (event.mode != EditMode::Attenuate && event.mode != EditMode::Silence) continue;
@@ -956,6 +957,10 @@ bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
         operation.event = event;
         operation.applied = true;
         operation.removedSamples = 0;
+        if(event.kind==DetectionKind::Click && !event.repair) {
+            operation.clickRepair.requestedMethod="none";operation.clickRepair.reason="gain_operation";
+            operation.clickRepair.durationMs=1000.*(event.endSample-event.startSample)/original.sampleRate;
+        }
         operation.editedStart = mapped.startSample;
         result->operations.push_back(operation);
         ++result->appliedEvents;

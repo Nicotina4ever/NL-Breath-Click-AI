@@ -11,7 +11,8 @@ con un gate di prevedibilita' molto stretto. Predittiva poteva inoltre usare
 Lineare vicino ai bordi su intervalli cortissimi: ora quel fallback e' tolto,
 con conservazione esplicita e motivo quando Burg manca di contesto.
 
-Completato nel checkpoint in preparazione:
+Motore nel checkpoint **130d3e3**, seguito dall'allineamento finale della
+diagnostica None/gain e del flag bypass REAPER in questo checkpoint:
 - Selettore condiviso v2: Lineare con verifica su campioni intatti adiacenti,
   impronta temporale relativa al contesto, indizi impulsivi, banda alta e
   cambio di livello; Burg quando giustificato da prevedibilita'/accordo.
@@ -31,13 +32,14 @@ Completato nel checkpoint in preparazione:
   sui tre tenuti da parte (vecchio 5). Sono conteggi operativi, non accuracy
   o qualita'. Policy automatica reale ancora prudente: 75/85 in revisione,
   sette applicati e tre rinunce. Non equiparare la policy al confronto cieco.
-- Release build; **37/37 CTest, 117,51 s**, nessun salto:
-  build/rc3/auto_selection/ctest.log. Test aggiunti per entrambe le scelte Auto,
+- Release build; ultimo **37/37 CTest, 116,30 s**, nessun salto:
+  build/rc3/auto_selection/ctest_final.log. Test aggiunti per entrambe le scelte Auto,
   None, identita' PCM, label e veri comandi GUI Undo/Redo.
 - Registrazioni pubbliche gia' fissate: p/t/k senza campioni modificati;
   tre mix rischiosi ancora rifiutati. Nessun download o dato umano inventato.
-  REAPER nativo mouth/None/dialogo e direct/TimeMap PASS nella singola portable
-  PID 28992 (log auto_selection/reaper_{mouth,direct}*). La prima voice di
+  REAPER nativo: **30 controlli** mouth/None/dialogo (incluso reset del flag
+  bypass quando si applica un altro metodo), **102** direct/TimeMap PASS
+  nella singola portable PID 28992 (log auto_selection/reaper_{mouth,direct}*). La prima voice di
   questa fase ha usato ancora il backend c9ff549 ed e' solo un controllo
   precedente: non contarla come validazione del selettore nuovo.
 

@@ -221,7 +221,7 @@ function X.apply_selected(indices,mode)
         if mode=='repair' then check(e.kind==1,'Seleziona un click');e.repair=true;e.manual_operation=false end
         if e.kind==1 and mode~='repair' then e.repair=false end
         e.mode=mode=='repair' and 'attenuate' or mode; e.approved=true; e.enabled=true; e.bcs_applied=true; e.bcs_edited=true
-        e.bcs_declined=nil
+        e.bcs_declined=nil;e.bcs_bypassed=nil
         e.event_reduction_db=X.settings.reduction_db; e.fade_ms=X.settings.fade_ms
     end)
     start_render({ctx},{st},mode)
