@@ -1,5 +1,13 @@
 # NL Breath Click Studio — documentazione pubblica, 25 ottobre 2026
 
+Seguito pubblico **a8db874f793cbd2d1a1fcdbc573eef2308307f78**: collegamento
+prominente «Segnala un problema / Suggerisci una funzione» in README IT/EN,
+guide e note RC2; descrizione dell'installazione semplificata. Cinque documenti
+controllati (link locali, UTF-8 e diff --check); contenuti pubblicati confrontati
+via API. Tag, asset e prerelease RC2 invariati. Nessuna build necessaria per
+queste modifiche documentali. GitHub non consente Latest per una pre-release;
+non modificata la classificazione solo per il riquadro laterale.
+
 Pubblicato su main il commit di sola documentazione **70f016b3d16416ab9a50beb037bffe72051c5c54**,
 figlio del precedente main pubblico 86a0f25. Il ramo privato resta
 **codex/breath-mouth-rc3**; nessun sorgente RC3 promosso su main.
