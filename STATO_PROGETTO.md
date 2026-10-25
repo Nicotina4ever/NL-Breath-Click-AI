@@ -1,3 +1,59 @@
+# NL Breath Click Studio — Breath & Mouth Engine, 25 ottobre 2026
+
+## Checkpoint RC3 sperimentale locale
+
+Branch **codex/breath-mouth-rc3**, derivato da codex/reaper-integration c94ab1c;
+modifiche della sessione precedente conservate. Non pubblicare la storia privata.
+RC2 pubblica/tag/7 asset verificati realmente via API e download anonimo:
+immutati, due ZIP scaricabili. Report build/rc3/release_public_verification.json.
+**Non pubblicare RC3, tag o binari prima dell'ascolto dell'utente.**
+
+Completati: tre modalita' respiri/click, DSP distinto, riparazione lineare/Burg,
+Auto con rinuncia su contesto imprevedibile, residuo su campioni originali,
+Undo/Redo, etichette tipizzate persistenti e separazione dal calibratore respiri.
+Attenua e Ripara click distinti; comandi globali di durata lasciano intatti i click.
+Nessuna nuova libreria/modello AI. Timeline/FX/take usano il motore esistente.
+
+Verifiche eseguite (nessun salto):
+- Release incrementale, git diff --check, **37/37 CTest, 117,10 s**;
+  build/rc3/ctest_delivery.log. GUI standalone reale verifica tutte e tre le
+  modalita', preview/export, Originale/Elaborato/Solo rimosso e Undo.
+- REAPER rc3_direct: **103 controlli**, audio conservato delta **0.0**;
+  rc3_gui: **20 fasi mouse/tastiera** PASS. Countdown reale osservato,
+  attesa **9,39 s**, una pressione normale sul pulsante abilitato.
+- REAPER rc3_delivery: **23 controlli** su tre modalita', apprendimento,
+  riparazione/rinuncia/Attenua, A/B/residuo, Undo/Redo e riapertura;
+  durata 96000 frame, residuo e gain error **0.0**, esterno invariato.
+  Stesso PID portable 11960, nessuna seconda copia/runtime/track/take.
+- Fixtures pubbliche locali: p/t/k **0 campioni modificati automaticamente**;
+  click di lingua reali raggruppati in 3 attacchi, 6 proposte (5 incerte).
+  Tre mix artificiali di click reale su voce reale: lineare/Burg forzati
+  peggiorano la MSE rispetto all'originale; Auto rinuncia, PCM identico.
+  Nessuna affermazione di qualita' percettiva o accuratezza su saliva naturale.
+  Fonti/licenze/SHA e misure: tests/public_click_audio.py e build/rc3/public_audio.
+
+Fallimenti intermedi risolti: il vecchio test di ricostruzione forzava tutte
+le proposte automatiche, incompatibile con la nuova prudenza; ora confronta
+esplicitamente i click sintetici noti con metodo predittivo, stessi limiti.
+Il confronto su voce reale ha motivato il gate di rinuncia (test stereo/batch).
+Le label del harness restano dati di test isolati, non annotazioni umane.
+
+Prova locale: editor/Prova_RC3.cmd (preferenze isolate), reaper/Prova_RC3.cmd
+(unica portable, pannello sorgente RC3 e progetto separato, riavvio idempotente).
+Progetto demo in build/reaper_sandbox/experimental, senza copie di media privati.
+Build corrente identificata provvisoriamente uncommitted-rc3; dopo il commit
+aggiornare BC_SOURCE_COMMIT e verificare capabilities. CI RC3 ancora da eseguire.
+
+Prossima azione: checkpoint locale, CI headless sui tre OS se disponibile,
+poi consegna per ascolto umano di schiocchi veri sovrapposti al parlato.
+Non ripetere audit RC2 o i test GUI gia' passati senza una regressione concreta.
+Restano: ascolto professionale/corpus annotato, Windows realmente pulito,
+GUI/host REAPER nativi macOS/Linux. Gate Windows reale verificato; adapter
+macOS Accessibility non collaudato, X11 fallisce esplicitamente sul dialogo
+se non puo' dimostrare l'abilitazione del pulsante; Wayland non implementato.
+
+## Stato precedente RC2 (storico)
+
 # NL Breath Click Studio — stato al 25 ottobre 2026
 
 Branch locale: **codex/reaper-integration**. Non pubblicarne la storia privata.
