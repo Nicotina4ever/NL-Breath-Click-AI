@@ -1,3 +1,50 @@
+# NL Breath Click Studio — Auto e primo feedback percettivo, 25 ottobre 2026
+
+Branch codex/breath-mouth-rc3, da 1133ef0. Primo ascolto dell'utente: Lineare
+e Burg utili sui sei estratti; preferenza lieve e soggettiva per Lineare.
+Auto meno convincente. Non e' una graduatoria generale ne' ground truth per evento.
+
+Diagnosi: il precedente confronto aveva mask diverse: Auto 10/85 proposte
+ammesse, quattro applicate; Lineare/Burg forzate su tutte le 85. A mask identica
+il vecchio Auto applica 7/85 e rinuncia a 78. Oltre 0,25 ms usava subito Burg
+con un gate di prevedibilita' molto stretto. Predittiva poteva inoltre usare
+Lineare vicino ai bordi su intervalli cortissimi: ora quel fallback e' tolto,
+con conservazione esplicita e motivo quando Burg manca di contesto.
+
+Completato nel checkpoint in preparazione:
+- Selettore condiviso v2: Lineare con verifica su campioni intatti adiacenti,
+  impronta temporale relativa al contesto, indizi impulsivi, banda alta e
+  cambio di livello; Burg quando giustificato da prevedibilita'/accordo.
+  Nessun nuovo modello o libreria; stessi confini, niente gain aggiuntivo.
+  Rinuncia atomica su tutti i canali quando non si giustifica una strategia.
+- Diagnostica per click nel report edit/process e capability aggiuntive;
+  nessuna metrica numerica presentata come qualita' percettiva.
+- Auto/Lineare/Burg/Nessuna riparazione in GUI e REAPER, Undo/Redo e
+  preferenze persistenti separate dalle label. None e' un bypass, non gain.
+- Nuovo confronto cieco in build/rc3/auto_selection/listening/ASCOLTA.html,
+  aperto da editor/Ascolta_RC3.cmd: sei estratti di sviluppo + tre da altre
+  registrazioni flat, gruppi SHA distinti. Stesse 85/60 regioni per i tre
+  metodi, sorgenti intatte, PCM esterno alle regioni e residuo verificati.
+  A/B/C casuali, preferenze nel browser ed export JSON senza training.
+  NON aprire CHIAVE_PRIVATA.json prima del voto se si vuole mantenere il cieco.
+- A mask approvata comune: nuovo Auto 40/85 sui sei noti (vecchio 7), 35/60
+  sui tre tenuti da parte (vecchio 5). Sono conteggi operativi, non accuracy
+  o qualita'. Policy automatica reale ancora prudente: 75/85 in revisione,
+  sette applicati e tre rinunce. Non equiparare la policy al confronto cieco.
+- Release build; **37/37 CTest, 117,51 s**, nessun salto:
+  build/rc3/auto_selection/ctest.log. Test aggiunti per entrambe le scelte Auto,
+  None, identita' PCM, label e veri comandi GUI Undo/Redo.
+- Registrazioni pubbliche gia' fissate: p/t/k senza campioni modificati;
+  tre mix rischiosi ancora rifiutati. Nessun download o dato umano inventato.
+  REAPER nativo mouth/None/dialogo e direct/TimeMap PASS nella singola portable
+  PID 28992 (log auto_selection/reaper_{mouth,direct}*). La prima voice di
+  questa fase ha usato ancora il backend c9ff549 ed e' solo un controllo
+  precedente: non contarla come validazione del selettore nuovo.
+
+Prossima azione: timbrare il checkpoint, aggiornare e verificare i due ZIP
+RC3 e le prove REAPER con il backend estratto nuovo. Poi ascolto cieco
+dell'utente. RC2/indice ReaPack/pubblico invariati; nessuna stabile o push.
+
 # NL Breath Click Studio — RC3 verso la stabile, 25 ottobre 2026
 
 Strategia aggiornata: la prima 1.0 stabile deve includere respiri E click,

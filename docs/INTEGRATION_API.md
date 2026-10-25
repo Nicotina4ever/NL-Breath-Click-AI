@@ -35,6 +35,27 @@ Il client continua a usare il suo event loop, legge result.json scritto
 atomicamente e richiede annullamento creando cancel. Il worker interrompe
 soltanto il proprio processo figlio; hash prima/dopo proteggono gli originali.
 
+## De-click RC3: selezione e diagnostica
+
+`capabilities` aggiunge `click_auto_selector: 2` e `click_repair_strategies`
+(`auto`, `linear`, `predictive`, `none`), senza cambiare il protocollo CLI 1
+o lo schema EditPlan 2. `none` e' un bypass esplicito: non equivale ad attenuare
+e non cambia le label di rilevamento. I client devono controllare le capability
+prima di inviare nuove strategie a un backend precedente.
+
+Le operazioni di edit espongono `bypassed` e `click_strategy`: metodo richiesto,
+metodo effettivo, motivo, durata/contesto, errore sui campioni adiacenti,
+impatto locale normalizzato della Lineare, accordo delle previsioni,
+evidenza impulsiva, banda alta e cambio di livello. `-1` indica una metrica
+non calcolata. Il report di `process` espone anche `click_decisions`, con
+`review_required` per proposte non ammesse automaticamente.
+
+L'impatto locale e' un'euristica di selezione, non un punteggio di qualita'
+percettiva. Nessun allargamento dell'intervallo o guadagno aggiuntivo in Auto.
+I canali vengono modificati insieme solo dopo la decisione. Predittiva non
+ripiega silenziosamente su Lineare: se manca un contesto valido conserva
+l'evento, con un motivo esplicito. I report non diventano esempi umani.
+
 ## Condivisione facoltativa nell'installer modulare futuro
 
 - NL_AUDIO_ENGINE: percorso esplicito della CLI per l'adapter di sviluppo.

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "core/dsp/click_repair.h"
+#include "core/dsp/frame_features.h"
 #include <algorithm>
 #include <cmath>
 namespace bc {
@@ -33,53 +34,124 @@ std::vector<double> predict(const std::vector<double>& context, int count) {
     }
     return output;
 }
-bool predictable(const std::vector<double>& context, int gap) {
+double predictionError(const std::vector<double>& context, int gap) {
     // Cross-check on real, unmodified samples beside the gap. A voiced context
     // which Burg cannot reconstruct there is not safe to extrapolate inside it.
     const int n=std::min<int>(gap,context.size()/3);
-    if(n<2)return false;
+    if(n<2)return 1e6;
     auto estimated=predict(std::vector<double>(context.begin(),context.end()-n),n);
-    if(estimated.size()!=static_cast<size_t>(n))return false;
+    if(estimated.size()!=static_cast<size_t>(n))return 1e6;
     double error=0,power=0;
     for(int i=0;i<n;++i){const double actual=context[context.size()-n+i];error+=std::pow(estimated[i]-actual,2);power+=actual*actual;}
-    return error<=.1*std::max(power,1e-12);
+    return std::min(1e6,error/std::max(power,1e-12));
 }
-}
-ClickRepairStatus repairClick(std::vector<float>& audio,int channels,double rate,int64_t first,int64_t last,const std::string& method){
-    if(channels<=0||!std::isfinite(rate)||rate<=0||first<1||last<=first||last>=static_cast<int64_t>(audio.size()/channels))return ClickRepairStatus::Invalid;
-    if(last-first>rate*.045)return ClickRepairStatus::Invalid;
-    if(method!="auto"&&method!="linear"&&method!="predictive")return ClickRepairStatus::Invalid;
-    const int count=static_cast<int>(last-first);
-    const bool predictive=method=="predictive"||(method=="auto"&&count>rate*.00025);
-    const int context=std::min<int>(static_cast<int>(rate*.025),static_cast<int>(std::min(first,static_cast<int64_t>(audio.size()/channels)-last)));
-    std::vector<float> replacement(static_cast<size_t>(count)*channels);
-    for(int channel=0;channel<channels;++channel){
-        const double left=audio[(first-1)*channels+channel],right=audio[last*channels+channel];
-        std::vector<double> forward,backward;
-        if(predictive&&context>=96){
-            std::vector<double> before,after;
-            for(int i=context;i>0;--i)before.push_back(audio[(first-i)*channels+channel]);
-            for(int i=context-1;i>=0;--i)after.push_back(audio[(last+i)*channels+channel]);
-            forward=predict(before,count);backward=predict(after,count);
-            if(method=="auto") {
-                if(!predictable(before,count)||!predictable(after,count))return ClickRepairStatus::Declined;
-                double disagreement=0,power=0;
-                if(forward.size()!=static_cast<size_t>(count)||backward.size()!=static_cast<size_t>(count))return ClickRepairStatus::Declined;
-                for(int i=0;i<count;++i){disagreement+=std::pow(forward[i]-backward[count-1-i],2);power+=forward[i]*forward[i]+backward[i]*backward[i];}
-                if(disagreement>.1*std::max(power,1e-12))return ClickRepairStatus::Declined;
-            }
-        }
-        if(predictive && (forward.size()!=static_cast<size_t>(count) || backward.size()!=static_cast<size_t>(count)) && count>rate*.0005)
-            return method=="auto"?ClickRepairStatus::Declined:ClickRepairStatus::Invalid;
-        for(int i=0;i<count;++i){
-            const double t=double(i+1)/(count+1);
-            double value=left+(right-left)*t;
-            if(forward.size()==static_cast<size_t>(count)&&backward.size()==static_cast<size_t>(count))
-                value=(1-t)*forward[i]+t*backward[count-1-i];
-            replacement[static_cast<size_t>(i)*channels+channel]=static_cast<float>(value);
+double linearError(const std::vector<double>& context, int gap) {
+    // Hide intact samples on each side of the event, at two positions. This
+    // tests whether a straight bridge loses meaningful local voice curvature.
+    const int size=static_cast<int>(context.size());
+    if(gap<1 || size<gap*2+4)return 1e6;
+    double error=0,power=0,contextPower=0;
+    for(double v:context)contextPower+=v*v;
+    for(int offset:{(size-gap)/2,size-gap-2}) {
+        for(int i=0;i<gap;++i) {
+            const double actual=context[offset+i];
+            const double t=double(i+1)/(gap+1);
+            const double value=(1-t)*context[offset-1]+t*context[offset+gap];
+            error+=(value-actual)*(value-actual);power+=actual*actual;
         }
     }
-    std::copy(replacement.begin(),replacement.end(),audio.begin()+first*channels);
-    return ClickRepairStatus::Repaired;
+    return std::min(1e6,error/std::max({power,contextPower/size*gap*.02,1e-12}));
+}
+double impulseRatio(const std::vector<double>& before,const std::vector<double>& after,
+                    const std::vector<float>& audio,int channel,int channels,int64_t first,int64_t last) {
+    std::vector<double> residual;
+    for(const auto* context:{&before,&after})
+        for(size_t i=1;i+1<context->size();++i)
+            residual.push_back(std::abs((*context)[i]-.5*((*context)[i-1]+(*context)[i+1])));
+    if(residual.empty())return 0;
+    auto mid=residual.begin()+residual.size()/2;std::nth_element(residual.begin(),mid,residual.end());
+    double peak=0;
+    for(int64_t i=first;i<last;++i)
+        peak=std::max(peak,std::abs(double(audio[i*channels+channel])-.5*(audio[(i-1)*channels+channel]+audio[(i+1)*channels+channel])));
+    return std::min(1e6,peak/std::max(*mid,1e-5));
+}
+}
+ClickRepairStatus repairClick(std::vector<float>& audio,int channels,double rate,int64_t first,int64_t last,const std::string& method,ClickRepairDiagnostics* diagnostics){
+    ClickRepairDiagnostics d;d.requestedMethod=method;
+    auto finish=[&](ClickRepairStatus status,const char* reason){d.reason=reason;if(diagnostics)*diagnostics=d;return status;};
+    if(channels<=0||audio.size()%channels||!std::isfinite(rate)||rate<=0||rate>768000||first<0||last<=first||last>static_cast<int64_t>(audio.size()/channels))return finish(ClickRepairStatus::Invalid,"invalid_input");
+    d.durationMs=1000.*(last-first)/rate;
+    if(method=="none")return finish(ClickRepairStatus::Bypassed,"manual_bypass");
+    if(first<1||last>=static_cast<int64_t>(audio.size()/channels)||last-first>rate*.045)return finish(ClickRepairStatus::Invalid,"bounds_or_duration");
+    if(method!="auto"&&method!="linear"&&method!="predictive")return finish(ClickRepairStatus::Invalid,"unknown_strategy");
+    const int count=static_cast<int>(last-first);
+    const int context=std::min<int>(static_cast<int>(rate*.025),static_cast<int>(std::min(first,static_cast<int64_t>(audio.size()/channels)-last)));
+    d.contextMs=1000.*context/rate;
+    std::vector<std::vector<double>> linear(channels),predicted(channels);
+    bool linearSafe=true,predictiveSafe=true,microImpulse=true;
+    if(method=="auto") {d.linearValidationError=0;d.linearVoiceRisk=0;d.impulseRatio=1e6;d.contextLevelRatio=1;d.contextHighBandRatio=0;}
+    for(int channel=0;channel<channels;++channel){
+        const double left=audio[(first-1)*channels+channel],right=audio[last*channels+channel];
+        std::vector<double> before,after;
+        for(int i=context;i>0;--i)before.push_back(audio[(first-i)*channels+channel]);
+        for(int i=context-1;i>=0;--i)after.push_back(audio[(last+i)*channels+channel]);
+        for(int64_t i=first-context;i<last+context;++i)
+            if(!std::isfinite(audio[i*channels+channel]))return finish(ClickRepairStatus::Invalid,"nonfinite_audio");
+        for(int i=0;i<count;++i)linear[channel].push_back(left+(right-left)*double(i+1)/(count+1));
+        if(method=="linear")continue;
+        bool channelLinear=false;
+        if(method=="auto") {
+            const double le=std::max(linearError(before,count),linearError(after,count));
+            d.linearValidationError=std::max(d.linearValidationError,le);
+            // A pointwise waveform error overstates the impact of a very short
+            // bridge. Budget its footprint against the surrounding 25 ms of
+            // voice, with an increasing penalty for longer replacements.
+            const double voiceRisk=le*count/std::max(1,context)*(1+d.durationMs*d.durationMs/16.);
+            d.linearVoiceRisk=std::max(d.linearVoiceRisk,voiceRisk);
+            const double impulse=impulseRatio(before,after,audio,channel,channels,first,last);
+            d.impulseRatio=std::min(d.impulseRatio,impulse);
+            const bool micro=count<=rate*.00025 && impulse>=8;
+            microImpulse=microImpulse&&micro;
+            FrameAnalyzer::Config config;config.sampleRate=static_cast<float>(rate);
+            config.fftSize=128;while(config.fftSize<rate*.02 && config.fftSize<4096)config.fftSize*=2;
+            FrameAnalyzer analyzer(config);
+            std::vector<float> b(before.begin(),before.end()),a(after.begin(),after.end());
+            const auto bf=analyzer.analyze(b.data(),b.size());analyzer.reset();
+            const auto af=analyzer.analyze(a.data(),a.size());
+            const double level=std::max(bf.rms,af.rms)/std::max(1e-5f,std::min(bf.rms,af.rms));
+            const double high=std::max(bf.highBandRatio,af.highBandRatio);
+            d.contextLevelRatio=std::max(d.contextLevelRatio,level);d.contextHighBandRatio=std::max(d.contextHighBandRatio,high);
+            const bool onset=level>8;
+            const bool noisy=high>.75 && std::max(bf.harmonicRatio,af.harmonicRatio)<.25;
+            channelLinear=(micro || (voiceRisk<=.10 && impulse>=8)) && (!onset||micro) && (!noisy||micro);
+            linearSafe=linearSafe&&channelLinear;
+        }
+        // Prefer the simpler bridge when it passes a local voice-retention
+        // check. Burg is evaluated only when that bridge cannot be justified.
+        if(method=="auto"&&channelLinear)continue;
+        auto forward=context>=96?predict(before,count):std::vector<double>{};
+        auto backward=context>=96?predict(after,count):std::vector<double>{};
+        if(forward.size()!=static_cast<size_t>(count)||backward.size()!=static_cast<size_t>(count)) {
+            predictiveSafe=false;continue;
+        }
+        const double pe=std::max(predictionError(before,count),predictionError(after,count));
+        d.predictiveValidationError=std::max(d.predictiveValidationError,pe);
+        double disagreement=0,power=0;
+        for(int i=0;i<count;++i){disagreement+=std::pow(forward[i]-backward[count-1-i],2);power+=forward[i]*forward[i]+backward[i]*backward[i];
+            const double t=double(i+1)/(count+1);predicted[channel].push_back((1-t)*forward[i]+t*backward[count-1-i]);}
+        const double agreement=disagreement/std::max(power,1e-12);
+        d.predictionDisagreement=std::max(d.predictionDisagreement,agreement);
+        if(method=="auto" && (pe>.1||agreement>.1||d.impulseRatio<8||d.contextLevelRatio>8))predictiveSafe=false;
+    }
+    bool useLinear=method=="linear"||(method=="auto"&&linearSafe);
+    if(!useLinear) {
+        for(const auto& channel:predicted)if(channel.size()!=static_cast<size_t>(count))predictiveSafe=false;
+        if(!predictiveSafe)return finish(ClickRepairStatus::Declined,context<96?"insufficient_context_for_burg":d.contextLevelRatio>8?"vocal_onset_or_level_change":"context_does_not_justify_reconstruction");
+    }
+    d.selectedMethod=useLinear?"linear":"predictive";
+    // Commit all channels together, using the exact requested interval.
+    for(int i=0;i<count;++i)for(int c=0;c<channels;++c)
+        audio[(first+i)*channels+c]=static_cast<float>((useLinear?linear:predicted)[c][i]);
+    return finish(ClickRepairStatus::Repaired,method!="auto"?"manual_strategy":useLinear?(microImpulse?"isolated_micro_impulse":"linear_context_validated"):"burg_context_validated");
 }
 }

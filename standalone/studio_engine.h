@@ -115,6 +115,8 @@ struct EditOperationResult {
     int64_t editedStart = 0;
     bool applied = false;
     bool declined = false;
+    bool bypassed = false;
+    ClickRepairDiagnostics clickRepair;
     std::string note;
 };
 
@@ -202,6 +204,7 @@ struct Report {
     std::string outputSha256;
     Settings settings;
     std::vector<EventMetric> metrics;
+    std::vector<EditOperationResult> clickDecisions;
     double outsideMaxDeltaDb = 0.0;
     double outsideMeanDeltaDb = 0.0;
     int processedEvents = 0;

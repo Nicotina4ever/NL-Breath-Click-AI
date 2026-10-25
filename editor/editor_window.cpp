@@ -1052,6 +1052,7 @@ void EditorWindow::createMenus() {
         {MF_STRING, EditorCommand::kClickRepairAuto, L"De-click: automatico"},
         {MF_STRING, EditorCommand::kClickRepairLinear, L"De-click: interpolazione lineare"},
         {MF_STRING, EditorCommand::kClickRepairPredictive, L"De-click: ricostruzione predittiva"},
+        {MF_STRING, EditorCommand::kClickRepairNone, L"De-click: nessuna riparazione"},
         {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kRegionGainDown, L"Attenua di piu' (3 dB)"},
         {MF_STRING, EditorCommand::kRegionGainUp, L"Attenua di meno (3 dB)"},
@@ -1921,7 +1922,8 @@ void EditorWindow::onCommand(int commandId) {
         case EditorCommand::kStudioDetectorFusion: commandDetectorMode("fusion"); break;
         case EditorCommand::kClickRepairAuto:
         case EditorCommand::kClickRepairLinear:
-        case EditorCommand::kClickRepairPredictive: {
+        case EditorCommand::kClickRepairPredictive:
+        case EditorCommand::kClickRepairNone: {
             auto indices=view_.selectedRegions();
             if(indices.empty()&&view_.selectedRegion()>=0)indices.push_back(view_.selectedRegion());
             document_.beginUndoGroup("Algoritmo de-click");
@@ -1930,7 +1932,7 @@ void EditorWindow::onCommand(int commandId) {
                 auto region=document_.regions()[index];
                 if(region.kind!=DetectionKind::Click)continue;
                 region.repair=true;region.editMode=0;region.manualOperation=false;
-                region.repairMethod=commandId==EditorCommand::kClickRepairLinear?"linear":
+                region.repairMethod=commandId==EditorCommand::kClickRepairNone?"none":commandId==EditorCommand::kClickRepairLinear?"linear":
                     commandId==EditorCommand::kClickRepairPredictive?"predictive":"auto";
                 region.approved=region.enabled=true;region.decisionSource="user";
                 document_.updateRegion(index,region);

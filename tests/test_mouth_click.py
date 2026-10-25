@@ -71,6 +71,30 @@ with tempfile.TemporaryDirectory(prefix='nlbc_mouth_') as tmp:
     assert session['regions'] and all(r['kind']==1 and r['learning_label']=='click_false_positive' for r in session['regions'])
     trained=run('profile-train','--plan',labels,'--out',root/'must_not_train.ini',ok=False)
     assert '0 e 0' in trained.stderr,'click labels leaked into breath calibrator'
+    # Automatic selector must demonstrate both real branches on separate known
+    # references. A safer no-op alone is not evidence of useful click repair.
+    auto,_=render('auto')
+    auto_report=json.loads((root/'auto/synthetic_click_edit.wav.edit.json').read_text())
+    decision=auto_report['operations'][0]['click_strategy']
+    assert decision['selected']=='predictive' and decision['predictive_validation_error']<=.1
+    assert np.mean((auto[first:last]-clean[first:last])**2)<before_mse*.05
+    straight=np.linspace(-.05,.05,len(noisy),dtype=np.float32);corrupt=straight.copy();corrupt[digital]+=.6
+    ramp=root/'ramp.wav';sf.write(ramp,corrupt,sr,subtype='FLOAT')
+    spec=dict(clicks);spec['events']=[dict(kind=1,start=digital-20,end=digital+21,enabled=True,approved=True,mode='attenuate',repair=True,repair_method='auto')]
+    path=root/'ramp.json';path.write_text(json.dumps(spec));out=root/'ramp';out.mkdir()
+    run('edit',ramp,'--plan',path,'--out-dir',out)
+    d=json.loads((out/'ramp_edit.wav.edit.json').read_text())['operations'][0]['click_strategy']
+    assert d['selected']=='linear' and d['linear_voice_risk']<=.1 and d['requested']=='auto',d
+    # None is an explicit bypass, not an attenuation or an automatic refusal.
+    spec['events'][0].update(repair_method='none',learning_label='click_confirmed',training_eligible=True,decision_source='user')
+    path=root/'none.json';path.write_text(json.dumps(spec));out=root/'none';out.mkdir()
+    run('edit',ramp,'--plan',path,'--out-dir',out)
+    bypass,_=sf.read(out/'ramp_edit.wav',dtype='float32')
+    r=json.loads((out/'ramp_edit.wav.edit.json').read_text());op=r['operations'][0]
+    assert np.array_equal(bypass,corrupt) and r['applied_events']==r['declined_events']==0
+    assert op['bypassed'] and op['click_strategy']['reason']=='manual_bypass'
+    run('labels-export','--plan',path,'--out',root/'none_labels.json')
+    assert json.loads((root/'none_labels.json').read_text())['regions'][0]['learning_label']=='click_confirmed'
     # A successful first-channel prediction must not modify either channel if
     # another channel is unpredictable. Batch still repairs the separate impulse.
     stereo=np.column_stack((noisy,np.random.default_rng(73).normal(0,.01,len(noisy)).astype(np.float32)))

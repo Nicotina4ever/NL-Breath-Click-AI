@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "core/detect/detection.h"
+#include "core/dsp/click_repair.h"
 
 namespace bc {
 
@@ -61,12 +62,18 @@ struct RegionOperation {
     int64_t lengthSamples() const { return endSample - startSample; }
 };
 
+struct ClickRepairRecord {
+    RegionOperation operation;
+    ClickRepairDiagnostics diagnostics;
+    ClickRepairStatus status = ClickRepairStatus::Invalid;
+};
 struct EditReport {
     size_t breathRegions = 0;
     size_t clickRegionsRepaired = 0;
     size_t clickRegionsAttenuated = 0;
     size_t clickRegionsSkipped = 0;
     std::vector<RegionOperation> declinedClicks;
+    std::vector<ClickRepairRecord> clickDecisions;
     size_t regionsDisabled = 0;
     float maxGainReductionDb = 0.0f;
     int64_t samplesModified = 0;

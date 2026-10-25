@@ -277,7 +277,7 @@ function X.label(indices,label)
     else X.review(function(s) s.plan=st.plan end) end
 end
 function X.repair_method(indices,method)
-    check(method=='auto' or method=='linear' or method=='predictive','Algoritmo non valido')
+    check(method=='auto' or method=='linear' or method=='predictive' or method=='none','Algoritmo non valido')
     local ctx=context();local st=clone(ctx.state);local applied=false
     selected_events(st,indices,function(e)
         check(e.kind==1,'Seleziona un click');e.repair_method=method;e.repair=true;e.bcs_edited=true;applied=applied or e.bcs_applied
@@ -380,9 +380,9 @@ local function commit_render(entries)
         local report,err=J.read(entry.result.report); check(report,err)
         check(report.rejected_events==0 and report.edited_frames>0,'Il motore ha rifiutato il piano: take conservata')
         for _,op in ipairs(report.operations or {}) do
-            if op.declined then
+            if op.declined or op.bypassed then
                 for _,e in ipairs(entry.next_state.plan.events) do
-                    if e.kind==op.kind and e.start==op.start and e['end']==op['end'] then e.bcs_applied=false;e.bcs_declined=op.note end
+                    if e.kind==op.kind and e.start==op.start and e['end']==op['end'] then e.bcs_applied=false;e.bcs_declined=op.declined and op.note or nil;e.bcs_bypassed=op.bypassed or nil end
                 end
             end
         end

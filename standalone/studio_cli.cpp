@@ -925,7 +925,7 @@ static int runStudioCli(int argc, char** argv) {
         std::cout << "{\"protocol\":\"nl.breathclick.cli\",\"protocol_version\":1,"
                      "\"version\":\"" BC_STUDIO_VERSION "\",\"source_commit\":\"" BC_SOURCE_COMMIT "\","
                      "\"backend\":\"cpu\",\"reaper_bridge\":1,\"direct_editing\":2,"
-                     "\"mouth_click_engine\":1,\"personal_profiles\":1,\"edit_plan_schema\":2}\n";
+                     "\"mouth_click_engine\":1,\"click_auto_selector\":2,\"click_repair_strategies\":[\"auto\",\"linear\",\"predictive\",\"none\"],\"personal_profiles\":1,\"edit_plan_schema\":2}\n";
         return 0;
     }
     if (command == "probe") {

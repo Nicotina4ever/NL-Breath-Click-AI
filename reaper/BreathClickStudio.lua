@@ -1,4 +1,4 @@
--- SPDX-License-Identifier: MPL-2.0
+﻿-- SPDX-License-Identifier: MPL-2.0
 -- @description NL Breath Click Studio - editing diretto, TimeMap e apprendimento
 -- @version 1.0.0-rc.3
 -- @author Nicola Lanci Voice Over
@@ -45,8 +45,8 @@ function UI.action(name)
     elseif name=='Preserva voce' then X.label(UI.selected,'vocal_transient')
     elseif name=='Click mancato' then UI.reveal_id=X.add_manual('missed_click',1)
     elseif name=='Algoritmo' then
-        local choice=gfx.showmenu('Auto|Lineare|Predittivo')
-        if choice>0 then X.repair_method(UI.selected,({'auto','linear','predictive'})[choice]) end
+        local choice=gfx.showmenu('Auto|Lineare|Predittiva (Burg)|Nessuna riparazione')
+        if choice>0 then X.repair_method(UI.selected,({'auto','linear','predictive','none'})[choice]) end
     elseif name=='Analizza' then X.begin('analyze',X.selected_items())
     elseif name=='Applica incluse' then X.begin('render',X.selected_items())
     elseif name=='Annulla lavoro' then X.cancel()
@@ -256,7 +256,7 @@ function UI.draw()
         local a,b=X.event_interval(ctx,e)
         local labels={breath_confirmed='confermato',false_positive='falso positivo',missed_breath='mancato confermato',editorial_exclusion='escluso editoriale',click_confirmed='click confermato',click_false_positive='falso click',missed_click='click mancato',mouth_click_confirmed='schiocco confermato',vocal_transient='voce preservata'}
         local cr,cg,cb=.91,.86,.65;if e.kind==1 then cr,cg,cb=.98,.57,.43 end;if not e.approved then cr,cg,cb=.48,.52,.56 end
-        text(19,y+3,(e.approved and '[x]' or '[ ]')..string.format(' BC%02d   %7.3f → %7.3f    %-8s  %s · %s%s',e.bcs_short or index,a,b,modes[e.mode] or e.mode,e.kind==1 and (kinds[e.classification] or 'Click') or 'Respiro',e.bcs_applied and 'APPLICATO' or e.bcs_declined and 'AUTO: CONSERVATO' or 'proposto',labels[e.learning_label] and (' · '..labels[e.learning_label]) or ''),cr,cg,cb)
+        text(19,y+3,(e.approved and '[x]' or '[ ]')..string.format(' BC%02d   %7.3f → %7.3f    %-8s  %s · %s%s',e.bcs_short or index,a,b,modes[e.mode] or e.mode,e.kind==1 and (kinds[e.classification] or 'Click') or 'Respiro',e.repair and e.repair_method=='none' and 'NESSUNA RIPARAZIONE' or e.bcs_applied and 'APPLICATO' or e.bcs_declined and 'CONSERVATO' or 'proposto',labels[e.learning_label] and (' · '..labels[e.learning_label]) or ''),cr,cg,cb)
         if clicked and inside(12,y,gfx.w-24,height) then
             if (gfx.mouse_cap&4)~=0 then UI.selected[index]=not UI.selected[index] or nil
             elseif (gfx.mouse_cap&8)~=0 then

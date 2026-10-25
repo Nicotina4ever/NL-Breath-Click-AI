@@ -71,6 +71,13 @@ local function run()
     X.label({[index]=true},'click_confirmed');test(X.state(item).plan.events[index].training_eligible,'Click truth is explicit, separate from breath profile')
     X.repair_method({[index]=true},'linear');X.apply_selected({[index]=true},'repair');wait()
     test(X.state(item).plan.events[index].repair_method=='linear','Per-event alternative algorithm persists')
+    local label=X.state(item).plan.events[index].learning_label
+    X.repair_method({[index]=true},'none');wait()
+    test(X.state(item).plan.events[index].repair_method=='none' and not X.state(item).plan.events[index].bcs_applied,'None bypasses reconstruction without attenuation')
+    test(X.state(item).plan.events[index].learning_label==label,'Repair preference does not change detection truth')
+    X.undo(false);test(X.state(item).plan.events[index].repair_method=='linear','Undo restores the preceding repair method')
+    X.undo(true);test(X.state(item).plan.events[index].repair_method=='none','Redo restores bypass preference')
+    X.repair_method({[index]=true},'linear');X.apply_selected({[index]=true},'repair');wait()
     local second=new_item(3);X.settings.detect_breath=true;X.settings.detect_clicks=false
     X.begin('analyze',{second});wait();local breath=X.state(second)
     for _,e in ipairs(breath.plan.events) do test(e.kind==0,'Breath-only never adds click candidates')end

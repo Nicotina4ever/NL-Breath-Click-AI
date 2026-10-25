@@ -97,6 +97,7 @@ std::vector<float> RegionEditor::buildGainCurve(int64_t frameCount,
 
     for (const RegionOperation& operation : operations) {
         // I click riparati per interpolazione non producono attenuazione.
+        if(operation.kind==DetectionKind::Click && operation.repair && operation.repairMethod=="none")continue;
         if (shouldRepair(operation, sampleRate, settings)) {
             continue;
         }
@@ -165,6 +166,11 @@ EditReport RegionEditor::applyOperations(std::vector<float>& interleaved,
     for (const RegionOperation& operation : operations) {
         if (operation.kind != DetectionKind::Click) continue;
         if (!operation.repair) continue;
+        if(operation.repairMethod=="none") {
+            ClickRepairRecord record;record.operation=operation;
+            record.status=ClickRepairStatus::Bypassed;record.diagnostics.requestedMethod="none";
+            record.diagnostics.reason="manual_bypass";report.clickDecisions.push_back(record);continue;
+        }
 
         if (!shouldRepair(operation, sampleRate, settings)) {
             continue;   // verra' attenuato al passo 2
@@ -180,7 +186,9 @@ EditReport RegionEditor::applyOperations(std::vector<float>& interleaved,
         const int64_t context=static_cast<int64_t>(std::ceil(sampleRate*.025));
         const int64_t from=std::max<int64_t>(0,start-context),to=std::min(frameCount,end+context);
         std::vector<float> local(interleaved.begin()+from*channels,interleaved.begin()+to*channels);
-        const auto status=repairClick(local, channels, sampleRate, start-from, end-from, operation.repairMethod);
+        ClickRepairDiagnostics diagnostics;
+        const auto status=repairClick(local, channels, sampleRate, start-from, end-from, operation.repairMethod,&diagnostics);
+        report.clickDecisions.push_back({operation,diagnostics,status});
         if(status==ClickRepairStatus::Declined){report.declinedClicks.push_back(operation);continue;}
         if (status==ClickRepairStatus::Invalid) {
             ++report.clickRegionsSkipped;

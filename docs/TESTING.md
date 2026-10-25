@@ -100,6 +100,16 @@ temporanei isolati: questa prova non equivale a Windows pulito.
 
 ## Prova professionale breve ancora necessaria
 
+Nuovo confronto dopo feedback: `scripts/compare_click_strategies.py --trial
+<primo-trial> --cli <CLI-nuova> --baseline-cli <CLI-precedente> --holdout
+<registrazioni-distinte> --work build/rc3/auto_selection/listening`.
+Le approvazioni e gli intervalli sono identici per Auto/Lineare/Burg: non
+confrontare un filtro prudente con alternative forzate su tutti i candidati.
+La policy di ammissione va misurata separatamente dal selettore di riparazione.
+Il generatore conserva gruppi SHA distinti, matrice e chiave casuale fuori
+da Git. Non cambiare i criteri dopo aver letto i risultati dei gruppi tenuti
+da parte. I voti locali/esportati sono preferenze d'ascolto, non label click.
+
 Usare copie di voce e l'ambiente audio gia' configurato.
 
 1. Importare uno spot; DSP/Fusion devono indicare il metodo effettivo o un

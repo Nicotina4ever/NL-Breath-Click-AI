@@ -59,6 +59,21 @@ std::string jsonEscape(const std::string& text) {
     return out;
 }
 
+void writeClickDiagnostics(std::ostream& out,const ClickRepairDiagnostics& d) {
+    out << "{\"requested\": \"" << jsonEscape(d.requestedMethod)
+            << "\", \"selected\": \"" << jsonEscape(d.selectedMethod)
+            << "\", \"reason\": \"" << jsonEscape(d.reason)
+            << "\", \"duration_ms\": " << d.durationMs
+            << ", \"context_ms\": " << d.contextMs
+            << ", \"linear_validation_error\": " << d.linearValidationError
+            << ", \"linear_voice_risk\": " << d.linearVoiceRisk
+            << ", \"predictive_validation_error\": " << d.predictiveValidationError
+            << ", \"prediction_disagreement\": " << d.predictionDisagreement
+            << ", \"impulse_ratio\": " << d.impulseRatio
+            << ", \"context_high_band_ratio\": " << d.contextHighBandRatio
+            << ", \"context_level_ratio\": " << d.contextLevelRatio << "}";
+}
+
 std::string formatDb(double db) {
     char buffer[64] = {};
     std::snprintf(buffer, sizeof(buffer), "%.2f", db);
@@ -694,10 +709,10 @@ bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
     for (const Event& event : plan.events) {
         if (!event.enabled || !event.approved) continue;
         if(event.repair && event.kind==DetectionKind::Click &&
-           (event.repairMethod!="auto" && event.repairMethod!="linear" && event.repairMethod!="predictive")) {
+           (event.repairMethod!="auto" && event.repairMethod!="linear" && event.repairMethod!="predictive" && event.repairMethod!="none")) {
             if(error)*error="Algoritmo de-click non riconosciuto";return false;
         }
-        if(event.repair && event.kind==DetectionKind::Click && event.endSample-event.startSample>original.sampleRate*.045) {
+        if(event.repair && event.kind==DetectionKind::Click && event.repairMethod!="none" && event.endSample-event.startSample>original.sampleRate*.045) {
             if(error)*error="Regione de-click oltre 45 ms: correggi i confini prima di riparare";return false;
         }
         if (event.startSample < 0 || event.endSample > original.frameCount() ||
@@ -905,6 +920,12 @@ bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
     std::vector<float> gainCurve(static_cast<size_t>(outputFrames), 1.f);
     std::vector<RegionOperation> repairs;
     for (const Event& event : approved) {
+        if(event.kind==DetectionKind::Click && event.repair && event.repairMethod=="none") {
+            EditOperationResult op;op.event=event;op.bypassed=true;
+            op.note="Nessuna riparazione: scelta manuale, originale conservato";
+            op.clickRepair.requestedMethod="none";op.clickRepair.reason="manual_bypass";
+            result->operations.push_back(op);continue;
+        }
         if (event.mode != EditMode::Attenuate && event.mode != EditMode::Silence) continue;
         bool removedStart = false;
         bool removedEnd = false;
@@ -969,10 +990,15 @@ bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
     for(auto& op:result->operations) {
         if(op.event.kind!=DetectionKind::Click||!op.event.repair||!op.applied)continue;
         const auto end=result->map.mapOriginal(op.event.endSample);
+        for(const auto& decision:repaired.clickDecisions) {
+            if(op.editedStart<decision.operation.endSample && end>decision.operation.startSample) {
+                op.clickRepair=decision.diagnostics;break;
+            }
+        }
         for(const auto& declined:repaired.declinedClicks) {
             if(op.editedStart<declined.endSample && end>declined.startSample) {
                 op.applied=false;op.declined=true;
-                op.note="De-click automatico rinunciato: contesto non prevedibile; originale conservato, confronta le alternative in anteprima";
+                op.note="De-click conservato: contesto non sufficiente per una riparazione sicura";
                 --result->appliedEvents;++result->declinedEvents;break;
             }
         }
@@ -1096,6 +1122,12 @@ bool processFile(const std::string& inputPath,
     for(auto& event:processingPlan.events)event.fadeMs=settings.fadeMs;
     EditResult rendered;
     if(!applyEditPlan(original,processingPlan,&rendered,error))return false;
+    report->clickDecisions.clear();
+    for(const auto& op:rendered.operations)if(op.event.kind==DetectionKind::Click)report->clickDecisions.push_back(op);
+    for(const auto& event:analysis.events)if(event.kind==DetectionKind::Click && (!event.approved||!event.enabled)) {
+        EditOperationResult op;op.event=event;op.clickRepair.requestedMethod=event.repairMethod;
+        op.clickRepair.reason="review_required";op.note="Proposta in attesa di revisione";report->clickDecisions.push_back(op);
+    }
     AudioBuffer processed=std::move(rendered.audio);
 
     const WavFormat format = chooseFormat(info);
@@ -1835,6 +1867,10 @@ bool writeEditReportJson(const std::string& path, const EditPlan& plan,
             << ", \"mode\": \"" << editModeName(op.event.mode) << "\""
             << ", \"applied\": " << (op.applied ? "true" : "false")
             << ", \"declined\": " << (op.declined ? "true" : "false")
+            << ", \"bypassed\": " << (op.bypassed ? "true" : "false")
+            << ", \"click_strategy\": ";
+        writeClickDiagnostics(out,op.clickRepair);
+        out
             << ", \"edited_start\": " << op.editedStart
             << ", \"removed_samples\": " << op.removedSamples
             << ", \"safety_margin_samples\": " << op.safetyMarginSamples
@@ -2178,7 +2214,16 @@ bool writeReportJson(const std::string& path, const Report& report,
         << "  \"processing_s\": " << report.processingSeconds << ",\n"
         << "  \"wav_padding\": " << (report.wav.dataPadding ? "true" : "false")
         << ",\n  \"riff_size_patched\": " << (report.wav.riffSizePatched ? "true" : "false")
-        << ",\n  \"events\": [\n";
+        << ",\n  \"click_decisions\": [\n";
+    for(size_t i=0;i<report.clickDecisions.size();++i) {
+        const auto& op=report.clickDecisions[i];
+        out << "    {\"start\": " << op.event.startSample << ", \"end\": " << op.event.endSample
+            << ", \"classification\": \"" << jsonEscape(op.event.classification) << "\""
+            << ", \"approved\": " << (op.event.approved?"true":"false")
+            << ", \"applied\": " << (op.applied?"true":"false") << ", \"click_strategy\": ";
+        writeClickDiagnostics(out,op.clickRepair);out << "}" << (i+1<report.clickDecisions.size()?",":"") << "\n";
+    }
+    out << "  ],\n  \"events\": [\n";
     for (size_t i = 0; i < report.metrics.size(); ++i) {
         const EventMetric& m = report.metrics[i];
         out << "    {\"start_s\": " << static_cast<double>(m.startSample) / report.analysis.sampleRate

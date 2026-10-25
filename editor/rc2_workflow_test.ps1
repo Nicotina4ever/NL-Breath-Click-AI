@@ -278,6 +278,13 @@ try {
  Cmd 2548
  Check ([math]::Abs((Msg $h 0x8144 240060)-($originalClick-$processedClick)) -le 2) 'removed-signal player equals original minus processed PCM'
  Cmd 1502
+ Cmd 2549; Cmd 1208
+ Check ((Msg $h 0x8142 240060) -eq $originalClick) 'None preserves original click without attenuation'
+ Cmd 1100; Cmd 1208
+ Check ((Msg $h 0x8142 240060) -eq $processedClick) 'Undo restores prior click strategy'
+ Cmd 1101; Cmd 1208
+ Check ((Msg $h 0x8142 240060) -eq $originalClick) 'Redo restores None repair preference'
+ Cmd 2546; Cmd 1208
  Cmd 1315; Cmd 1208
  Check ([math]::Abs((Msg $h 0x8142 240060)-$originalClick*[math]::Pow(10,-12/20.0)) -le 2) 'explicit Attenua on a click applies gain rather than reconstruction'
  Cmd 1100
