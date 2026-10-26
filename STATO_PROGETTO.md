@@ -29,10 +29,38 @@ Lineare 4/4, Burg 5/5, artefatti 1/5 tutti. Voti e vecchio confronto intatti.
 - scripts/summarize_listening_feedback.py mantiene le preferenze fuori dal
   training. Generatore confronto esteso a rivisitare pochi estratti e
   riservare nuovi gruppi SHA, senza riscrivere studi o voti esistenti.
+- **Checkpoint motore/binari: 7e58b3f7e554d76f790a6db0df99bb9fa069a7a0**.
+  ZIP aggiornati in dist/rc3, SHA-256:
+  - Standalone: **65e6084132d5a6525bb9995d023d933ccc0c6a9c78cd5b86c0f9a0aefda567f2**.
+  - REAPER Beta: **023e62afab1b0c2c4bdcd459a039faf29b314ac0776821fbfccbce99133caf42**.
+  Pacchetto estratto: sette suite GUI, 111 file/33 dipendenze PE PASS;
+  installazioni indipendenti PASS, in listening_feedback/verify_studio.log
+  e install_result.json. Dipendenze fissate, nessun nuovo download.
+- REAPER reale dal nuovo ZIP: **31** controlli click/dialogo/None, **103**
+  editing/TimeMap, **28** su copia vocale, tutti PASS nel solo **PID 36884**.
+  Run rc3_feedback_pack_{mouth_retry,direct,voice}, audio/residuo verificati.
+  Il vecchio PID 28992 non esponeva piu' finestre: prima inizializzazione
+  rifiutata dal gate, nessun test avviato. Riavviata soltanto la stessa portable
+  dopo controllo percorso/PID; nessuna nuova copia. Countdown reale **9,343 s**,
+  un click normale su Still Evaluating abilitato, poi riuso del processo.
+  Corretto verify_audio.py: la regione di Attenua e' quella del piano, non
+  il solo insieme di campioni diversi dopo riparazione (Burg puo' ricostruirne
+  alcuni esattamente). Verificatore passato su output precedente e nuovo;
+  CTest pertinenti **4/4** dopo la correzione dell'harness; nessuna modifica
+  al motore o ai pacchetti dopo 7e58b3f.
+- Confronto cieco breve pronto: **listening_feedback/listening/ASCOLTA.html**,
+  aperto da editor/Ascolta_RC3.cmd. Tre estratti votati rivisitati e due
+  nuove registrazioni riservate, ordine A/B/C nuovo. Sui due nuovi gruppi:
+  29/42 applicati, 13 conservati; nessuna conclusione percettiva automatica.
+  **30 confronti PCM** fra pagina e due pacchetti, 40 link audio validi;
+  voce nativa identica ai due backend sul piano singolo, residuo errore 0.0.
+  Otto originali e voti immutati, sette artefatti RC2 immutati, nessun audio
+  privato nei pacchetti: listening_feedback/delivery_result.json.
 
-Prossima azione: timbrare questo checkpoint e verificare i due ZIP aggiornati
-con REAPER reale; preparare confronto breve con tre estratti gia' votati e
-due registrazioni nuove. Nessun push, release o aggiornamento RC2/ReaPack.
+**Prossima azione:** ascolto dei cinque estratti da editor/Ascolta_RC3.cmd,
+voto A/B/C ed Esporta risposte per valutare il nuovo Auto. Le applicazioni
+sono provabili con editor/Prova_RC3.cmd e reaper/Prova_RC3.cmd. Nessun push,
+release o aggiornamento RC2/ReaPack.
 Qualita' percettiva del nuovo Auto ancora da ascoltare; Windows pulito,
 DPI 125/150%, FX professionali e CI macOS/Linux del nuovo codice restano aperti.
 Le sezioni seguenti descrivono checkpoint e pacchetti precedenti.

@@ -23,12 +23,23 @@ if 'clean' in result:  # Actual sources attached by mouth_click.lua, not a CLI s
     changed = np.any(raw != edited, axis=1)
     assert np.any(changed) and np.max(np.abs(edited-clean)) < .001
     assert np.max(np.abs(residual-(raw-edited))) < 1e-7
-    assert np.max(np.abs(attenuated[changed]-raw[changed]*10**(-12/20))) < 1e-7
-    assert np.array_equal(attenuated[~changed],raw[~changed])
+    # A predictive repair may reconstruct some requested samples EXACTLY.
+    # Its actual PCM differences are not the full region to which gain applies.
+    edit_report = json.loads(Path(str(result['output'])+'.edit.json').read_text(encoding='utf-8-sig'))
+    region = np.zeros(len(raw), dtype=bool)
+    for operation in edit_report['operations']:
+        if operation['applied']:
+            first, last = operation['start'], operation['end']
+            assert 0 <= first < last <= len(raw)
+            region[first:last] = True
+    assert np.any(region) and np.all(~changed | region)
+    assert np.max(np.abs(attenuated[region]-raw[region]*10**(-12/20))) < 1e-7
+    assert np.array_equal(attenuated[~region],raw[~region])
     uncertain, _ = sf.read(result['declined_source'], dtype='float32', always_2d=True)
     preserved, _ = sf.read(result['declined_output'], dtype='float32', always_2d=True)
     assert np.array_equal(uncertain,preserved), 'Declined reconstruction changed actual take PCM'
     report = dict(status='passed', frames=len(raw), modified_frames=int(np.count_nonzero(changed)),
+                  repair_region_frames=int(np.count_nonzero(region)),
                   residual_max_error=float(np.max(np.abs(residual-(raw-edited)))), declined_pcm_exact=True)
     args.report.with_name('click_audio_validation.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
     print(json.dumps(report));raise SystemExit(0)
