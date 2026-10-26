@@ -85,6 +85,35 @@ with tempfile.TemporaryDirectory(prefix='nlbc_mouth_') as tmp:
     run('edit',ramp,'--plan',path,'--out-dir',out)
     d=json.loads((out/'ramp_edit.wav.edit.json').read_text())['operations'][0]['click_strategy']
     assert d['selected']=='linear' and d['linear_voice_risk']<=.1 and d['requested']=='auto',d
+    # A different phoneme 8 ms away must not be mistaken for an onset at the
+    # repair boundary. Conversely a real local level transition remains guarded.
+    level=np.full(len(noisy),.005,dtype=np.float32)
+    level[digital-1200:digital-384]=.15
+    level[digital]+=.6
+    distant=root/'distant.wav';sf.write(distant,level,sr,subtype='FLOAT')
+    path=root/'distant.json';path.write_text(json.dumps(spec));out=root/'distant';out.mkdir()
+    run('edit',distant,'--plan',path,'--out-dir',out)
+    result=json.loads((out/'distant_edit.wav.edit.json').read_text())
+    d=result['operations'][0]['click_strategy']
+    assert result['applied_events']==1 and d['context_level_ratio']>8 and d['boundary_level_ratio']<2,d
+    level[digital+21:]=.15
+    onset=root/'onset.wav';sf.write(onset,level,sr,subtype='FLOAT')
+    out=root/'onset';out.mkdir();run('edit',onset,'--plan',path,'--out-dir',out)
+    result=json.loads((out/'onset_edit.wav.edit.json').read_text())
+    unchanged,_=sf.read(out/'onset_edit.wav',dtype='float32')
+    assert result['declined_events']==1 and np.array_equal(unchanged,level),result
+    assert decision['predictive_voice_risk']<decision['linear_voice_risk']*.8,decision
+    assert decision['predictive_bridge_error']>=0 and decision['predictive_voice_risk']<=.1,decision
+    # Even an admissible short Linear bridge should yield to Burg when the
+    # identical hidden-sample test predicts substantially lower voice loss.
+    periodic=clean.copy();periodic[digital]+=.6
+    periodicfile=root/'periodic.wav';sf.write(periodicfile,periodic,sr,subtype='FLOAT')
+    path=root/'periodic.json';path.write_text(json.dumps(spec));out=root/'periodic';out.mkdir()
+    run('edit',periodicfile,'--plan',path,'--out-dir',out)
+    d=json.loads((out/'periodic_edit.wav.edit.json').read_text())['operations'][0]['click_strategy']
+    assert d['selected']=='predictive' and d['linear_voice_risk']<=.1,d
+    repaired,_=sf.read(out/'periodic_edit.wav',dtype='float32')
+    assert np.mean((repaired[digital-20:digital+21]-clean[digital-20:digital+21])**2)<1e-7
     # None is an explicit bypass, not an attenuation or an automatic refusal.
     spec['events'][0].update(repair_method='none',learning_label='click_confirmed',training_eligible=True,decision_source='user')
     path=root/'none.json';path.write_text(json.dumps(spec));out=root/'none';out.mkdir()

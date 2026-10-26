@@ -2,23 +2,27 @@
 
 Non pubblicata: la RC2 e i suoi asset rimangono invariati.
 
-## Aggiornamento Auto dopo il primo ascolto
+## Aggiornamento Auto dopo il confronto cieco
 
-Auto preferisce una riparazione Lineare breve quando il contesto la giustifica;
-usa Predittiva/Burg quando la voce circostante e' prevedibile e le ricostruzioni
-dai due lati concordano. Gli eventi incerti restano da rivedere. Una scelta
-automatica piu' attiva non e' di per se' una conferma di qualita' percettiva.
+Nel primo confronto cieco sui nove estratti, Lineare ha ricevuto cinque
+preferenze e Burg quattro; Auto nessuna. Sono preferenze personali su questi
+estratti, non una graduatoria generale. Auto e' stato corretto per valutare
+meglio entrambe le alternative e non confondere variazioni delle sillabe
+vicine con un attacco dentro il click. Conserva l'originale quando il contesto
+non giustifica la riparazione. Il nuovo risultato richiede ancora ascolto:
+un intervento piu' frequente non dimostra da solo maggiore qualita'.
 
 Nel menu de-click della standalone, e in **Algoritmo** in REAPER, puoi scegliere
 **Auto**, **Lineare**, **Predittiva (Burg)** o **Nessuna riparazione** per evento.
 Nessuna riparazione conserva il segnale; Attenua ne riduce il livello.
 Le scelte sono salvate e annullabili, separate dalle classificazioni dei click.
 
-**editor/Ascolta_RC3.cmd** apre il nuovo confronto cieco locale: sei estratti
-gia' ascoltati e tre da altre registrazioni. A/B/C usano identiche regioni,
+**editor/Ascolta_RC3.cmd** apre il confronto cieco aggiornato locale: tre
+estratti gia' votati e due da altre registrazioni. A/B/C usano identiche regioni,
 confini e livello, con ordine casuale per estratto. Puoi scegliere una versione,
 nessuna oppure una parita', e usare **Esporta risposte** per conservare le
 preferenze. Queste risposte non addestrano automaticamente alcun modello.
+Il confronto gia' votato e i suoi risultati rimangono conservati separatamente.
 Il confronto precedente con Auto limitato ai soli eventi ammessi e le altre
 strategie forzate su tutti gli eventi rimane conservato come riferimento;
 non e' una prova a parita' di trattamento.

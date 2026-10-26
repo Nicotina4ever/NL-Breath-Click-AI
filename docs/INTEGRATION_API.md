@@ -37,7 +37,7 @@ soltanto il proprio processo figlio; hash prima/dopo proteggono gli originali.
 
 ## De-click RC3: selezione e diagnostica
 
-`capabilities` aggiunge `click_auto_selector: 2` e `click_repair_strategies`
+`capabilities` espone `click_auto_selector: 3` e `click_repair_strategies`
 (`auto`, `linear`, `predictive`, `none`), senza cambiare il protocollo CLI 1
 o lo schema EditPlan 2. `none` e' un bypass esplicito: non equivale ad attenuare
 e non cambia le label di rilevamento. I client devono controllare le capability
@@ -55,6 +55,19 @@ percettiva. Nessun allargamento dell'intervallo o guadagno aggiuntivo in Auto.
 I canali vengono modificati insieme solo dopo la decisione. Predittiva non
 ripiega silenziosamente su Lineare: se manca un contesto valido conserva
 l'evento, con un motivo esplicito. I report non diventano esempi umani.
+
+Il selettore 3 confronta le due ricostruzioni bidirezionali sugli stessi
+quattro intervalli intatti nascosti ai predittori, due per lato. Mantiene il
+budget d'impatto 0,10; preferisce Burg solo se passa i controlli e, quando
+entrambe le strategie sono ammesse, riduce il rischio stimato di almeno il
+20%. Il cambio di livello che blocca gli attacchi si misura presso i confini
+(almeno 2 ms), anziche' su sillabe distanti entro il contesto di 25 ms.
+Campi aggiuntivi: `predictive_bridge_error`, `predictive_voice_risk`,
+`boundary_level_ratio`. `predictive_validation_error` conserva il vecchio
+significato di previsione monodirezionale per diagnostica, non guida piu'
+da solo la scelta. L'accordo fra i lati e' pesato per la durata sul contesto.
+Restano controlli impulsivi, banda alta, stabilita' numerica e commit atomico
+multicanale. Il protocollo e le strategie manuali rimangono invariati.
 
 ## Condivisione facoltativa nell'installer modulare futuro
 

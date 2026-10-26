@@ -110,6 +110,17 @@ Il generatore conserva gruppi SHA distinti, matrice e chiave casuale fuori
 da Git. Non cambiare i criteri dopo aver letto i risultati dei gruppi tenuti
 da parte. I voti locali/esportati sono preferenze d'ascolto, non label click.
 
+Decodifica: `scripts/summarize_listening_feedback.py --study <confronto>
+--votes <export.json> --out build/rc3/listening_feedback/verdetto.json`.
+Controlla identita' studio/chiave/report, scelte e scale; non addestra o
+importa etichette. Dopo aver usato i voti per cambiare il DSP, TUTTE le
+registrazioni votate diventano sviluppo, anche quelle prima tenute da parte.
+Per un confronto breve successivo il generatore accetta `--reuse-study
+<confronto-votato> --case-id <id>` ripetibile e `--holdout <nuove-registrazioni>`.
+I primi restano sviluppo; i nuovi gruppi SHA sono riservati prima del render,
+senza cambiare i criteri dopo averne visto i risultati. Usare una nuova
+directory sotto build: audio, ordine cieco e voti precedenti non si sovrascrivono.
+
 Usare copie di voce e l'ambiente audio gia' configurato.
 
 1. Importare uno spot; DSP/Fusion devono indicare il metodo effettivo o un

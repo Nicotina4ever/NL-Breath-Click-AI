@@ -27,7 +27,10 @@ def main():
     p.add_argument('--trial', type=Path, required=True)
     p.add_argument('--cli', type=Path, required=True)
     p.add_argument('--baseline-cli', type=Path, required=True)
-    p.add_argument('--holdout', type=Path, nargs='+', required=True)
+    p.add_argument('--holdout', type=Path, nargs='+', default=[])
+    p.add_argument('--reuse-study', type=Path,
+                   help='Revisit exact clips from an existing voted study as development data')
+    p.add_argument('--case-id', action='append', default=[], help='Select revisited clip IDs')
     p.add_argument('--work', type=Path, required=True)
     a = p.parse_args()
     repo = Path(__file__).resolve().parents[1]
@@ -37,7 +40,16 @@ def main():
     if work.exists() and any(work.iterdir()):
         raise SystemExit('Existing listening study preserved; choose an empty output directory')
     old = json.loads((trial/'report.json').read_text(encoding='utf-8'))
-    used = {s['sha256'] for s in old['sources']}
+    if a.reuse_study:
+        revisited=json.loads((a.reuse_study/'report.json').read_text(encoding='utf-8'))
+        used=set().union(*map(set,revisited['recording_groups'].values()))
+        if set(a.case_id)-{c['id'] for c in revisited['cases']}:
+            raise SystemExit('Unknown revisited case ID')
+    else:
+        if a.case_id:raise SystemExit('--case-id requires --reuse-study')
+        used = {s['sha256'] for s in old['sources']}
+    if not a.holdout and not a.reuse_study:
+        raise SystemExit('Provide held-out recordings or an existing study to revisit')
     # Reserve recording groups before examining any new detector result.
     holdout = [(x.resolve(strict=True), sha(x)) for x in a.holdout]
     if len({h for _,h in holdout}) != len(holdout) or any(h in used for _,h in holdout):
@@ -53,7 +65,7 @@ def main():
         return result.stdout
 
     capabilities = json.loads(call(cli,'capabilities'))
-    assert capabilities.get('click_auto_selector') == 2
+    assert capabilities.get('click_auto_selector',0) >= 2
     study_id = os.urandom(12).hex()
     report = dict(schema=1, study_id=study_id, capabilities=capabilities,
         selector_sha256=sha(repo/'core/src/dsp/click_repair.cpp'),
@@ -62,8 +74,14 @@ def main():
         scope='Matched proposals, not detection ground truth or perceptual proof; no training',
         cases=[], recording_groups={'development':sorted(used),'holdout':[h for _,h in holdout]})
     cases = []
-    for c in old['cases']:
-        cases.append((trial/c['name']/'original.wav', trial/c['name']/'detected.json', 'development', c['name']))
+    if a.reuse_study:
+        for index,c in enumerate(revisited['cases'],1):
+            if not a.case_id or c['id'] in a.case_id:
+                cases.append((Path(c['source']),a.reuse_study/f'clip_{index:02d}'/'A'/'plan.json',
+                              'development',c['id']))
+    else:
+        for c in old['cases']:
+            cases.append((trial/c['name']/'original.wav', trial/c['name']/'detected.json', 'development', c['name']))
     for number,(source,digest) in enumerate(holdout,1):
         info = sf.info(source)
         frames = min(info.frames, info.samplerate*8)
@@ -75,7 +93,8 @@ def main():
         copy = folder/'original.wav';sf.write(copy,data,info.samplerate,subtype='FLOAT')
         plan = folder/'detected.json'
         call(cli,'plan',copy,'--out',plan,'--breaths',0,'--clicks',1,'--detector','dsp')
-        cases.append((copy,plan,'holdout',f'holdout_{number:02d}'))
+        name=('new_holdout_' if a.reuse_study else 'holdout_')+f'{number:02d}'
+        cases.append((copy,plan,'holdout',name))
         assert sha(source)==digest
     panels=[];key={}
     for number,(source,detected,group,name) in enumerate(cases,1):
@@ -149,7 +168,7 @@ document.getElementById('export').onclick=()=>{const payload={schema:1,type:'nl.
     (work/'CHIAVE_PRIVATA.json').write_text(json.dumps(dict(study_id=study_id,mapping=key),indent=2),encoding='utf-8')
     (work/'report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
     for source,digest in holdout:assert sha(source)==digest
-    print(json.dumps(dict(status='passed',cases=len(cases),development=len(old['cases']),holdout=len(holdout),
+    print(json.dumps(dict(status='passed',cases=len(cases),development=len(cases)-len(holdout),holdout=len(holdout),
                          equal_regions_and_levels=True,unchanged_sources=True,listening_page=str(work/'ASCOLTA.html'))))
 
 

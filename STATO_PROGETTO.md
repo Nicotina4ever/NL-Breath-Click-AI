@@ -1,3 +1,42 @@
+# NL Breath Click Studio — voti ciechi e Auto v3, 26 ottobre 2026
+
+Branch **codex/breath-mouth-rc3**, da a54983d. Decodificato l'export dello studio
+bc8df1898a9fa184930bd0a1: **Lineare 5, Burg 4, Auto 0**; sui tre prima tenuti
+da parte 2/1/0. Un ascoltatore, preferenze per estratto: nessuna accuracy o
+etichetta click dedotta. Sul primo estratto Auto rimozione 1/5, voce 5/5;
+Lineare 4/4, Burg 5/5, artefatti 1/5 tutti. Voti e vecchio confronto intatti.
+
+- Corrette due cause tecniche: guardia di livello misurata ai confini (almeno
+  2 ms), non su sillabe diverse entro 25 ms; Lineare e Burg confrontate su
+  quattro identici intervalli intatti usando le vere ricostruzioni bidirezionali.
+  Budget d'impatto 0,10 conservato; Burg deve superare le protezioni e, se
+  Lineare e' ammissibile, ridurre il rischio stimato di almeno il 20%.
+  Rimangono guardie per attacchi locali, banda alta, impulso, stabilita',
+  accordo pesato per durata e decisione multicanale atomica. Nessun modello nuovo.
+- Capability **click_auto_selector:3**; diagnostica bridge/rischio Burg e
+  livello al confine aggiuntiva. Metodi manuali e policy di ammissione dei
+  candidati invariati; proposte dubbie richiedono ancora revisione.
+- Sulle stesse 145 regioni approvate: **115 applicate (53 Lineare, 62 Burg),
+  30 conservate**, prima 75/70. PCM fuori regione esatto, durata e residuo
+  verificati. Conteggi operativi, NON prova percettiva. Tutti i nove estratti
+  votati sono ora sviluppo, inclusi quelli prima riservati.
+- Release build PASS; **37/37 CTest, 118,22 s**, nessun salto, in
+  build/rc3/listening_feedback/ctest.log. Regressioni aggiunte: variazione di
+  sillaba lontana vs attacco al confine, Burg preferibile anche a Lineare
+  gia' ammissibile, oltre stereo/rinuncia/None/durata/label gia' coperti.
+  Audio pubblico: p/t/k intatti, tre mix rischiosi ancora rifiutati. Decoder
+  feedback: sei controlli schema/identita'/scale e nessuna modifica ai voti.
+- scripts/summarize_listening_feedback.py mantiene le preferenze fuori dal
+  training. Generatore confronto esteso a rivisitare pochi estratti e
+  riservare nuovi gruppi SHA, senza riscrivere studi o voti esistenti.
+
+Prossima azione: timbrare questo checkpoint e verificare i due ZIP aggiornati
+con REAPER reale; preparare confronto breve con tre estratti gia' votati e
+due registrazioni nuove. Nessun push, release o aggiornamento RC2/ReaPack.
+Qualita' percettiva del nuovo Auto ancora da ascoltare; Windows pulito,
+DPI 125/150%, FX professionali e CI macOS/Linux del nuovo codice restano aperti.
+Le sezioni seguenti descrivono checkpoint e pacchetti precedenti.
+
 # NL Breath Click Studio — Auto e primo feedback percettivo, 25 ottobre 2026
 
 Branch codex/breath-mouth-rc3, da 1133ef0. Primo ascolto dell'utente: Lineare

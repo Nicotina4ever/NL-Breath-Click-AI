@@ -67,6 +67,9 @@ void writeClickDiagnostics(std::ostream& out,const ClickRepairDiagnostics& d) {
             << ", \"context_ms\": " << d.contextMs
             << ", \"linear_validation_error\": " << d.linearValidationError
             << ", \"linear_voice_risk\": " << d.linearVoiceRisk
+            << ", \"predictive_bridge_error\": " << d.predictiveBridgeError
+            << ", \"predictive_voice_risk\": " << d.predictiveVoiceRisk
+            << ", \"boundary_level_ratio\": " << d.boundaryLevelRatio
             << ", \"predictive_validation_error\": " << d.predictiveValidationError
             << ", \"prediction_disagreement\": " << d.predictionDisagreement
             << ", \"impulse_ratio\": " << d.impulseRatio
