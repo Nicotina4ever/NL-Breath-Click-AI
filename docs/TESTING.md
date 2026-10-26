@@ -37,6 +37,16 @@ Accessibility; l'adapter X11 rileva il dialogo ma si ferma se non puo'
 provare lo stato del pulsante. Questi adapter nativi POSIX non sono collaudati
 dalla CI headless; Wayland richiede un adapter dedicato.
 
+Il driver controlla anche l'esito di GetCursorPos/SetCursorPos: accesso al
+desktop negato e puntatore spostato sono condizioni diverse. Prima di ogni
+clic verifica posizione e processo della finestra; non disabilitare questi
+controlli per completare un test. Se il desktop o la finestra REAPER non sono
+disponibili, registrare il collaudo mouse/tastiera come non eseguito. La prova
+manuale residua e' mirata: nella portable isolata trascinare un bordo e
+verificarne l'aggiornamento prima del rilascio, applicare Silenzia al solo
+evento, annullare/ripristinare e provare Spazio per avvio/arresto anteprima.
+I test nativi gia' superati non certificano da soli questa interazione fisica.
+
 La portable di test usa `portable_host.lua` per eseguire richieste in istanze
 ReaScript separate nello stesso processo. Il sender verifica risorsa, HWND e
 PID prima dell'invio; nessun riavvio implicito tramite `-nonewinst` e nessun

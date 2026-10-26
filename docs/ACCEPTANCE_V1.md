@@ -252,6 +252,14 @@ o indicazione Latest soltanto per modificare la presentazione GitHub.
   da DSP/Fusion; due di otto gruppi negativi sono riproposti, nessuno riparato
   automaticamente. Copertura e tolleranze vanno valutate separatamente dalla
   qualita' del nuovo Auto, che resta congelato in attesa del confronto cieco.
+  Follow-up sui piani esistenti: esclusi i due marker generici, cinque punti
+  click espliciti restano senza proposte anche a 100 ms; un click intercettato
+  dista 24,34 ms dal marker. Nei cinque punti mancati il picco del residuo
+  predittivo entro circa 50 ms resta sotto il gate assoluto 0,001 del
+  rilevatore. Sei punti respiro restano senza proposte anche a 500 ms.
+  Sono mancati rispetto alle annotazioni conservate, non nuove conferme
+  percettive: non abbassare soglie senza controllare anche consonanti e
+  falsi positivi. Nessuna modifica al rilevatore effettuata per questi numeri.
 
 ## AC-18 Due installazioni indipendenti
 

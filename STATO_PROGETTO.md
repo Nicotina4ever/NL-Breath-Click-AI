@@ -46,12 +46,55 @@ Prove effettuate (report privati in **build/rc3/pro_validation/**):
 - Pagine locali CONTROLLO_RILEVAMENTO.html nelle due cartelle del report:
   ascolto diretto dei punti con contesto. Il confronto cieco resta separato.
 
-Prossima azione: checkpoint e confezionamento/verifica dei due ZIP aggiornati,
-incluso REAPER confezionato e GUI con mouse/tastiera. Poi verdetto cieco
-dell'utente e verifica mirata dei punti mancanti; **non e' ancora certificata
-la copertura sull'intera registrazione**. Windows pulito, DPI 125/150%,
+Chiusura e ripresa dopo quota (stessa cartella pro_validation):
+- **Checkpoint prodotto/binari 3c15d4feccbd03607f38c6b6015791548666a0d5**.
+  Entrambi gli ZIP RC3 gia' generati corrispondono a questo commit; non
+  ricompilati al rientro. Standalone: **dde5414cd3ec8b52c1a24e1a0e91650e0f86f22ddae9630c008bd51a562d80fb**;
+  REAPER: **3198a7e6cf8bc934fb125cf304a02117bbd2a59b5214968c665bbac8df268639**.
+  dist/rc3/SHA256SUMS.txt riallineato; nessuna pubblicazione RC3.
+- Pacchetto standalone: sette suite GUI, **111 file/33 dipendenze PE** PASS.
+  Installazioni indipendenti PASS in cartelle vuote sul Windows esistente
+  (install_result.json), non su VM pulita. REAPER dal pacchetto nel solo PID
+  36884: **103** controlli editing/TimeMap, **31** click e dialogo Bordi,
+  **59** multi-item/take professionali; PCM/residuo PASS. Non ripetuti al
+  rientro. Auto PCM identico per 10 confronti, 97 file ciechi e RC2 preservati.
+- Harness mouse/tastiera: GetCursorPos falliva con accesso negato, NON per
+  movimento utente. Ora controlla gli esiti Win32 e la posizione anche prima
+  del clic di attivazione. Compilazione e sola lettura del puntatore PASS
+  fuori sandbox, senza input. Tentativo GUI finale rc3_pro_package_gui_access:
+  **NON ESEGUITO**, timeout 90 s della finestra principale nel PID esistente,
+  nessuno script/input inviato (initialization_host.json). Nessun riavvio o
+  nuova portable. Restano da provare fisicamente drag visibile, clic singolo,
+  Undo/Redo e Spazio; procedura breve in docs/TESTING.md. Nessun difetto GUI
+  dedotto da questi errori di inizializzazione.
+- Al rientro **5/5 CTest pertinenti PASS, 6,95 s** (ctest_resume.log): Lua,
+  bridge, stato startup, motore click, worker. La suite completa 37/37 sopra
+  resta quella del prodotto corrente; nessun test saltato al suo interno.
+- Follow-up senza rianalisi: inspect_markers.py, full_recordings/marker_followup.json
+  e CONTROLLO_MARKER.html, tutti locali sotto build. Due marker click generici;
+  cinque click espliciti senza proposta anche a 100 ms, sei respiri senza
+  proposta anche a 500 ms. Un click finale e' a 24,34 ms dal marker, quindi
+  dipende dalla tolleranza 20 vs 50 ms. Nei cinque click mancati il picco del
+  residuo entro 50,5 ms e' 0,000234–0,000829: sotto il gate assoluto 0,001.
+  Mancati rispetto alle etichette umane preesistenti, non nuovo ascolto
+  professionale. WAV/CSV originali e copie ricontrollati con SHA. Nessuna
+  modifica a soglie, rilevatori, Auto o dati di apprendimento.
+- Integrita' finale PASS in delivery_result.json/final_integrity.log:
+  ZIP e manifest/commit coerenti, checksum RC3 aggiornati, nessun audio o
+  progetto privato nei due ZIP, SHA dello studio cieco e RC2 ricontrollati.
+  Sintassi PowerShell del driver PASS (harness_syntax.json). Qualita'
+  percettiva e input GUI fisico restano esplicitamente non certificati.
+
+Prossima azione concreta: ascolto dei punti espliciti nel CONTROLLO_MARKER.html
+locale, precisando gli intervalli senza trasformare automaticamente i marker
+generici in click mancati; poi valutare una correzione mirata del limite di
+livello contro negativi verificati e consonanti. Attendere separatamente i
+nuovi voti ciechi Auto. **Copertura non ancora certificata**, non e' solo una
+questione di tolleranza. Windows pulito, DPI 125/150%, breve GUI REAPER fisica,
 ascolto su dispositivo/FX professionali e profilo personale end-to-end reale
-restano non certificati. RC2/ReaPack invariati; nessun push, tag o pubblicazione.
+restano non certificati. Checkpoint di chiusura: commit locale successivo a
+3c15d4f, solo harness e documentazione, senza cambiare i binari confezionati.
+RC2/ReaPack invariati; nessun push, tag o pubblicazione.
 
 # NL Breath Click Studio — voti ciechi e Auto v3, 26 ottobre 2026
 
