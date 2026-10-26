@@ -2,6 +2,17 @@
 
 Non pubblicata: la RC2 e i suoi asset rimangono invariati.
 
+## Correzioni del collaudo pre-1.0
+
+Zoom sulla selezione ora ingrandisce davvero il passaggio scelto. In REAPER,
+una nuova analisi mantiene i click dubbi in revisione e non nasconde i click
+che si sovrappongono a un respiro modificato. Nei batch gli item gia' elaborati
+restano invariati; gli altri possono essere corretti nello stesso comando.
+
+Il nuovo Auto non e' stato modificato. Il rilevamento sull'intera registrazione
+richiede ancora revisione: il collaudo ha trovato punti annotati senza proposte
+vicine. Non e' ancora certificata una pulizia automatica completa dei click.
+
 ## Aggiornamento Auto dopo il confronto cieco
 
 Nel primo confronto cieco sui nove estratti, Lineare ha ricevuto cinque

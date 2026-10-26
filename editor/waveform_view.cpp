@@ -258,6 +258,18 @@ void WaveformView::zoomToFit() {
     if (onViewChanged) onViewChanged();
 }
 
+void WaveformView::zoomToSelection() {
+    if (!document_ || !document_->isLoaded() || !hasSelection() || width_ <= 0) return;
+    const double span = std::min<double>(document_->frameCount(),
+                                        3.0 * (selectionEnd_ - selectionStart_));
+    framesPerPixel_ = std::max(.01, span / width_);
+    const int64_t center = selectionStart_ + (selectionEnd_ - selectionStart_) / 2;
+    firstFrame_ = center - visibleFrameCount() / 2;
+    clampView();
+    invalidate();
+    if (onViewChanged) onViewChanged();
+}
+
 void WaveformView::zoomAround(double factor, int64_t anchorFrame) {
     const double before = framesPerPixel_;
     framesPerPixel_ = std::max(0.01, std::min(before * factor, 100000.0));

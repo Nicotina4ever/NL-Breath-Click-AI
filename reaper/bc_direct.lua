@@ -317,7 +317,7 @@ local function state_for(s,entry,plan)
         offset=s.off,rate=s.rate,length=s.len,frames=entry.result.frames,prepared_rel=H.relative(entry.result.prepared,entry.root),
         plan=plan,user_markers=J.array(),next_marker=1}
     for _,e in ipairs(plan.events) do
-        e.bcs_id=H.guid(); e.approved=e.enabled~=false and e.classification~='speech_overlap' and e.classification~='mouth_click' and e.classification~='vocal_transient'; e.training_eligible=false; e.decision_source='automatic'
+        e.bcs_id=H.guid(); e.approved=H.automatic_approval(e); e.training_eligible=false; e.decision_source='automatic'
     end
     for i=0,reaper.GetNumTakeMarkers(s.take)-1 do
         local p,n,c=reaper.GetTakeMarker(s.take,i)
@@ -400,21 +400,25 @@ local function commit_render(entries)
     end)
     if declined>0 then X.completion_status=string.format('%d click conservati: previsione incerta. Altri interventi applicati; confronta le alternative in anteprima.',declined) end
 end
-start_render=function(contexts,states,label)
+start_render=function(contexts,states,label,skip_unchanged)
     local entries={}; local root=X.project_path()
     for i,ctx in ipairs(contexts) do
         local s=H.snapshot(ctx.item); local st=states[i]; local a,b,rate=X.view(ctx)
-        local folder=H.new_job(root); local plan=clone(st.plan)
+        local plan=clone(st.plan)
         plan.source=absolute(st.prepared_rel); plan.source_relative=''
         plan.preserve_duration=(st.timing or 'compact')=='sync'
         for _,e in ipairs(plan.events) do e.approved=e.bcs_applied==true; e.enabled=e.approved end
         local signature=J.encode(plan)
-        check(not st.signature or st.signature~=signature,'Questo intervento e\' gia\' applicato; nessun secondo passaggio')
-        st.signature=signature
-        local planpath=folder..'/applied.json'; check(J.write(planpath,plan))
-        entries[#entries+1]={snapshot=s,ctx=ctx,next_state=st,root=root,folder=folder,first=a,last=b,rate=rate,
-            request={mode='render',exe=X.engine(),source=st.source_path,source_sha256=st.source_sha256,prepared=plan.source,plan=planpath}}
+        if st.signature==signature then
+            check(skip_unchanged,'Questo intervento e\' gia\' applicato; nessun secondo passaggio')
+        else
+            local folder=H.new_job(root);st.signature=signature
+            local planpath=folder..'/applied.json'; check(J.write(planpath,plan))
+            entries[#entries+1]={snapshot=s,ctx=ctx,next_state=st,root=root,folder=folder,first=a,last=b,rate=rate,
+                request={mode='render',exe=X.engine(),source=st.source_path,source_sha256=st.source_sha256,prepared=plan.source,plan=planpath}}
+        end
     end
+    if #entries==0 then X.status='Nessun nuovo intervento da applicare.';return end
     queue(entries,'render',commit_render,label)
 end
 function X.begin(mode,items)
@@ -427,8 +431,9 @@ function X.begin(mode,items)
             X.sync_markers(ctx); local st=clone(ctx.state); local a,b=X.view(ctx)
             for _,e in ipairs(st.plan.events) do
                 if e.start>=a and e['end']<=b then
-                    e.bcs_applied=e.approved and e.enabled; e.bcs_edited=true
-                    if e.bcs_applied then e.event_reduction_db=e.event_reduction_db or X.settings.reduction_db end
+                    local applied=e.approved and e.enabled or false
+                    if applied or e.bcs_applied then e.bcs_applied=applied;e.bcs_edited=true end
+                    if applied then e.event_reduction_db=e.event_reduction_db or X.settings.reduction_db end
                 end
             end
             contexts[#contexts+1]=ctx; states[#states+1]=st
@@ -446,7 +451,7 @@ function X.begin(mode,items)
             entries[#entries+1]={snapshot=s,ctx=ctx,root=root,folder=folder,request=request}
         end
     end
-    if mode=='render' then start_render(contexts,states,'applica batch') else queue(entries,mode,commit_analysis) end
+    if mode=='render' then start_render(contexts,states,'applica batch',true) else queue(entries,mode,commit_analysis) end
 end
 function X.set_timing(mode)
     check(mode=='compact' or mode=='sync','Modalita\' temporale non valida')

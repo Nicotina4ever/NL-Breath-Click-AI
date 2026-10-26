@@ -6,6 +6,7 @@
 #  ricarica, Annulla che non modifica. Usa una cartella APPDATA temporanea per
 #  non toccare le impostazioni reali dell'utente.
 # ============================================================================
+param([string]$AudioFixture='')
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'test_window.ps1')
 Add-Type @"
@@ -31,8 +32,15 @@ if (-not (Test-Path $studio) -or -not (Test-Path $gen)) { throw 'build non trova
 $work = Join-Path $env:TEMP ('bc_settings_test_' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force $work | Out-Null
 $wav = Join-Path $work 'fixture.wav'
-& $gen gen-test $wav --quiet 2>&1 | Out-Null
-if (-not (Test-Path $wav)) { throw 'WAV di prova non generato' }
+if ($AudioFixture) {
+    $fixturePath=(Resolve-Path -LiteralPath $AudioFixture).Path
+    $buildPrefix=[IO.Path]::GetFullPath((Join-Path $root 'build'))+'\'
+    if(-not $fixturePath.StartsWith($buildPrefix,[StringComparison]::OrdinalIgnoreCase)){throw 'Only build-local audio copies are allowed'}
+    Copy-Item -LiteralPath $fixturePath -Destination $wav
+} else {
+    & $gen gen-test $wav --quiet 2>&1 | Out-Null
+    if (-not (Test-Path $wav)) { throw 'WAV di prova non generato' }
+}
 
 $oldAppData = $env:APPDATA
 $env:APPDATA = $work

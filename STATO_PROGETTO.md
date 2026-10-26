@@ -1,3 +1,58 @@
+# NL Breath Click Studio — collaudo professionale pre-1.0, 26 ottobre 2026
+
+Branch **codex/breath-mouth-rc3**, da 14497f9. **Auto v3 congelato**: sorgente
+click_repair.cpp coincidente con il SHA del confronto cieco; nessun cambio
+a rilevatori, modelli o parametri di default. Studio cieco dei cinque estratti
+preservato, manifest locale di 97 file in pro_validation/blind_freeze.json.
+
+Correzioni riproducibili:
+- Zoom sulla selezione chiamava Adatta alla finestra: ora centra il passaggio
+  con contesto e conserva selezione/Undo. Nuova regressione GUI, fallita sul
+  pacchetto precedente e passata sulla correzione.
+- REAPER rianalisi: merge_review approvava tutti i nuovi click, compresi
+  speech_overlap/mouth_click/vocal_transient. Ora usa la stessa regola della
+  prima analisi e non sopprime un click per sovrapposizione a un respiro editato.
+- Batch REAPER: evita di riscrivere gli item gia' applicati, continua sui
+  pendenti; batch interamente invariato non crea render o Undo. Il singolo
+  comando gia' applicato conserva il controllo contro doppie applicazioni.
+
+Prove effettuate (report privati in **build/rc3/pro_validation/**):
+- Release build PASS; **37/37 CTest, 117,43 s**, nessun salto (ctest.log).
+- Tre registrazioni complete, **183,31 s**: sei combinazioni DSP/Fusion e
+  respiri/click/entrambi per file. Eventi/score/classificazioni identici per
+  categoria da sola/insieme, click-only senza AI; durata e PCM fuori dagli
+  interventi esatti, originali/CSV immutati (full_recordings/result.json).
+- GUI standalone su copia vocale: selezione, zoom, dialoghi, singolo/multiplo,
+  bypass, player Originale/Elaborato/Rimosso, Undo/Redo, sessione ed export
+  coerenti; tre modalita' GUI su registrazione intera PASS. Batch GUI sui tre
+  file completi e WAV/MP3/FLAC da voce reale, anche Unicode/MAX_PATH, PASS.
+- Nuovo REAPER professional.lua: **58 controlli** sul backend di sviluppo,
+  singola portable PID 36884, due item e take alternativa preesistente,
+  estremi a un campione dal bordo, modalita' indipendenti, proposta dubbia
+  non approvata, singolo vs multiplo, A/B/rimosso, cambio take durante render,
+  errore sul secondo item con rollback di entrambi, Undo/Redo multiplo,
+  batch invariato e riapertura. PCM fuori regioni esatto, residuo errore 0.0.
+
+**Limiti di qualita' emersi, non nascosti dal PASS funzionale:**
+- CSV manuali puntuali: Fusion vicino a **22/28 respiri a 250 ms**, **2/9
+  punti click a 50 ms**. Due marker sono generici "silenzio e click". Altre
+  tolleranze nel report; nessuna precision/FP derivata dalle proposte senza
+  marker, riferimenti non esaustivi. I punti vanno ascoltati prima di
+  attribuire ogni distanza al rilevatore. Nessuna ottimizzazione sui numeri.
+- Revisione preesistente con SHA audio coincidente: 13 label negative in
+  **8 gruppi distinti**, 2 riproposti da DSP/Fusion, **0 riparati automaticamente**.
+  Tre missed_breath gia' registrati restano non rilevati con i parametri
+  provati (verified_negatives/result.json). Nessun training o modifica ai dati.
+- Pagine locali CONTROLLO_RILEVAMENTO.html nelle due cartelle del report:
+  ascolto diretto dei punti con contesto. Il confronto cieco resta separato.
+
+Prossima azione: checkpoint e confezionamento/verifica dei due ZIP aggiornati,
+incluso REAPER confezionato e GUI con mouse/tastiera. Poi verdetto cieco
+dell'utente e verifica mirata dei punti mancanti; **non e' ancora certificata
+la copertura sull'intera registrazione**. Windows pulito, DPI 125/150%,
+ascolto su dispositivo/FX professionali e profilo personale end-to-end reale
+restano non certificati. RC2/ReaPack invariati; nessun push, tag o pubblicazione.
+
 # NL Breath Click Studio — voti ciechi e Auto v3, 26 ottobre 2026
 
 Branch **codex/breath-mouth-rc3**, da a54983d. Decodificato l'export dello studio

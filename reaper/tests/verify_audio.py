@@ -14,6 +14,27 @@ result = json.loads(args.report.read_text(encoding='utf-8-sig'))
 assert result['status'] == 'passed'
 source = Path(result['source'])
 raw, rate = sf.read(source, dtype='float32', always_2d=True)
+if result.get('professional'):
+    metrics=[]
+    for entry in result['outputs']:
+        original, sr = sf.read(entry['source'],dtype='float32',always_2d=True)
+        edited, er = sf.read(entry['output'],dtype='float32',always_2d=True)
+        assert sr==er and original.shape==edited.shape
+        edit_report=json.loads(Path(entry['output']+'.edit.json').read_text(encoding='utf-8-sig'))
+        mask=np.zeros(len(original),dtype=bool)
+        for op in edit_report['operations']:
+            if op['applied']:mask[op['start']:op['end']]=True
+        assert np.array_equal(original[~mask],edited[~mask]),'Unselected take samples changed'
+        residual_error=0.
+        if entry.get('residual'):
+            removed, rr=sf.read(entry['residual'],dtype='float32',always_2d=True)
+            assert rr==sr and removed.shape==original.shape
+            residual_error=float(np.max(np.abs(removed-(original-edited))))
+            assert residual_error<1e-7
+        metrics.append(dict(frames=len(original),outside_pcm_exact=True,residual_max_error=residual_error))
+    report=dict(status='passed',metrics=metrics)
+    args.report.with_name('professional_audio_validation.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
+    print(json.dumps(report));raise SystemExit(0)
 if 'clean' in result:  # Actual sources attached by mouth_click.lua, not a CLI simulation.
     clean, _ = sf.read(result['clean'], dtype='float32', always_2d=True)
     edited, sr = sf.read(result['output'], dtype='float32', always_2d=True)

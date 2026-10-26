@@ -1,5 +1,6 @@
 ﻿# SPDX-License-Identifier: MPL-2.0
 # Real Win32 controls, mouse capture, painted pixels and persisted editor state.
+param([string]$AudioFixture='')
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'test_window.ps1')
 Add-Type -ReferencedAssemblies System.Drawing @"
@@ -92,8 +93,15 @@ $bin=if($env:BC_TEST_BIN){$env:BC_TEST_BIN}else{Join-Path $root 'build\bin\Relea
 $work=Join-Path $env:TEMP ('bc_rc2_gui_'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $work | Out-Null
 $wav=Join-Path $work 'fixture.wav'
-& (Join-Path $bin 'bc_cli.exe') gen-test $wav --quiet | Out-Null
-if($LASTEXITCODE -ne 0){throw 'fixture failed'}
+if ($AudioFixture) {
+ $fixturePath=(Resolve-Path -LiteralPath $AudioFixture).Path
+ $buildPrefix=[IO.Path]::GetFullPath((Join-Path $root 'build'))+'\'
+ if(-not $fixturePath.StartsWith($buildPrefix,[StringComparison]::OrdinalIgnoreCase)){throw 'Only build-local copies are allowed'}
+ Copy-Item -LiteralPath $fixturePath -Destination $wav
+} else {
+ & (Join-Path $bin 'bc_cli.exe') gen-test $wav --quiet | Out-Null
+ if($LASTEXITCODE -ne 0){throw 'fixture failed'}
+}
 function Hash($path) {
  $sha=[Security.Cryptography.SHA256]::Create(); $stream=[IO.File]::OpenRead($path)
  try { return [BitConverter]::ToString($sha.ComputeHash($stream)) } finally { $stream.Dispose(); $sha.Dispose() }
@@ -167,6 +175,12 @@ try {
  Drag $end 76800
  Check ((Msg $h 0x8137) -gt $end) 'selection boundary can be corrected'
  Check ((Msg $h 0x8133) -eq $undo) 'selection adds no audio Undo'
+ $selectionLength=(Msg $h 0x8137)-(Msg $h 0x8136)
+ Cmd 1403
+ Check ((Msg $h 0x8135) -le ($selectionLength*3+2)) 'Zoom selection fits the selected interval with context'
+ Check ((Msg $h 0x8134) -le (Msg $h 0x8136) -and ((Msg $h 0x8134)+(Msg $h 0x8135)) -ge (Msg $h 0x8137)) 'Zoom selection keeps both boundaries visible'
+ Check ((Msg $h 0x8133) -eq $undo) 'Zoom selection preserves audio Undo'
+ Cmd 1402
  Cmd 2503 # silence, away from all detected events
  Check ((Msg $h 0x812d) -eq 4) 'manual edit in zone with no detector event'
  Check ((Msg $h 0x8133) -eq ($undo+1)) 'one Undo per manual operation'
@@ -322,6 +336,25 @@ try {
    if([math]::Abs($actual-$expected) -gt .00004){throw "preview/export WAV sample differs at $frame : $expected / $actual"}
  }
  Write-Host 'RC2 OK: GUI preview/export PCM samples within WAV quantization'
+ # Reopen the exported MEDIA, not only its session; previous decisions must
+ # not be applied a second time to an already processed file.
+ $reopened=Start-Process -WindowStyle Normal -FilePath (Join-Path $bin 'bc_studio.exe') -ArgumentList @("`"$outWav`"") -PassThru
+ $reopenedHandle=[IntPtr]::Zero
+ try {
+   for($i=0;$i -lt 60;$i++) {
+     Start-Sleep -Milliseconds 100
+     $reopenedHandle=[BcTestWindow]::Find($reopened.Id)
+     if($reopenedHandle -ne [IntPtr]::Zero){break}
+   }
+   Check ($reopenedHandle -ne [IntPtr]::Zero) 'exported audio reopens in the real GUI'
+   foreach($frame in @(40000,144480,240060)) {
+     $actual=(Msg $reopenedHandle 0x8143 $frame)/1000000.0
+     Check ([math]::Abs($actual-[Rc2Gui]::WavSample($outWav,$frame)) -le .000002) 'reopened media has exported PCM without a second treatment'
+   }
+   Check ((Msg $reopenedHandle 0x812d) -eq 0) 'reopened media has no inherited edit regions'
+ } finally {
+   if(-not $reopened.HasExited){[void][Rc2Gui]::PostMessageW($reopenedHandle,0x10,[IntPtr]0,[IntPtr]0);if(-not $reopened.WaitForExit(2000)){Stop-Process -Id $reopened.Id -Force}}
+ }
  # Coextensive detector and manual events must restore to different regions.
  # A detector Cut also makes persisted crossfade observable in output length.
  $overlapSession=Join-Path $work 'overlap.bcnstudio.json'

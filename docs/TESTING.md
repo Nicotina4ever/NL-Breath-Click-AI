@@ -100,6 +100,30 @@ temporanei isolati: questa prova non equivale a Windows pulito.
 
 ## Prova professionale breve ancora necessaria
 
+Collaudo completo locale: `standalone/tests/validate_professional_rc3.py`
+accetta `--cli`, `--recordings`, `--annotations`, `--case` ripetibile e
+`--work build/...` nuovo. Usa copie di registrazioni intere e CSV di punti:
+tre modalita' in DSP/Fusion, eventi identici da soli/insieme, hash/durata/PCM
+fuori intervento e confronti con diverse tolleranze. `--review-session`
+accetta una revisione gia' copiata sotto build, con SHA sorgente coincidente;
+unisce i negativi sovrapposti e distingue proposta da riparazione automatica.
+CONTROLLO_RILEVAMENTO.html offre ascolto locale dei punti, senza training.
+Il successo funzionale dello script non certifica precisione o copertura.
+
+REAPER opt-in: `run_isolated.ps1 -Script reaper/tests/professional.lua
+-AudioFixture <copia-intera-sotto-build> -PackageDirectory <pacchetto-estratto>`;
+poi `verify_audio.py <run>/result.json`. Verifica take alternative, bordi,
+tre modalita', riconciliazione fra categorie, batch misto/invariato, errore
+sul secondo item con rollback di entrambi, Undo/Redo e riapertura. Non usa
+il corpus privato nei test obbligatori o nella CI.
+
+Le prove GUI rc2_workflow_test.ps1 e detection_settings_test.ps1 accettano
+`-AudioFixture <copia-sotto-build>`; workflow_test.ps1 accetta
+`-AudioFixtureDirectory <tre-copie-original.wav>`. Il test codec accetta
+`--real-fixture <copia-sotto-build>`. Impostare TEMP/APPDATA e BC_TEST_BIN
+del solo processo di prova in cartelle isolate. Le fixture nei CTest
+rimangono sintetiche; non occorre distribuire registrazioni private.
+
 Nuovo confronto dopo feedback: `scripts/compare_click_strategies.py --trial
 <primo-trial> --cli <CLI-nuova> --baseline-cli <CLI-precedente> --holdout
 <registrazioni-distinte> --work build/rc3/auto_selection/listening`.

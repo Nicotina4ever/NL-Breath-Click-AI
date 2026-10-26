@@ -264,6 +264,10 @@ local function launch(entry)
     check(started~=nil,'Avvio worker fallito')
     entry.started=reaper.time_precise()
 end
+local function automatic_approval(event)
+    return event.enabled~=false and (event.kind~=1 or
+        (event.classification~='speech_overlap' and event.classification~='mouth_click' and event.classification~='vocal_transient'))
+end
 local function merge_review(plan,old,offset,frames)
     local edited,outside=J.array(),J.array()
     local seen={}; local origin=math.floor(offset*plan.sample_rate+0.5)
@@ -284,10 +288,10 @@ local function merge_review(plan,old,offset,frames)
     local fresh=J.array()
     for _,e in ipairs(plan.events) do
         local overlaps=false
-        for _,kept in ipairs(edited) do if e.start<kept['end'] and e['end']>kept.start then overlaps=true; break end end
-        for _,kept in ipairs(outside) do if e.start<kept['end'] and e['end']>kept.start then overlaps=true; break end end
+        for _,kept in ipairs(edited) do if e.kind==kept.kind and e.start<kept['end'] and e['end']>kept.start then overlaps=true; break end end
+        for _,kept in ipairs(outside) do if e.kind==kept.kind and e.start<kept['end'] and e['end']>kept.start then overlaps=true; break end end
         if not overlaps then
-            e.bcs_id=guid(); e.approved=true; e.decision_source='automatic'; e.training_eligible=false
+            e.bcs_id=guid(); e.approved=automatic_approval(e); e.decision_source='automatic'; e.training_eligible=false
             fresh[#fresh+1]=e
         end
     end
@@ -479,5 +483,5 @@ end
 -- Direct editing extends the existing jobs, rollback, preflight and transport.
 dofile(here..'/bc_direct.lua')(X,{get=get,put=put,check=check,guid=guid,take_guid=take_guid,
     snapshot=snapshot,transaction=transaction,new_job=new_job,launch=launch,relative=relative,
-    merge_review=merge_review,project=current_project,KEY=KEY,LINK=LINK})
+    merge_review=merge_review,automatic_approval=automatic_approval,project=current_project,KEY=KEY,LINK=LINK})
 return X

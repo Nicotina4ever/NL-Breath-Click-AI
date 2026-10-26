@@ -3,8 +3,10 @@
 local here=debug.getinfo(1,'S').source:sub(2):match('^(.*)[/\\]')
 assert(BCS_TEST_ROOT and BCS_TEST_PROJECT and BCS_TEST_RESOURCE,'Isolated UI runner required')
 reaper.Main_openProject('noprompt:'..BCS_TEST_PROJECT)
-_G.BCS_PANEL_NO_RUN=true;local UI=dofile(here..'/../BreathClickStudio.lua');_G.BCS_PANEL_NO_RUN=nil
+local product=BCS_TEST_PACKAGE_DIR or (here..'/..')
+_G.BCS_PANEL_NO_RUN=true;local UI=dofile(product..'/BreathClickStudio.lua');_G.BCS_PANEL_NO_RUN=nil
 local X,J=UI.bridge,UI.bridge.J
+if BCS_TEST_PACKAGE_DIR then assert(X.engine():sub(1,#product)==product,'GUI must use the independent packaged backend')end
 local root=BCS_TEST_ROOT:gsub('\\','/')
 local item=reaper.GetMediaItem(0,0)
 reaper.SelectAllMediaItems(0,false);reaper.SetMediaItemSelected(item,true)

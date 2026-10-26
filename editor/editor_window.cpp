@@ -3962,8 +3962,7 @@ void EditorWindow::commandZoomSelection() {
     const int64_t lunghezza = view_.selectionEnd() - view_.selectionStart();
     if (lunghezza <= 0) return;
 
-    view_.setSelection(view_.selectionStart(), view_.selectionEnd());
-    view_.zoomToFit();
+    view_.zoomToSelection();
     setStatusMessage("zoom sulla selezione");
     updateStatusBar();
 }

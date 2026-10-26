@@ -32,7 +32,8 @@ prerequisiti della 1.0 Windows. I criteri sotto sono le condizioni di uscita.
 - Atteso: **33/33 sul tag RC2, 37/37 sulla RC3 Windows completa**, con
   `BC_REQUIRE_RELEASE_TESTS=ON`; aggiornare il conteggio quando cambia la suite.
 - Non e' accettabile dichiarare verde un test saltato per fixture mancante.
-- Stato: **PASS RC** (31/31 da build nuova, nessun test obbligatorio saltato).
+- Stato: **PASS RC3**, 37/37 sul ramo Windows completo, nessun salto;
+  ultimo collaudo professionale in STATO_PROGETTO.md.
 
 ## AC-03 Pacchetto portatile
 
@@ -62,8 +63,10 @@ prerequisiti della 1.0 Windows. I criteri sotto sono le condizioni di uscita.
   - originale invariato dopo analisi/export.
 - Evidenza corrente: `bc_codec_tests`, `bc_studio_pipeline_formats`,
   `bc_studio_workflow`, verifica pacchetto.
-- Stato: **PASS RC** su fixture sintetiche e codec CBR/VBR; per 1.0 ripetere su almeno un
-  WAV, un MP3 e un FLAC reali con hash prima/dopo.
+- Stato: **PASS RC3** su fixture sintetiche e codec CBR/VBR, tre WAV vocali
+  interi e import/session/export WAV/MP3/FLAC da copia vocale reale, hash
+  prima/dopo. MP3/FLAC di questa prova sono conversioni della voce, non
+  registrazioni native distinte. La prova su macchina pulita resta aperta.
 
 ## AC-05 Selezione visibile e distinguibile
 
@@ -241,6 +244,14 @@ o indicazione Latest soltanto per modificare la presentazione GitHub.
   questi risultati e non attestano miglioramenti di accuratezza.
 - Stato: **PARZIALE RC3**. Funzioni e protezioni tecniche collaudate; ascolto
   professionale e un insieme di saliva naturale nel parlato ancora necessari.
+  Il collaudo del 26 ottobre su tre registrazioni intere, 183,31 s, trova
+  proposte Fusion vicine a 22/28 punti respiro (250 ms) e 2/9 punti click
+  (50 ms) dei CSV manuali; due marker click indicano genericamente silenzio
+  e click. Le altre proposte non sono automaticamente falsi positivi.
+  Una revisione preesistente conserva tre respiri mancati non recuperati
+  da DSP/Fusion; due di otto gruppi negativi sono riproposti, nessuno riparato
+  automaticamente. Copertura e tolleranze vanno valutate separatamente dalla
+  qualita' del nuovo Auto, che resta congelato in attesa del confronto cieco.
 
 ## AC-18 Due installazioni indipendenti
 
