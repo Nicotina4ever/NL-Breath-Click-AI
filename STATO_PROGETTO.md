@@ -1,3 +1,57 @@
+# NL Breath Click Studio — artefatto confronto RC3, 27 ottobre 2026
+
+Branch **codex/breath-mouth-rc3**, da **91963e1**. Nuovi voti decodificati con
+scripts/summarize_listening_feedback.py, senza training o nuove label:
+**Auto 2, Lineare 1, Burg 1, parita' 1**. case_01_voice A=Auto;
+case_02_voice C=Lineare; holdout_02 parita'; new_holdout_01 C=Burg;
+new_holdout_02 B=Auto (A=Burg, C=Lineare con artefatto segnalato).
+Senza il caso con artefatto: una preferenza per metodo e una parita'. Segnale
+favorevole rispetto a 0/9 Auto, non confronto statistico fra corpus identici.
+Tutti i cinque estratti votati, compresi gli ex holdout, ora sono sviluppo.
+
+- Causa isolata: **5,348979–5,360500 s**, 553 campioni a 48 kHz, proposta
+  speech_overlap forzata dal confronto a parita' di regioni. Le strategie
+  manuali saltavano le protezioni di ricostruzione. RMS originale 0,041003,
+  Burg 0,002768 (−23,4 dB), Lineare 0,013269 (−9,8 dB): frammento soppresso,
+  non campioni rimossi/spostati. Dentro 5–6 s Burg e Auto sono identici FUORI
+  da quei 553 campioni; Auto li conservava. Nessuna prova di nuovo click
+  confermato/falso positivo dedotta dai voti; il rilevatore resta invariato.
+- Correzione nel motore condiviso: anche Lineare/Burg verificano il rischio
+  della ricostruzione scelta su contesto intatto prima di modificare i canali.
+  unsafe_manual_reconstruction conserva l'originale e segnala la rinuncia;
+  nessuna attenuazione/fallback nascosta. Stesso budget di Auto, il cui
+  selettore NON cambia. Interpolazione lineare di micro-eventi ai bordi
+  resta possibile quando manca contesto; nessun blocco generale per durata.
+- Regressione sintetica in tests/test_mouth_click.py: 553 campioni di voce
+  non predicibile, rifiuto manuale stereo atomico; click realmente
+  ricostruibile di IDENTICA durata ancora riparato dai tre metodi. Fallisce
+  sulla vecchia build e passa sulla correzione. Burg sul riferimento breve
+  noto resta efficace; nessuna pretesa di qualita' percettiva da questi numeri.
+- Release build e **37/37 CTest PASS, 119,12 s**, nessun salto. Ultimo test
+  mirato con metadati fixture e micro-interpolazioni ai bordi PASS, 1,05 s.
+  p/t/k pubblici reali
+  PCM intatti; tre mix rischiosi conservati anche manualmente. Nessun download.
+- Cinque estratti rielaborati sulle identiche regioni/approvazioni: Auto
+  PCM identico in tutti, durata e campioni fuori regione intatti, residuo
+  coerente. Nel punto problematico Lineare/Burg ora conservano tutti i
+  campioni originali. **15 confronti standalone session-export / CLI /
+  worker PowerShell REAPER: PCM identico** (frontends/result.json).
+  Finestra REAPER nel PID 36884 ancora non pronta: gate 5 s fallito prima
+  degli input, nessuna nuova prova nativa dichiarata, nessuna nuova portable.
+- Evidenze private in **build/rc3/artifact_fix/**: verdetto.json, ctest.log,
+  listening/result.json, frontends/result.json, public_audio/result.json.
+  **listening/ASCOLTA_CORREZIONE.html**: estratto 5 in alto, prima/dopo,
+  Auto invariato e Solo rimosso; gli altri quattro sotto. Non e' cieco.
+  Generatore riproducibile scripts/review_click_artifact.py. Audio/voti/
+  studio precedente intatti; nessun output privato nei commit o nei pacchetti.
+
+Prossima azione: ascolto della correzione, soprattutto il punto segnalato e
+le alternative manuali ora rifiutate sugli altri estratti. La build locale
+ha la correzione; **ZIP RC3 3c15d4f ancora invariati**, non presentare quei
+pacchetti come corretti. Restano i limiti di copertura, collaudo nativo GUI,
+Windows pulito/DPI/FX/profilo reale del registro sotto. Nessun push, tag,
+pubblicazione 1.0 o modifica alla RC2. Checkpoint locale successivo a 91963e1.
+
 # NL Breath Click Studio — collaudo professionale pre-1.0, 26 ottobre 2026
 
 Branch **codex/breath-mouth-rc3**, da 14497f9. **Auto v3 congelato**: sorgente

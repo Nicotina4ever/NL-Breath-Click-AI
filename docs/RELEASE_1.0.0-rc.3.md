@@ -2,6 +2,20 @@
 
 Non pubblicata: la RC2 e i suoi asset rimangono invariati.
 
+## Protezione della voce nelle riparazioni manuali
+
+Nel nuovo confronto su cinque estratti Auto ha ricevuto due preferenze,
+Lineare e Burg una ciascuno, con una parita'. Su uno degli estratti le due
+alternative manuali introducevano un breve vuoto nella voce; Auto conservava
+correttamente quel passaggio. Sono riscontri personali su pochi casi, non
+una graduatoria generale dei metodi.
+
+Anche scegliendo Lineare o Burg, ora un intervento troppo rischioso conserva
+l'originale e segnala che il click non e' stato riparato. Puoi rivedere i
+confini e ascoltare le alternative. La scelta Auto rimane identica al
+confronto votato. La correzione e' nella build locale successiva al collaudo;
+gli ZIP RC3 precedenti non sono stati sostituiti durante questa verifica.
+
 ## Correzioni del collaudo pre-1.0
 
 Zoom sulla selezione ora ingrandisce davvero il passaggio scelto. In REAPER,

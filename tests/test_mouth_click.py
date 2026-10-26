@@ -104,6 +104,47 @@ with tempfile.TemporaryDirectory(prefix='nlbc_mouth_') as tmp:
     assert result['declined_events']==1 and np.array_equal(unchanged,level),result
     assert decision['predictive_voice_risk']<decision['linear_voice_risk']*.8,decision
     assert decision['predictive_bridge_error']>=0 and decision['predictive_voice_risk']<=.1,decision
+    # RC3 listening regression: a forced 553-sample (11.52 ms) speech-overlap
+    # region erased a voice fragment with both Linear and Burg. Choosing a
+    # manual strategy must not bypass the voice-reconstruction safety budget.
+    # No private waveform or listening preference is part of this fixture.
+    gap_start=sr//2;gap_end=gap_start+553
+    speech=(.04*np.sin(2*np.pi*173*t)+np.random.default_rng(553).normal(0,.018,len(t))).astype(np.float32)
+    # Stereo rejection must be atomic, even if the first channel is predictable.
+    unsafe=np.column_stack((np.full(len(t),.02,dtype=np.float32),speech))
+    widefile=root/'wide_speech.wav';sf.write(widefile,unsafe,sr,subtype='FLOAT')
+    for method in ('linear','predictive','auto'):
+        wide=dict(clicks,channels=2,source=str(widefile),source_relative='',source_sha256=sha(widefile))
+        wide['events']=[dict(kind=1,start=gap_start,end=gap_end,enabled=True,
+            approved=True,repair=True,repair_method=method,mode='attenuate',classification='speech_overlap')]
+        path=root/('wide_'+method+'.json');path.write_text(json.dumps(wide))
+        out=root/('wide_'+method);out.mkdir();run('edit',widefile,'--plan',path,'--out-dir',out)
+        y,rate=sf.read(out/'wide_speech_edit.wav',dtype='float32')
+        report=json.loads((out/'wide_speech_edit.wav.edit.json').read_text())
+        assert report['declined_events']==1 and report['applied_events']==0,(method,report)
+        assert rate==sr and np.array_equal(y,unsafe),'unsafe manual repair erased or partially changed voice'
+        if method!='auto':assert report['operations'][0]['click_strategy']['reason']=='unsafe_manual_reconstruction'
+        # An equally wide, actually predictable gap must still be repairable:
+        # this is a reconstruction check, not a blanket duration restriction.
+        safe=np.full(len(t),.02,dtype=np.float32);safe[gap_start+200]+=.6
+        safefile=root/('wide_safe_'+method+'.wav');sf.write(safefile,safe,sr,subtype='FLOAT')
+        wide.update(channels=1,source=str(safefile),source_sha256=sha(safefile));path.write_text(json.dumps(wide))
+        out=root/('wide_safe_'+method);out.mkdir();run('edit',safefile,'--plan',path,'--out-dir',out)
+        repaired,rate=sf.read(out/(safefile.stem+'_edit.wav'),dtype='float32')
+        report=json.loads((out/(safefile.stem+'_edit.wav.edit.json')).read_text())
+        assert report['applied_events']==1 and report['declined_events']==0,(method,report)
+        assert np.max(np.abs(repaired[gap_start:gap_end]-.02))<1e-6,'valid wide click reconstruction lost efficacy'
+        assert np.array_equal(repaired[:gap_start],safe[:gap_start]) and np.array_equal(repaired[gap_end:],safe[gap_end:])
+    # Short explicit edge interpolations still work without 25 ms of context.
+    edge=np.full(len(t),.02,dtype=np.float32);edge[3]+=.6;edge[-4]+=.6
+    edgefile=root/'edges.wav';sf.write(edgefile,edge,sr,subtype='FLOAT')
+    edgeplan=dict(clicks,source=str(edgefile),source_relative='',source_sha256=sha(edgefile))
+    edgeplan['events']=[dict(kind=1,start=lo,end=hi,enabled=True,approved=True,repair=True,
+        repair_method='linear',mode='attenuate') for lo,hi in ((1,6),(len(edge)-6,len(edge)-1))]
+    path=root/'edges.json';path.write_text(json.dumps(edgeplan));out=root/'edges';out.mkdir()
+    run('edit',edgefile,'--plan',path,'--out-dir',out)
+    edge_repaired,rate=sf.read(out/'edges_edit.wav',dtype='float32')
+    assert rate==sr and len(edge_repaired)==len(edge) and np.max(np.abs(edge_repaired-.02))<1e-7
     # Even an admissible short Linear bridge should yield to Burg when the
     # identical hidden-sample test predicts substantially lower voice loss.
     periodic=clean.copy();periodic[digital]+=.6
@@ -144,4 +185,5 @@ with tempfile.TemporaryDirectory(prefix='nlbc_mouth_') as tmp:
         'click_candidates':len(clicks['events']),'clean_review_candidates':len(cleanplan['events']),
         'clean_reliable_false_positives':len(trustworthy),'injected_events_found':2,
         'repair_mse':{'before':before_mse,'linear':linear_mse,'predictive':predictive_mse},
-        'duration_preserved':True,'outside_repair_exact':True,'overlap_once':True,'residual_verified':True}))
+        'duration_preserved':True,'outside_repair_exact':True,'overlap_once':True,'residual_verified':True,
+        'manual_unsafe_voice_preserved':True,'predictable_wide_click_repaired':True,'short_edge_repairs_preserved':True}))

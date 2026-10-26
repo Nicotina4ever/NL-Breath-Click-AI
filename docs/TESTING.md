@@ -56,6 +56,19 @@ di inizializzazione: non si crea una seconda istanza come ripiego.
 `bc_mouth_click_engine` confronta linear/Burg su riferimento sintetico, tre
 modalita' indipendenti, durata, overlap applicato una volta, residuo esatto,
 rinuncia stereo atomica e separazione delle label click dal calibratore.
+Include la regressione RC3 del vuoto vocale su 553 campioni a 48 kHz:
+entrambe le strategie manuali rifiutano una ricostruzione non giustificata,
+senza modifiche parziali stereo; un click ricostruibile della stessa durata
+viene ancora riparato. La fixture e' sintetica, senza audio privato.
+
+`scripts/review_click_artifact.py --study <confronto-votato-sotto-build>
+--cli <CLI> --work <nuova-cartella-sotto-build>` riusa i piani e produce
+ASCOLTA_CORREZIONE.html con prima/dopo e Solo rimosso. Controlla SHA di audio,
+confronto e voti, PCM fuori regione, durata/residuo, e Auto identico su tutti
+gli estratti. Non e' una nuova prova cieca: dopo il voto anche i gruppi
+prima riservati sono sviluppo. Il file sorgente della riparazione e la
+provenienza della build sono registrati nel report locale.
+
 `mouth_click.lua` verifica le stesse operazioni in REAPER reale, inclusi
 persistenza, Undo/Redo, Originale/Elaborato/Solo rimosso e rinuncia conservativa.
 Con `run_isolated.ps1 -Script reaper/tests/mouth_click.lua -RunBoundsDialogTest`

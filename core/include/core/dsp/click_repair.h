@@ -16,7 +16,7 @@ struct ClickRepairDiagnostics {
     double boundaryLevelRatio = -1;
 };
 // Half-open, sample-exact repair; reads immutable original context. No duration change.
-// Declined leaves every channel intact: auto cannot justify reconstructing voice.
+// Declined leaves every channel intact, including unsafe manual reconstructions.
 ClickRepairStatus repairClick(std::vector<float>& audio, int channels, double sampleRate,
                  int64_t first, int64_t last, const std::string& method = "auto",
                  ClickRepairDiagnostics* diagnostics = nullptr);

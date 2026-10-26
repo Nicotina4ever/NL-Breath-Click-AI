@@ -115,6 +115,24 @@ ClickRepairStatus repairClick(std::vector<float>& audio,int channels,double rate
         for(int64_t i=first-context;i<last+context;++i)
             if(!std::isfinite(audio[i*channels+channel]))return finish(ClickRepairStatus::Invalid,"nonfinite_audio");
         for(int i=0;i<count;++i)linear[channel].push_back(left+(right-left)*double(i+1)/(count+1));
+        // A manual algorithm choice is not permission to erase voice. The RC3
+        // listening study exposed an 11.52 ms speech-overlap proposal where
+        // both forced bridges removed a phonetic fragment. Validate the chosen
+        // reconstruction on intact context with the same impact budget as Auto,
+        // before committing ANY channel. Do not crossfade back damaged samples
+        // or silently substitute another algorithm. Tiny linear edge repairs
+        // remain possible when the file cannot supply a validation context.
+        if(method!="auto" && !(method=="linear" && count<=rate*.00025 && context<count+288)) {
+            const auto bv=bridgeErrors(before,count),av=bridgeErrors(after,count);
+            const double factor=double(count)/std::max(1,context)*(1+d.durationMs*d.durationMs/16.);
+            const double le=std::max(bv.linear,av.linear),be=std::max(bv.predictive,av.predictive);
+            d.linearValidationError=std::max(d.linearValidationError,le);
+            d.linearVoiceRisk=std::max(d.linearVoiceRisk,le*factor);
+            d.predictiveBridgeError=std::max(d.predictiveBridgeError,be);
+            d.predictiveVoiceRisk=std::max(d.predictiveVoiceRisk,be*factor);
+            if((method=="linear"?le:be)*factor>.10)
+                return finish(ClickRepairStatus::Declined,"unsafe_manual_reconstruction");
+        }
         if(method=="linear")continue;
         bool channelLinear=false,channelPredictive=false;
         if(method=="auto") {
