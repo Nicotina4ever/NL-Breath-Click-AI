@@ -1388,6 +1388,19 @@ LRESULT EditorWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
         case WM_APP + 324: return static_cast<LRESULT>(std::llround(player_.sampleAt(static_cast<int64_t>(wParam)) * 1000000.));
         default: break;
     }
+    // The progress window pumps messages while the worker owns an immutable
+    // source/settings snapshot. Paint and read-only diagnostics remain live;
+    // no edit, timer render, file switch or nested analysis may alter the host.
+    if (analysisBusy_) {
+        if (message == WM_CLOSE) {
+            analysisControl_.cancelRequested = true;
+            analysisCloseRequested_ = true;
+            return 0;
+        }
+        if (message == WM_COMMAND || message == WM_TIMER || message == WM_NOTIFY ||
+            message == WM_KEYDOWN || message == WM_HSCROLL || message == WM_CONTEXTMENU ||
+            message == WM_DROPFILES) return 0;
+    }
     switch (message) {
         case WM_CREATE:
             createChildren();

@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include "analysis_control.h"
 
 namespace bc {
 namespace studio {
@@ -25,7 +26,8 @@ bool respiroEnDetect(const std::vector<float>& mono,
                      float threshold,
                      std::vector<AiEvent>* events,
                      std::vector<float>* probabilities,
-                     std::string* error);
+                     std::string* error,
+                     const AnalysisControl* control = nullptr);
 
 } // namespace studio
 } // namespace bc

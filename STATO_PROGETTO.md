@@ -1,3 +1,26 @@
+# NL Breath Click Studio — analisi completa interrompibile
+
+Continuazione di **8034654**, branch codex/breath-mouth-rc3. Nuovo intervento:
+**Make whole-file analysis responsive and cancellable**.
+
+- Analisi completa su worker, avanzamento per fase e Annulla; interrompere
+  o chiudere conserva regioni, etichette, anteprima e Undo precedenti.
+  UI protetta da edit/analisi concorrenti; batch interrotto al file corrente.
+- AnalysisControl condiviso/SDK: risultato pubblicato solo a successo,
+  cancellazione DSP/feature e terminazione ORT del singolo run, thread uniti.
+  Lettura audio e caricamento modello verificano l'annullamento fra le fasi.
+  Algoritmi Auto, ricostruzione e rilevamento invariati.
+- **39/39 CTest PASS, 126,92 s, nessuno saltato**; poi solo test GUI del worker
+  ripetuto per l'indicatore di avanzamento. DSP/AI/Fusion con probabilita' e
+  regioni identiche con/senza controllo; stop ORT misurato circa 46 ms sul
+  sintetico lungo. GUI Win32: risposta, annullamento, edit/Undo intatti,
+  retry e chiusura. Consumer SDK installato compilato/eseguito.
+- Evidenze: build/rc3/professional/ctest_analysis_worker_final.log e
+  sdk_analysis_worker.log. Consegna corrente dist/rc3; BUILD_INFO.json nei
+  pacchetti identifica il commit effettivo. Avvio editor/Prova_RC3.cmd e
+  reaper/Prova_RC3.cmd. Pulizia rifiutata abbandonata; nessuna pubblicazione.
+  Restano gli stessi limiti percettivi/copertura/Windows pulito sotto indicati.
+
 # NL Breath Click Studio — take complete, profili separati e build locale
 
 Branch **codex/breath-mouth-rc3**, base **334fa0a**. Checkpoint:
@@ -47,7 +70,7 @@ Branch **codex/breath-mouth-rc3**, base **334fa0a**. Checkpoint:
 
 Consegna locale nei due ZIP correnti dist/rc3, stessa versione RC3; hash,
 commit effettivo e verifiche di installazione in
-build/rc3/professional/delivery_result.json. Non usare gli ZIP RC2 per queste
+build/rc3/professional/install_result.json e dist/rc3/SHA256SUMS.txt. Non usare gli ZIP RC2 per queste
 funzioni. Nessuna pubblicazione/tag. Avvio locale: editor/Prova_RC3.cmd e
 reaper/Prova_RC3.cmd. Restano ascolto professionale delle nuove proposte,
 annotazioni piu' complete dei mancati e Windows pulito/DPI per la stabile.

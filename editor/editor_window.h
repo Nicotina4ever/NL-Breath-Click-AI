@@ -121,6 +121,9 @@ private:
     void rebuildFileList();
     void onFileListSelectionChanged();
     bool analyzeActiveTrack(bool interactive, std::string* error);
+    studio::AnalysisControl analysisControl_;
+    bool analysisBusy_ = false;
+    bool analysisCloseRequested_ = false;
     bool exportActiveTrackTo(const std::string& outputPath, std::string* error);
     bool saveProjectTo(const std::string& path, std::string* error);
     bool loadProjectFrom(const std::string& path, std::string* error);

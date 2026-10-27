@@ -12,6 +12,8 @@ Per i respiri, **Analisi combinata (voce)** usa modello vocale e analisi
 acustica; e' la scelta iniziale se modello e runtime sono presenti. Le scelte
 confermate vengono conservate. Dopo un cambio premi **Analizza**: le correzioni
 manuali rimangono. Gli schiocchi morbidi dubbi appaiono tra gli eventi incerti.
+L'analisi mostra l'avanzamento e un pulsante **Annulla**. Se la interrompi,
+restano le regioni e le correzioni precedenti; puoi riprovare quando vuoi.
 Nel menu **Apprendimento** puoi creare e attivare separatamente un profilo
 respiri e un profilo click usando correzioni esplicite salvate nei progetti.
 Servono positivi e negativi da registrazioni indipendenti; nessun modello

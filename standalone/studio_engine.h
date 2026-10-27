@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 #include <optional>
+#include "analysis_control.h"
 
 #include "core/edit/wav_io.h"
 #include "core/detect/detection.h"
@@ -232,7 +233,8 @@ struct Report {
 bool analyzeFile(const std::string& path,
                  const Settings& settings,
                  Analysis* analysis,
-                 std::string* error = nullptr);
+                 std::string* error = nullptr,
+                 const AnalysisControl* control = nullptr);
 
 bool processFile(const std::string& inputPath,
                  const std::string& outputDirectory,

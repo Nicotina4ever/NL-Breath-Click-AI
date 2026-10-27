@@ -346,26 +346,42 @@ std::vector<Event> fragmentedBreathReviewProposals(const bc::AnalysisResult& f,
 }
 
 bool analyzeFile(const std::string& path, const Settings& settings,
-                 Analysis* analysis, std::string* error) {
+                 Analysis* analysis, std::string* error, const AnalysisControl* control) {
     if (!analysis) {
         if (error) *error = "analisi nulla";
         return false;
     }
 
+    const auto cancelled = [&] { return control && control->cancelled(error); };
+    const auto progress = [&](float fraction, const char* stage) {
+        if (control) control->report(fraction, stage);
+    };
+    if (cancelled()) return false;
+    progress(-1, "Lettura della registrazione");
+    if (cancelled()) return false;
     AudioBuffer buffer;
     AudioFileInfo info;
     if (!readAudio(path, buffer, &info, error)) return false;
+    if (cancelled()) return false;
     if (buffer.empty()) {
         if (error) *error = "file audio vuoto";
         return false;
     }
 
+    // Publish only a complete result. Cancellation and errors leave the host's
+    // previous analysis intact, including its manual decisions and labels.
+    Analysis completed;
+    Analysis* destination = analysis;
+    analysis = &completed;
     analysis->inputPath = path;
     analysis->inputSha256.clear();
     std::string hashError;
+    progress(-1, "Verifica della registrazione");
+    if (cancelled()) return false;
     if (!sha256File(path, analysis->inputSha256, &hashError)) {
         analysis->inputSha256 = "non-calcolato: " + hashError;
     }
+    if (cancelled()) return false;
     analysis->sampleRate = buffer.sampleRate;
     analysis->channels = buffer.channels;
     analysis->bitsPerSample = info.bitsPerSample;
@@ -384,6 +400,7 @@ bool analyzeFile(const std::string& path, const Settings& settings,
     analysis->aiProbabilities.clear();
 
     const std::vector<float> mono = buffer.toMono();
+    if (cancelled()) return false;
     const double preFrames = settings.prePadMs * buffer.sampleRate / 1000.0;
     const double postFrames = settings.postPadMs * buffer.sampleRate / 1000.0;
 
@@ -414,8 +431,11 @@ bool analyzeFile(const std::string& path, const Settings& settings,
         detector.detectClicks = clicks;
         detector.includeScores = detector.includeScores || (breaths && detectorMode=="fusion");
         OfflineAnalyzer analyzer;
+        analyzer.setCancellationCallback(cancelled);
+        analyzer.setProgressCallback(progress);
         AnalysisResult result = analyzer.analyze(
             mono.data(), mono.size(), static_cast<double>(buffer.sampleRate), detector);
+        if (cancelled()) return false;
         if (!result.error.empty()) {
             if (error) *error = result.error;
             return false;
@@ -456,10 +476,12 @@ bool analyzeFile(const std::string& path, const Settings& settings,
         std::vector<AiEvent> detected;
         std::string aiError;
         if (!respiroEnDetect(mono, buffer.sampleRate, settings.modelPath,
-                             settings.aiThreshold, &detected, &aiProbabilities, &aiError)) {
+                             settings.aiThreshold, &detected, &aiProbabilities, &aiError, control)) {
+            if (cancelled()) return false;
             if (error) *error = "Respiro-en: " + aiError;
             return false;
         }
+        if (cancelled()) return false;
         analysis->aiInferenceFrames = static_cast<int64_t>(aiProbabilities.size());
         for (const AiEvent& ai : detected) {
             int64_t start = static_cast<int64_t>(std::llround(
@@ -485,6 +507,8 @@ bool analyzeFile(const std::string& path, const Settings& settings,
         }
     }
 
+    progress(-1, "Preparazione delle proposte");
+    if (cancelled()) return false;
     if (detectorMode == "dsp") {
         analysis->events = std::move(dspEvents);
     } else if (detectorMode == "ai") {
@@ -495,6 +519,7 @@ bool analyzeFile(const std::string& path, const Settings& settings,
         // altrimenti finisce in excludedEvents con il motivo.
         analysis->events = aiEvents;
         for (const Event& sourceCandidate : dspEvents) {
+            if (cancelled()) return false;
             Event candidate = sourceCandidate;
             int sharedIndex = -1;
             int64_t bestOverlap = 0;
@@ -604,6 +629,10 @@ bool analyzeFile(const std::string& path, const Settings& settings,
         analysis->events.end());
 
     if (settings.traceAiProbabilities) analysis->aiProbabilities=std::move(aiProbabilities);
+    if (cancelled()) return false;
+    progress(1, "Analisi completata");
+    if (cancelled()) return false;
+    *destination = std::move(completed);
     return true;
 }
 

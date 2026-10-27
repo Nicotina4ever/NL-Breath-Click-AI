@@ -14,6 +14,8 @@ la RC2 pubblicata. Standalone e REAPER funzionano indipendentemente.
   bocca** o entrambi e premi **Analizza**. Nella standalone i comandi sono
   direttamente nella barra principale. **Analisi combinata (voce)** e' la
   scelta iniziale quando sono presenti modello vocale e runtime.
+  L'avanzamento dell'analisi resta visibile; **Annulla** interrompe il lavoro
+  conservando le regioni e le correzioni precedenti.
 - Correggi i bordi trascinando le regioni. Usa Attenua, Silenzia, Taglia o
   Dimezza sui respiri; sui click scegli Ripara e confronta Auto, Lineare e
   Predittiva (Burg). Gli schiocchi morbidi dubbi restano da rivedere.

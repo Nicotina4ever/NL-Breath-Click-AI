@@ -168,7 +168,7 @@ if(TARGET bc_studio_engine AND NOT BC_PRIVATE_MODEL_DIR)
         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
     install(DIRECTORY core/include/core DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/nl_breathclick
         PATTERN "breath_model.h" EXCLUDE PATTERN "breath_model_net.h" EXCLUDE PATTERN "breath_model_net_narrow.h" EXCLUDE)
-    install(FILES standalone/studio_engine.h standalone/studio_project.h standalone/studio_session.h standalone/respiro_onnx.h
+    install(FILES standalone/studio_engine.h standalone/studio_project.h standalone/studio_session.h standalone/respiro_onnx.h standalone/analysis_control.h
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/nl_breathclick)
     install(FILES "${THIRD_PARTY_DIR}/kissfft/kiss_fft.h" "${THIRD_PARTY_DIR}/kissfft/kiss_fftr.h"
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/nl_breathclick/third_party/kissfft)

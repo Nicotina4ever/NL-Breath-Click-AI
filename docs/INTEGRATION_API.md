@@ -16,6 +16,10 @@ compila da sole intestazioni e librerie installate e verifica TimeMap.
 I tipi pubblici comprendono Settings, EditPlan, TimeMap, sessioni e progetti.
 Usare lo stesso compilatore/CRT per il collegamento C++; non e' promessa
 un'ABI binaria fra compilatori. La CLI e' il confine stabile per altri host.
+`analyzeFile` accetta un `AnalysisControl` opzionale: `cancelRequested` atomico
+e callback di avanzamento sul thread chiamante. Il risultato viene sostituito
+solo al completamento; annullamento ed errori conservano quello precedente.
+Il chiamante mantiene il controllo in vita fino al ritorno della funzione.
 SDK con coefficienti privati non viene esportato e i tre header di pesi sono
 sempre esclusi dall'installazione. Nessun modello viene incorporato nel SDK.
 
