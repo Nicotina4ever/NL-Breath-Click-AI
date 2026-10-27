@@ -277,6 +277,99 @@ std::vector<Detection> detectMouthClicks(const float* x,size_t count,double rate
         if(d.peakScore>=settings.clickThreshold)out.push_back(d);
     }
     }
+    // A one-sample predictor sees broadband spikes well, but suppresses softer
+    // band-limited mouth clicks. Compare two wider predictors against EACH side
+    // independently: a quiet side must not hide a consonant onset on the other.
+    // These are hypotheses for review, not permission to reconstruct speech.
+    const size_t step=std::max<size_t>(1,static_cast<size_t>(std::llround(rate*.001)));
+    const size_t blocks=count/step;
+    if(blocks>120) {
+        const size_t lags[]={std::max<size_t>(1,static_cast<size_t>(std::llround(rate*.0001))),
+                            std::max<size_t>(1,static_cast<size_t>(std::llround(rate*.00025)))};
+        std::vector<float> bands[2];
+        for(auto& band:bands)band.resize(blocks);
+        for(size_t f=0;f<blocks;++f) {
+            if((f&255)==0 && cancelled && cancelled())return {};
+            double power[2]={};
+            for(size_t i=f*step;i<(f+1)*step;++i) {
+                for(int band=0;band<2;++band) {
+                    const size_t lag=lags[band];
+                    if(i<lag || i+lag>=count)continue;
+                    const double d=x[i]-.5*(x[i-lag]+x[i+lag]);power[band]+=d*d;
+                }
+            }
+            for(int band=0;band<2;++band)bands[band][f]=static_cast<float>(std::sqrt(power[band]/step));
+        }
+        std::vector<float> scratch;scratch.reserve(42);
+        auto side75=[&](const std::vector<float>& values,size_t f,bool right) {
+            scratch.clear();
+            for(size_t k=9;k<=50;++k)scratch.push_back(values[right?f+k:f-k]);
+            const size_t q=scratch.size()*3/4;
+            std::nth_element(scratch.begin(),scratch.begin()+q,scratch.end());return scratch[q];
+        };
+        auto baseline=[&](const std::vector<float>& values,size_t f) {
+            const float left=side75(values,f,false),right=side75(values,f,true);
+            return std::max(1e-6f,std::max(left,right));
+        };
+        const float enter=10.f-4.f*std::clamp(settings.clickSensitivity,0.f,1.f);
+        for(size_t f=60;f+60<blocks;++f) {
+            if((f&255)==0 && cancelled && cancelled())return {};
+            const float bandPeak=bands[0][f];
+            if(bandPeak<.0001f)continue;
+            bool maximum=true;
+            for(size_t k=f-10;k<=f+10;++k)if(bands[0][k]>bandPeak){maximum=false;break;}
+            if(!maximum)continue;
+            const float floor=baseline(bands[0],f),ratio=bandPeak/floor;
+            if(ratio<enter || bands[1][f]/baseline(bands[1],f)<4)continue;
+            const float edge=std::max(2*floor,bandPeak*.08f);
+            size_t first=f,last=f+1;
+            while(first>0 && bands[0][first-1]>edge)--first;
+            while(last<blocks && bands[0][last]>edge)++last;
+            if((last-first)*step<rate*.002 || (last-first)*step>rate*std::min(20,settings.maxClickMs)/1000.)continue;
+            const size_t a=first*step,b=last*step;
+            // This pass complements the broad-band detector above, whose
+            // low-band guard rejects d1 power < 3.5% of signal power. Do not
+            // reopen its voiced/broad-band rejects with a weaker ratio test.
+            double d1Power=0,signalPower=0;
+            for(size_t i=std::max<size_t>(1,a);i<std::min(count-1,b);++i) {
+                const double d=x[i]-.5*(x[i-1]+x[i+1]);
+                d1Power+=d*d;signalPower+=double(x[i])*x[i];
+            }
+            if(signalPower<1e-15 || d1Power>=signalPower*.035)continue;
+            const size_t gap=static_cast<size_t>(rate*.001);
+            if(std::any_of(out.begin(),out.end(),[&](const Detection& d){
+                return static_cast<int64_t>(a)<=d.endSample+static_cast<int64_t>(gap) &&
+                    static_cast<int64_t>(b)+static_cast<int64_t>(gap)>=d.startSample;
+            }))continue;
+            // Repeated glottal pulses are predictable at neighbouring periods.
+            // Exclude the proposed gap from the correlation estimate.
+            double recurrence=0;size_t period=0;
+            for(size_t lag=std::max<size_t>(1,static_cast<size_t>(rate/400));lag<static_cast<size_t>(rate/70);lag+=4) {
+                double xy=0,xx=0,yy=0;
+                const size_t radius=static_cast<size_t>(rate*.008);
+                for(size_t i=std::max(lag,a>radius?a-radius:0);i<std::min(count-lag,b+radius);i+=4) {
+                    if(i>=a && i<b)continue;
+                    const double y=.5*(x[i-lag]+x[i+lag]);xy+=x[i]*y;xx+=double(x[i])*x[i];yy+=y*y;
+                }
+                const double correlation=xy/std::sqrt(std::max(1e-24,xx*yy));
+                if(correlation>recurrence){recurrence=correlation;period=lag;}
+            }
+            if(recurrence>.6 && a>=period && b+period<count) {
+                double mismatch=0,power=0;
+                for(size_t i=a;i<b;++i) {
+                    const double delta=x[i]-.5*(x[i-period]+x[i+period]);
+                    mismatch+=delta*delta;power+=double(x[i])*x[i];
+                }
+                if(mismatch<std::max(1e-15,power)*.5)continue;
+            }
+            Detection d;d.kind=DetectionKind::Click;d.startSample=a;d.endSample=b;
+            d.peakScore=d.meanScore=d.dspScore=std::clamp(1.f-std::exp(-ratio/12.f),0.f,1.f);
+            if(d.peakScore<settings.clickThreshold)continue;
+            d.classification="band_limited_click";
+            d.reason="Schiocco a banda limitata: evidenza a due scale e contesto bilaterale; rivedere con A/B";
+            out.push_back(std::move(d));
+        }
+    }
     std::sort(out.begin(),out.end(),[](const Detection& a,const Detection& b){return a.startSample<b.startSample;});
     return out;
 }

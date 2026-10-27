@@ -862,10 +862,12 @@ bool EditorWindow::analyzeActiveTrack(bool interactive, std::string* error) {
     detections.reserve(analysis.events.size());
     int profileRejected = 0;
     for (const studio::Event& event : analysis.events) {
-        if (event.kind == DetectionKind::Breath && personalProfileActive_ && personalProfile_.valid) {
+        const auto& profile=event.kind==DetectionKind::Click?clickProfile_:personalProfile_;
+        const bool active=event.kind==DetectionKind::Click?clickProfileActive_:personalProfileActive_;
+        if (active && profile.valid && profile.kind==event.kind) {
             const LearningFeatures features = extractLearningFeatures(
                 document_.audio(), event.startSample, event.endSample, event.score);
-            if (!personalProfile_.accepts(features)) {
+            if (!profile.accepts(features)) {
                 ++profileRejected;
                 continue;
             }

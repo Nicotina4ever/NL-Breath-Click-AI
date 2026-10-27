@@ -120,6 +120,10 @@ lua.execute('''
 local helpers
 for i=1,40 do local name,value=debug.getupvalue(adapter.begin,i);if not name then break end;if name=='H' then helpers=value end end
 assert(helpers)
+assert(helpers.automatic_approval({kind=1,enabled=true,classification='saliva_click'}))
+for _,category in ipairs({'band_limited_click','speech_overlap','low_level_impulse','future_unknown_click'}) do
+ assert(not helpers.automatic_approval({kind=1,enabled=true,classification=category}),category)
+end
 reaper.genGuid=function() return '{NEW-ID}' end
 local function reconcile(feedback)
  local previous={offset=0,plan={sample_rate=48000,events={{kind=1,start=100,['end']=120,bcs_id='OLD',repair_feedback=feedback}}}}
@@ -133,6 +137,13 @@ local judged=reconcile('unsatisfactory')
 assert(#judged==1 and judged[1].bcs_id=='OLD' and judged[1].repair_feedback=='unsatisfactory')
 ''')
 print('RECONCILIATION OK: empty feedback is not a human review; real feedback survives')
+
+lua.execute('''
+panel.order={2,4};panel.selected={}
+panel.action('Tutte')
+assert(panel.selected[2] and panel.selected[4] and not panel.selected[1] and not panel.selected[3])
+''')
+print('FILTER SELECTION OK: select-all affects only events visible in the current filter')
 
 # Undo remains compatible with already open/saved projects using the old label.
 lua.execute("""

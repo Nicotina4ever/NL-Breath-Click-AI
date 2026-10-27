@@ -8,6 +8,14 @@ L'integrazione permette di rivedere e trattare i respiri direttamente nel
 progetto REAPER. Ogni intervento si applica alla stessa take, senza creare
 tracce duplicate permanenti. I file audio originali sul disco restano intatti.
 
+**Build locale RC3:** respiri e click sono indipendenti. **Filtro** sceglie
+gli eventi da mostrare e **Tutte** seleziona soltanto quelli visibili, per
+includerli, escluderli o trattarli insieme. Una selezione temporale stretta
+privilegia l'evento con i confini piu' vicini, anche quando un click si
+sovrappone a un respiro. **Crea profilo**, **Profilo** e **Carica profilo**
+permettono di gestire separatamente respiri e click; richiedono correzioni
+esplicite su registrazioni indipendenti. L'esclusione editoriale non addestra.
+
 Serve **Windows 10/11 x64 e REAPER 7.x x64**. REAPER non è incluso;
 la standalone e Python non sono necessari. Scegli una delle due installazioni seguenti.
 

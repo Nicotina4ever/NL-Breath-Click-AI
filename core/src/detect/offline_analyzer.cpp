@@ -222,8 +222,19 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
         result.error = "Nessun campione audio da analizzare";
         return result;
     }
-    if (sampleRate <= 0.0) {
+    if (!std::isfinite(sampleRate) || sampleRate <= 0.0 || sampleRate>768000.) {
         result.error = "Sample rate non valido";
+        return result;
+    }
+
+    // Click-only jobs do not need breath FFTs, harmonicity or legacy diagnostic
+    // history. Keep the full feature path for score dumps and breath analysis.
+    if(!settings.detectBreath && settings.detectClicks && !settings.includeScores) {
+        reportProgress(.1f,"Analisi dei click");
+        result.detections=detectMouthClicks(samples,count,sampleRate,settings,cancel);
+        if(cancel())return result;
+        result.analysisSeconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-started).count();
+        reportProgress(1.f,"Completato");
         return result;
     }
 
@@ -346,7 +357,7 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
     std::vector<float> clickRatios;
     std::vector<float> clickNarrowness;
 
-    if (settings.detectClicks) {
+    if (settings.detectClicks && settings.includeScores) {
         subWindow = clickDetector.subWindowSamples();
         const size_t subCount = count / static_cast<size_t>(subWindow);
         clickScores.assign(subCount, 0.0f);
@@ -394,8 +405,6 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
 
     const float breathEnter = settings.breathThreshold;
     const float breathExit = settings.breathThreshold * 0.60f;
-    const float clickEnter = settings.clickThreshold;
-    const float clickExit = settings.clickThreshold * 0.60f;
 
     std::vector<Detection> detections;
 

@@ -69,10 +69,7 @@ public:
     bool analyzeAllTracks();
     void approveAllTracks();
     int exportAllTo(const std::string& outputDirectory, bool showSummary);
-    void setStudioMode(bool enabled) {
-        studioMode_ = enabled;
-        view_.setGainCurveMode(enabled ? GainCurveMode::StudioSource : GainCurveMode::Legacy);
-    }
+    void setStudioMode(bool enabled);
 
 private:
     static LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
@@ -141,9 +138,9 @@ private:
     AudioDocument* trackDocument(int index);
     const AudioDocument* trackDocument(int index) const;
     void commandLearningLabel(LearningLabel label);
-    void commandTrainPersonalProfile();
-    void commandActivatePersonalProfile(bool activate);
-    void commandLearningStatus();
+    void commandTrainPersonalProfile(DetectionKind kind = DetectionKind::Breath);
+    void commandActivatePersonalProfile(bool activate, DetectionKind kind = DetectionKind::Breath);
+    void commandLearningStatus(DetectionKind kind = DetectionKind::Breath);
     void commandManualSelection(int mode);
     void commandTimeBounds();
     void commandClicksEnabled(bool enabled);
@@ -307,6 +304,7 @@ private:
 
     // Pannello contestuale dell'evento selezionato.
     HWND regionPanel_ = nullptr;
+    HWND detectBreathQuick_ = nullptr, detectClicksQuick_ = nullptr, detectorQuick_ = nullptr;
     HWND regionTitle_ = nullptr;
     HWND regionCounters_ = nullptr;
     HWND regionState_ = nullptr;
@@ -331,6 +329,8 @@ private:
     bool followAutoScroll_ = false;
     PersonalProfile personalProfile_;
     bool personalProfileActive_ = false;
+    PersonalProfile clickProfile_;
+    bool clickProfileActive_ = false;
 
     std::string projectPath_;
     bool projectDirty_ = false;
@@ -378,7 +378,7 @@ private:
     static constexpr int kTimerRender = 2;
     static constexpr int kTimerAutosave = 3;
     static constexpr int kLegendHeight = 22;
-    static constexpr int kToolbarHeight = 40;
+    static constexpr int kToolbarHeight = 72;
     static constexpr int kStatusHeight = 22;
 };
 

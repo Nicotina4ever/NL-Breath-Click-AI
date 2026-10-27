@@ -74,7 +74,17 @@ function StartStudio() {
         Start-Sleep -Milliseconds 200
         $proc.Refresh()
         if ($proc.HasExited) { throw "studio terminato ($($proc.ExitCode))" }
-        if (([BcTestWindow]::Find($proc.Id)) -ne [IntPtr]::Zero) { return $proc }
+        $window=[BcTestWindow]::Find($proc.Id)
+        if ($window -ne [IntPtr]::Zero) {
+            # Generated noise is a DSP fixture, not labelled Respiro-en speech.
+            # Real-recording mode deliberately exercises the normal Fusion default.
+            if(-not $AudioFixture) {
+                $method=[DsGui]::GetDlgItem($window,2559)
+                [void][DsGui]::SendMessageW($method,0x14e,[IntPtr]2,[IntPtr]0)
+                [void][DsGui]::SendMessageW($window,0x111,[IntPtr](2559 -bor (1 -shl 16)),[IntPtr]0)
+            }
+            return $proc
+        }
     }
     throw 'finestra studio non comparsa'
 }

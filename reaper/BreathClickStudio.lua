@@ -18,6 +18,15 @@
 local here=debug.getinfo(1,'S').source:sub(2):match('^(.*)[/\\]')
 local X=dofile(here..'/bc_studio_bridge.lua')
 local UI={identity={name='NL Breath Click Studio',version='1.0.0-rc.3',adapter_version='1.0.0-rc.3-beta',author='Nicola Lanci Voice Over',email='info@nicolalanci.com',website='www.nicolalanci.com'},bridge=X,selected={},scroll=0,anchor=1,buttons={},last_mouse=0,refresh=-1}
+function UI.event_visible(e)
+    local f=UI.filter or 0
+    if f==0 then return true end
+    if f==1 then return e.kind==0 end
+    if f==2 then return e.kind==1 end
+    return e.classification=='ai_short_review' or e.classification=='dsp_fragment_review' or
+        e.classification=='speech_overlap' or e.classification=='mouth_click' or
+        e.classification=='vocal_transient' or e.classification=='low_level_impulse' or e.classification=='band_limited_click'
+end
 local function invoke(fn)
     local previous=X.status; X.last_error=nil
     local ok,err=xpcall(fn,debug.traceback)
@@ -37,7 +46,7 @@ function UI.action(name)
         else reaper.ExecProcess('xdg-open "'..target..'"',-2) end
     elseif name=='Rileva respiri' then X.settings.detect_breath=X.settings.detect_breath==false;X.save_settings()
     elseif name=='Rileva click' then X.settings.detect_clicks=not X.settings.detect_clicks;X.save_settings()
-    elseif name=='Filtro' then UI.filter=((UI.filter or 0)+1)%4;UI.order_events=nil;UI.scroll=0
+    elseif name=='Filtro' then UI.filter=((UI.filter or 0)+1)%4;UI.order_events=nil;UI.scroll=0;UI.selected={}
     elseif name=='Ripara click' then X.apply_selected(UI.selected,'repair')
     elseif name=='Click confermato' then X.label(UI.selected,'click_confirmed')
     elseif name=='Falso click' then X.label(UI.selected,'click_false_positive')
@@ -72,11 +81,17 @@ function UI.action(name)
     elseif name=='Compatta voce' then X.set_timing('compact')
     elseif name=='Mantieni sync' then X.set_timing('sync')
     elseif name=='Esporta etichette' then X.export_or_train(false)
-    elseif name=='Crea profilo' then X.export_or_train(true)
-    elseif name=='Profilo' then X.profile()
-    elseif name=='Carica profilo' then X.choose_profile()
+    elseif name=='Crea profilo' then
+        local choice=gfx.showmenu('Profilo respiri|Profilo click e schiocchi')
+        if choice>0 then X.export_or_train(true,choice==2 and 'click' or 'breath') end
+    elseif name=='Profilo' then
+        local choice=gfx.showmenu((X.settings.profile_active and '!' or '')..'Profilo respiri|'..(X.settings.click_profile_active and '!' or '')..'Profilo click')
+        if choice>0 then X.profile(choice==2 and 'click' or 'breath') end
+    elseif name=='Carica profilo' then
+        local choice=gfx.showmenu('Carica profilo respiri|Carica profilo click')
+        if choice>0 then X.choose_profile(choice==2 and 'click' or 'breath') end
     elseif name=='Tutte' then
-        UI.selected={}; if UI.ctx and UI.ctx.state then for i in ipairs(UI.ctx.state.plan.events) do UI.selected[i]=true end end
+        UI.selected={}; for _,i in ipairs(UI.order or {}) do UI.selected[i]=true end
     elseif name=='Attenua' then X.apply_selected(UI.selected,'attenuate')
     elseif name=='Silenzia' then X.apply_selected(UI.selected,'silence')
     elseif name=='Taglia' then X.apply_selected(UI.selected,'cut')
@@ -186,13 +201,15 @@ function UI.draw()
     if not X.busy and UI.ctx and UI.ctx.state and (time_changed or cursor_changed) then
         UI.time_a,UI.time_b=ta,tb
         local best,overlap=nil,0; local pos=reaper.GetMediaItemInfo_Value(UI.ctx.item,'D_POSITION')
-        for i,e in ipairs(UI.ctx.state.plan.events) do
+        for i,e in ipairs(UI.ctx.state.plan.events) do if UI.event_visible(e) then
             local a,b=X.event_interval(UI.ctx,e)
             local n
-            if time_changed and tb>ta then n=math.max(0,math.min(tb,pos+b)-math.max(ta,pos+a))
+            if time_changed and tb>ta then
+                local intersection=math.max(0,math.min(tb,pos+b)-math.max(ta,pos+a))
+                n=intersection/math.max(1e-9,(tb-ta)+(b-a)-intersection)
             else n=(cursor>=pos+a and cursor<=pos+b) and 1/math.max(1e-6,b-a) or 0 end
             if n>overlap then best,overlap=i,n end
-        end
+        end end
         if best then UI.selected={[best]=true}; UI.anchor=best; UI.reveal_index=best
         elseif tb>ta and ta>=pos and tb<=pos+reaper.GetMediaItemInfo_Value(UI.ctx.item,'D_LENGTH') then UI.selected={} end
     end
@@ -220,9 +237,7 @@ function UI.draw()
     if UI.order_events~=events then
         UI.order_events=events; UI.order={}
         for i,e in ipairs(events) do
-            local f=UI.filter or 0
-            if f==0 or (f==1 and e.kind==0) or (f==2 and e.kind==1) or
-                (f==3 and (e.classification=='ai_short_review' or e.classification=='dsp_fragment_review' or e.classification=='speech_overlap' or e.classification=='mouth_click' or e.classification=='vocal_transient' or e.classification=='low_level_impulse')) then UI.order[#UI.order+1]=i end
+            if UI.event_visible(e) then UI.order[#UI.order+1]=i end
         end
         table.sort(UI.order,function(a,b) return events[a].start<events[b].start end)
     end
@@ -233,7 +248,7 @@ function UI.draw()
     local name=ctx and reaper.GetTakeName(ctx.active) or 'Nessuna take selezionata'
     local included=0; for _,e in ipairs(events) do if e.approved then included=included+1 end end
     local timing=ctx and ctx.state and ctx.state.timing=='sync' and 'Mantieni sincronizzazione' or 'Compatta voce nell\'item'
-    text(14,235,name:sub(1,55)..' · '..timing..' · profilo '..(X.settings.profile_active and 'attivo' or 'off'))
+    text(14,235,name:sub(1,45)..' · '..timing..' · profili R:'..(X.settings.profile_active and 'on' or 'off')..' C:'..(X.settings.click_profile_active and 'on' or 'off'))
     local outside=ctx and ctx.state and #(ctx.state.outside_review or {}) or 0
     local applied=0; for _,e in ipairs(events) do if e.bcs_applied then applied=applied+1 end end
     text(14,258,string.format('%d eventi · %d applicati · %d inclusi · %d esclusi%s',#events,applied,included,#events-included,
@@ -256,7 +271,7 @@ function UI.draw()
     if gfx.mouse_wheel~=0 then UI.scroll=UI.scroll-math.floor(gfx.mouse_wheel/120)*3; gfx.mouse_wheel=0 end
     UI.scroll=math.max(0,math.min(UI.scroll,math.max(0,#UI.order-visible)))
     local modes={attenuate='Attenua',silence='Silenzia',cut='Taglia',halve='Dimezza'}
-    local kinds={digital_click='Click digitale',saliva_click='Saliva breve',mouth_click='Schiocco',speech_overlap='Click/voce incerto',vocal_transient='Transiente vocale',low_level_impulse='Impulso debole: rivedere'}
+    local kinds={digital_click='Click digitale',saliva_click='Saliva breve',mouth_click='Schiocco',speech_overlap='Click/voce incerto',vocal_transient='Transiente vocale',low_level_impulse='Impulso debole: rivedere',band_limited_click='Schiocco morbido: rivedere'}
     for row=1,visible do
         local index=UI.order[row+UI.scroll]; local e=events[index]; if not e then break end
         local y=top+(row-1)*height

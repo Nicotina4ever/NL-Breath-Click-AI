@@ -33,6 +33,21 @@ with tempfile.TemporaryDirectory(prefix='nlbc_mouth_') as tmp:
     clicks=plan(source,'clicks',False,True,'fusion',('--model',root/'absent.onnx'))
     assert clicks['ai_inference_frames']==0 and clicks['events'],clicks
     assert all(e['kind']==1 for e in clicks['events'])
+    # Band-limited ringing can have a small one-sample residual even when
+    # audible. Wider predictors must expose it, without auto-approving it.
+    for sample_rate in (44100,48000,96000):
+        time=np.arange(sample_rate)/sample_rate
+        background=(.00005*np.sin(2*np.pi*137*time)).astype(np.float32)
+        softer=background.copy();lo=int(.5*sample_rate);size=int(.005*sample_rate)
+        softer[lo:lo+size]+=(.003*np.hanning(size)*np.sin(2*np.pi*3000*np.arange(size)/sample_rate)).astype(np.float32)
+        source_soft=root/f'soft_{sample_rate}.wav';sf.write(source_soft,softer,sample_rate,subtype='FLOAT')
+        soft=plan(source_soft,f'soft_{sample_rate}',False,True)
+        found=[e for e in soft['events'] if e['classification']=='band_limited_click' and e['start']<lo+size and e['end']>lo]
+        assert found and all(not e['approved'] and not e['training_eligible'] for e in found),(sample_rate,soft)
+        output=root/f'soft_output_{sample_rate}'
+        run('process',source_soft,'--breaths',0,'--clicks',1,'--out-dir',output)
+        untouched,rate=sf.read(output/(source_soft.stem+'_breathclick.wav'),dtype='float32')
+        assert rate==sample_rate and np.array_equal(untouched,softer),'new review candidate automatically edited'
     assert any(e['start']<=digital<e['end'] for e in clicks['events']),'digital impulse missed'
     assert any(e['start']<last and e['end']>first for e in clicks['events']),'saliva proxy missed'
     breath=plan(source,'breaths',True,False);assert all(e['kind']==0 for e in breath['events'])

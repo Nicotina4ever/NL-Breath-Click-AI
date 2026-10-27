@@ -1,3 +1,60 @@
+# NL Breath Click Studio — take complete, profili separati e build locale
+
+Branch **codex/breath-mouth-rc3**, base **334fa0a**. Checkpoint:
+**Improve whole-take click review and independent personal profiles**.
+
+- Rilevatore condiviso a due scale per schiocchi a banda limitata: contesto
+  bilaterale, durata/periodicita' e protezione dei transienti; nuove ipotesi
+  solo in revisione. Nessun nuovo modello/runtime. Passata click-only senza
+  FFT dei respiri e vecchi diagnostici inutilizzati. Su 81,43 s: circa 0,24 s
+  per il piano click-only in questa macchina; nessun confronto di velocita'
+  con un'altra macchina/versione. Generatore e algoritmo di riparazione separati.
+- Tredici take intere, **26,12 minuti**, originali ricontrollati con SHA-256.
+  Tre take annotate: 10 nuove proposte, click espliciti coperti entro 50 ms
+  **3 -> 5 su 7**, respiri **25/28** invariati. Negativi verificati ancora
+  2/8 proposti, mai riparati automaticamente; p/t/k anche con contesto aggiunto
+  senza nuove proposte. Nuove ipotesi nelle altre take non sono verita' umana.
+  PCM automatico delle tre take identico al precedente. Restano due punti click
+  e tre punti respiro senza copertura; marker sparsi, non recall esaustivo.
+- Standalone: selettori respiri/click e metodo visibili nella barra. Avvio
+  con analisi combinata se disponibile, scelta salvata; default Studio uguali
+  alla CLI/REAPER (margini 5/10 ms, -12 dB), progetti/sessioni preservati.
+  Corretti filtro e slider che coprivano strumenti/azioni del pannello.
+- REAPER: Tutte seleziona solo eventi visibili; cambio filtro pulisce la
+  selezione nascosta. Sincronizzazione arrange rispetta categoria/filtro e
+  somiglianza dei confini: un click stretto non cede a un respiro sovrapposto.
+  Nuove categorie click non vengono autoapprovate per omissione del client.
+- Calibratori personali separati respiri/click, disponibili in entrambi gli
+  host e worker Windows/POSIX. Schema respiro 2 compatibile, click 3 esplicito;
+  split PCM per registrazione, soglia solo training, rifiuto dei peggioramenti.
+  Decisioni umane e altra categoria intatte; negativi legacy risolti in base
+  al tipo di regione. Nessun training/promotion implicito o fine-tuning ONNX.
+- Tre conferme d'ascolto dell'utente salvate senza sovrascrivere preferenze in
+  build/rc3/listening_feedback/user_confirmed_breaths_334fa0a.json; sessioni
+  utilizzabili in build/rc3/professional/reviewed_sessions. Nessuna copia audio.
+- **Release build e 37/37 CTest PASS, 121,44 s, zero saltati**. Harness DSP
+  sintetico ora sceglie esplicitamente DSP; il default combinato e' verificato
+  su audio reale nella GUI: 18 respiri / 237 click / 255 insieme, tutti i
+  confini uguali alla CLI e durata preview invariata. Schermata reale salvata.
+  REAPER unica portable PID 18984: 60 controlli professionali e 18 sul nuovo
+  click reale/pannello/A-B/residuo/Undo; PCM e residuo coerenti. Prima prova
+  corretta per attendere il worker del pannello, distinto dal bridge del test.
+- Auto invariato; estratto 5 identico nei tre metodi, voti e RC2 intatti.
+  Evidenze in build/rc3/professional: validation.json, frozen_regressions.json,
+  ctest_release_final.log, standalone_recording_final/result.json; run nativi
+  rc3_professional_ready e rc3_professional_mouth_final. Nessun nuovo test con
+  input fisico del mouse o Windows pulito; niente nuove portable.
+
+Consegna locale nei due ZIP correnti dist/rc3, stessa versione RC3; hash,
+commit effettivo e verifiche di installazione in
+build/rc3/professional/delivery_result.json. Non usare gli ZIP RC2 per queste
+funzioni. Nessuna pubblicazione/tag. Avvio locale: editor/Prova_RC3.cmd e
+reaper/Prova_RC3.cmd. Restano ascolto professionale delle nuove proposte,
+annotazioni piu' complete dei mancati e Windows pulito/DPI per la stabile.
+Registro evoluto candidati/rollback dei profili e aggiornamenti supervisionati
+restano estensioni future; nessuna promessa di riparazione completa della
+saliva sovrapposta alla voce.
+
 # NL Breath Click Studio — regioni correnti e recupero prudente, 27 ottobre 2026
 
 Branch **codex/breath-mouth-rc3**, base **3b3403b**. Checkpoint locale:

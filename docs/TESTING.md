@@ -196,3 +196,18 @@ Compatta opera entro l'item, senza ripple globale. Sync usa pausa con fade,
 non genera room tone. Stretch marker, source section/reverse e take envelope
 sono rifiutati senza appiattire il progetto. Rate 1 e 1,25, pitch e FX JS
 statici sono verificati; altre catene richiedono ascolto effettivo.
+
+## Registrazione intera: confronto fra host
+
+Per una copia audio gia' presente sotto build (mai un originale), il collaudo
+opzionale confronta nella GUI tutte le categorie e i confini con la CLI,
+prova le tre modalita', l'anteprima e salva una schermata reale:
+
+```powershell
+powershell -File editor/recording_workflow_test.ps1 -AudioFixture "<build/copia.wav>" -WorkRoot "<build/cartella-vuota>"
+powershell -File reaper/tests/run_isolated.ps1 -Script reaper/tests/band_limited_click.lua -AudioFixture "<build/copia-collaudo.wav>" -WorkRoot "<build/cartella-vuota>" -KeepOpen
+```
+
+Il secondo script usa la copia del collaudo RC3 con click a 1,047 s e verifica
+anche filtro, sovrapposizione respiro/click, esito reale del trattamento e A/B.
+Sono prove opzionali con dati locali, non dipendenze della suite CTest.

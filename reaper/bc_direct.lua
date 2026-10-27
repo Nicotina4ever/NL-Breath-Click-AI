@@ -520,6 +520,7 @@ function X.begin(mode,items)
             request.detect_clicks=X.settings.detect_clicks==true
             request.click_sensitivity=X.settings.click_sensitivity or .5
             if X.settings.profile_active then request.profile=X.settings.profile_path end
+            if X.settings.click_profile_active then request.click_profile=X.settings.click_profile_path end
             entries[#entries+1]={snapshot=s,ctx=ctx,root=root,folder=folder,request=request}
         end
     end
@@ -582,7 +583,9 @@ function X.learning_plan(ctx)
     plan.events=events
     return plan,skipped
 end
-function X.export_or_train(train)
+function X.export_or_train(train,kind)
+    kind=kind or 'breath'
+    check(kind=='breath' or kind=='click','Categoria profilo non valida')
     check(not X.busy,'Attendi il worker')
     local root=X.project_path(); local folder=H.new_job(root); local plans=J.array(); local skipped=0
     local items=train and X.selected_items() or {reaper.GetSelectedMediaItem(0,0)}
@@ -596,25 +599,33 @@ function X.export_or_train(train)
     check(#plans>0,'Seleziona item analizzati con etichette esplicite')
     local output
     if train then
-        output=folder..'/personal_profile.ini'
+        output=folder..(kind=='click' and '/personal_click_profile.ini' or '/personal_profile.ini')
     else output=folder..'/labels.bcnstudio.json' end
-    local entry={folder=folder,request={mode=train and 'profile-train' or 'labels-export',exe=X.engine(),plans=plans,output=output},
+    local entry={folder=folder,request={mode=train and 'profile-train' or 'labels-export',exe=X.engine(),plans=plans,output=output,kind=kind},
         snapshot=H.snapshot(items[1])}
     queue({entry},'learning',function()
-        if train then X.settings.profile_path=output; X.settings.profile_active=false; X.save_settings() end
+        if train then
+            if kind=='click' then X.settings.click_profile_path=output;X.settings.click_profile_active=false
+            else X.settings.profile_path=output; X.settings.profile_active=false end
+            X.save_settings()
+        end
         X.status=train and ('Profilo validato: '..output..'. Attivalo con Profilo.') or ('Sessione etichette standalone: '..output)
         if skipped>0 then X.status=X.status..string.format('; %d esempi con bordi ambigui esclusi dal file, da rivedere nel progetto',skipped) end
     end)
 end
-function X.profile()
-    if X.settings.profile_path and reaper.file_exists(X.settings.profile_path) then
-        X.settings.profile_active=not X.settings.profile_active; X.save_settings()
-        X.status=X.settings.profile_active and 'Profilo personale attivo nelle prossime analisi' or 'Rilevatore generale attivo'
-    else X.choose_profile() end
+function X.profile(kind)
+    local path=kind=='click' and 'click_profile_path' or 'profile_path'
+    local active=kind=='click' and 'click_profile_active' or 'profile_active'
+    if X.settings[path] and reaper.file_exists(X.settings[path]) then
+        X.settings[active]=not X.settings[active]; X.save_settings()
+        X.status=(kind=='click' and 'Profilo click: ' or 'Profilo respiri: ')..(X.settings[active] and 'attivo nelle prossime analisi' or 'disattivato')
+    else X.choose_profile(kind) end
 end
-function X.choose_profile()
-    local ok,p=reaper.GetUserFileNameForRead(X.settings.profile_path or '','Apri personal_profile.ini della standalone','ini')
-    if ok then X.settings.profile_path=p; X.settings.profile_active=true; X.save_settings() end
+function X.choose_profile(kind)
+    local path=kind=='click' and 'click_profile_path' or 'profile_path'
+    local active=kind=='click' and 'click_profile_active' or 'profile_active'
+    local ok,p=reaper.GetUserFileNameForRead(X.settings[path] or '',kind=='click' and 'Apri profilo click (.ini)' or 'Apri profilo respiri (.ini)','ini')
+    if ok then X.settings[path]=p; X.settings[active]=true; X.save_settings() end
 end
 X.direct=true
 end

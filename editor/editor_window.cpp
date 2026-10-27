@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <sstream>
 
 #include <commctrl.h>
@@ -25,6 +26,8 @@
 #include "studio_dialogs.h"
 #include "studio_engine.h"
 #include "studio_session.h"
+#include "respiro_onnx.h"
+#include "core/util/atomic_file.h"
 
 #pragma comment(lib, "comctl32.lib")
 #pragma comment(lib, "comdlg32.lib")
@@ -757,6 +760,24 @@ namespace bc {
 // ===========================================================================
 EditorWindow::EditorWindow() = default;
 
+void EditorWindow::setStudioMode(bool enabled) {
+    if(enabled && !studioMode_) {
+        if(!document_.isLoaded()) {
+            const studio::Settings defaults;
+            editSettings_.prePadMs=static_cast<float>(defaults.prePadMs);
+            editSettings_.postPadMs=static_cast<float>(defaults.postPadMs);
+            editSettings_.breathReductionDb=defaults.reductionDb;
+        }
+        studioDetector_=studio::respiroEnAvailable("",nullptr,nullptr)?"fusion":"dsp";
+        std::ifstream in(nativeFilePath(std::filesystem::u8path(detectorSettingsDirectory()+"/analysis_method.txt")));
+        std::string saved;std::getline(in,saved);
+        if(saved=="dsp" || saved=="ai" || saved=="fusion")studioDetector_=saved;
+    }
+    studioMode_=enabled;
+    view_.setGainCurveMode(enabled?GainCurveMode::StudioSource:GainCurveMode::Legacy);
+    if(window_){refreshDeviceStatus();updateCommandState();updateStatusBar();}
+}
+
 EditorWindow::~EditorWindow() {
     player_.close();
     if (backgroundBrush_) DeleteObject(backgroundBrush_);
@@ -770,6 +791,9 @@ bool EditorWindow::create(HINSTANCE instance) {
         const std::string profilePath =
             detectorSettingsDirectory() + "\\personal_profile.ini";
         loadPersonalProfile(profilePath, personalProfile_, &profileError);
+        if(personalProfile_.kind!=DetectionKind::Breath)personalProfile_=PersonalProfile{};
+        loadPersonalProfile(detectorSettingsDirectory()+"\\personal_click_profile.ini",clickProfile_,&profileError);
+        if(clickProfile_.kind!=DetectionKind::Click)clickProfile_=PersonalProfile{};
     }
 
     INITCOMMONCONTROLSEX controls = {};
@@ -872,6 +896,16 @@ void EditorWindow::createChildren() {
 
     playButton_ = makeButton(EditorCommand::kTransportPlay, L"Riproduci", 596, 96);
     stopButton_ = makeButton(EditorCommand::kTransportStop, L"Stop", 696, 60);
+    detectBreathQuick_=CreateWindowExW(0,L"BUTTON",L"Rileva respiri",WS_CHILD|WS_VISIBLE|BS_AUTOCHECKBOX,
+        12,42,130,24,window_,reinterpret_cast<HMENU>(EditorCommand::kDetectBreathsQuick),instance_,nullptr);
+    detectClicksQuick_=CreateWindowExW(0,L"BUTTON",L"Rileva click / bocca",WS_CHILD|WS_VISIBLE|BS_AUTOCHECKBOX,
+        152,42,160,24,window_,reinterpret_cast<HMENU>(EditorCommand::kDetectClicksQuick),instance_,nullptr);
+    detectorQuick_=CreateWindowExW(0,L"COMBOBOX",L"",WS_CHILD|WS_VISIBLE|CBS_DROPDOWNLIST|WS_VSCROLL,
+        350,41,218,180,window_,reinterpret_cast<HMENU>(EditorCommand::kDetectorQuick),instance_,nullptr);
+    for(auto text:{L"Analisi combinata (voce)",L"Modello vocale",L"Analisi acustica"})
+        SendMessageW(detectorQuick_,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(text));
+    for(auto control:{detectBreathQuick_,detectClicksQuick_,detectorQuick_})
+        SendMessageW(control,WM_SETFONT,reinterpret_cast<WPARAM>(uiFont_),TRUE);
 
     gainLabel_ = CreateWindowExW(0, L"STATIC", L"Guadagno generale", WS_CHILD | WS_VISIBLE,
                                  780, 4, 150, 16, window_, nullptr, instance_, nullptr);
@@ -1097,10 +1131,13 @@ void EditorWindow::createMenus() {
         {MF_STRING, EditorCommand::kLearningVocalTransient, L"Transiente vocale da preservare"},
         {MF_STRING, EditorCommand::kLearningUnverified, L"Riporta a non verificato"},
         {MF_SEPARATOR, 0, nullptr},
-        {MF_STRING, EditorCommand::kLearningTrain, L"Impara dalle correzioni..."},
-        {MF_STRING, EditorCommand::kLearningActivate, L"Attiva/disattiva profilo personale"},
+        {MF_STRING, EditorCommand::kLearningTrain, L"Crea profilo respiri dalle correzioni..."},
+        {MF_STRING, EditorCommand::kLearningActivate, L"Attiva/disattiva profilo respiri"},
         {MF_STRING, EditorCommand::kLearningReset, L"Ripristina profilo generale"},
-        {MF_STRING, EditorCommand::kLearningStatus, L"Stato del profilo..."}};
+        {MF_STRING, EditorCommand::kLearningStatus, L"Stato profilo respiri..."},
+        {MF_STRING, EditorCommand::kLearningTrainClicks, L"Crea profilo click dalle correzioni..."},
+        {MF_STRING, EditorCommand::kLearningActivateClicks, L"Attiva/disattiva profilo click"},
+        {MF_STRING, EditorCommand::kLearningStatusClicks, L"Stato profilo click..."}};
 
     const MenuEntry fadeEntries[] = {
         {MF_STRING, EditorCommand::kFadeSet, L"Applica fade di ingresso e uscita (50 ms)"},
@@ -1378,6 +1415,7 @@ LRESULT EditorWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
             return 0;
 
         case WM_COMMAND:
+            if(LOWORD(wParam)==EditorCommand::kDetectorQuick && lParam && HIWORD(wParam)!=CBN_SELCHANGE)return 0;
             onCommand(static_cast<int>(LOWORD(wParam)));
             return 0;
 
@@ -1738,7 +1776,12 @@ void EditorWindow::updateCommandState() {
     EnableWindow(openButton_, TRUE);
     EnableWindow(saveButton_, modificabile ? TRUE : FALSE);
     EnableWindow(exportButton_, modificabile ? TRUE : FALSE);
-    EnableWindow(analyzeButton_, modificabile ? TRUE : FALSE);
+    const bool anyDetector=detectorSettings_.detectBreath || detectorSettings_.detectClicks;
+    EnableWindow(analyzeButton_, modificabile && anyDetector ? TRUE : FALSE);
+    SendMessageW(detectBreathQuick_,BM_SETCHECK,detectorSettings_.detectBreath?BST_CHECKED:BST_UNCHECKED,0);
+    SendMessageW(detectClicksQuick_,BM_SETCHECK,detectorSettings_.detectClicks?BST_CHECKED:BST_UNCHECKED,0);
+    SendMessageW(detectorQuick_,CB_SETCURSEL,studioDetector_=="fusion"?0:studioDetector_=="ai"?1:2,0);
+    EnableWindow(detectorQuick_,studioMode_ && detectorSettings_.detectBreath);
     EnableWindow(settingsButton_, TRUE);
     EnableWindow(playButton_, modificabile ? TRUE : FALSE);
     EnableWindow(stopButton_, modificabile ? TRUE : FALSE);
@@ -1750,7 +1793,7 @@ void EditorWindow::updateCommandState() {
 
     abilita(EditorCommand::kFileSaveAs, modificabile);
     abilita(EditorCommand::kFileExport, modificabile);
-    abilita(EditorCommand::kAnalyze, modificabile);
+    abilita(EditorCommand::kAnalyze, modificabile && anyDetector);
     abilita(EditorCommand::kAnalyzeSettings, TRUE);
     abilita(EditorCommand::kClearRegions, caricato);
     abilita(EditorCommand::kEditUndo, caricato && document_.canUndo());
@@ -1805,6 +1848,21 @@ void EditorWindow::updateCommandState() {
 void EditorWindow::onCommand(int commandId) {
     // I comandi che la vista manda come WM_COMMAND hanno gia' il loro id.
     switch (commandId) {
+        case EditorCommand::kDetectBreathsQuick:
+        case EditorCommand::kDetectClicksQuick: {
+            if(commandId==EditorCommand::kDetectBreathsQuick)detectorSettings_.detectBreath=!detectorSettings_.detectBreath;
+            else detectorSettings_.detectClicks=!detectorSettings_.detectClicks;
+            std::string error;
+            if(detectorSettings_.detectBreath || detectorSettings_.detectClicks)saveDetectorSettings(detectorSettings_,&error);
+            markDocumentChanged(false);updateCommandState();
+            setStatusMessage(error.empty()?"Rilevatori aggiornati; premi Analizza per aggiornare le proposte":error);
+            break;
+        }
+        case EditorCommand::kDetectorQuick: {
+            const int index=static_cast<int>(SendMessageW(detectorQuick_,CB_GETCURSEL,0,0));
+            if(index>=0)commandDetectorMode(index==0?"fusion":index==1?"ai":"dsp");
+            break;
+        }
         case EditorCommand::kToolRegions:
         case EditorCommand::kToolTimeSelection:
             view_.setTimeSelectionTool(commandId == EditorCommand::kToolTimeSelection);
@@ -1920,6 +1978,9 @@ void EditorWindow::onCommand(int commandId) {
         case EditorCommand::kLearningUnverified:
             commandLearningLabel(LearningLabel::Unverified); break;
         case EditorCommand::kLearningTrain: commandTrainPersonalProfile(); break;
+        case EditorCommand::kLearningTrainClicks: commandTrainPersonalProfile(DetectionKind::Click); break;
+        case EditorCommand::kLearningActivateClicks: commandActivatePersonalProfile(!clickProfileActive_,DetectionKind::Click); break;
+        case EditorCommand::kLearningStatusClicks: commandLearningStatus(DetectionKind::Click); break;
         case EditorCommand::kLearningActivate: commandActivatePersonalProfile(!personalProfileActive_); break;
         case EditorCommand::kLearningReset: commandActivatePersonalProfile(false); break;
         case EditorCommand::kLearningStatus: commandLearningStatus(); break;
@@ -3146,11 +3207,15 @@ void EditorWindow::commandAnalyze() {
 }
 
 void EditorWindow::commandDetectorMode(const std::string& mode) {
+    if(mode!="dsp" && mode!="ai" && mode!="fusion")return;
     studioDetector_ = mode;
     std::string label = "DSP";
     if (mode == "ai") label = "Respiro-en";
     else if (mode == "fusion") label = "DSP + Respiro-en";
-    setStatusMessage("metodo di analisi: " + label);
+    std::string error;
+    writeTextAtomic(detectorSettingsDirectory()+"/analysis_method.txt",mode,&error);
+    refreshDeviceStatus();updateCommandState();
+    setStatusMessage(error.empty()?"metodo di analisi: " + label:error);
 }
 
 
@@ -3859,68 +3924,74 @@ void EditorWindow::commandLearningLabel(LearningLabel label) {
     setStatusMessage(std::string("etichetta: ") + learningLabelName(label));
 }
 
-void EditorWindow::commandTrainPersonalProfile() {
-    std::vector<LearningExample> examples = collectLearningExamples(document_);
+void EditorWindow::commandTrainPersonalProfile(DetectionKind kind) {
+    auto& selectedProfile=kind==DetectionKind::Click?clickProfile_:personalProfile_;
+    auto& selectedActive=kind==DetectionKind::Click?clickProfileActive_:personalProfileActive_;
+    std::vector<LearningExample> examples = collectLearningExamples(document_,kind);
     for (int i = 0; i < static_cast<int>(tracks_.size()); ++i) {
         if (i == activeTrack_) continue;
         const AudioDocument* track = trackDocument(i);
         if (!track || !track->isLoaded()) continue;
-        std::vector<LearningExample> more = collectLearningExamples(*track);
+        std::vector<LearningExample> more = collectLearningExamples(*track,kind);
         examples.insert(examples.end(), more.begin(), more.end());
     }
     std::string error;
     PersonalProfile trained;
-    if (!trainPersonalProfile(examples, trained, &error)) {
+    if (!trainPersonalProfile(examples, trained, &error,kind)) {
         MessageBoxW(window_, toWide("Profilo non creato:\n\n" + error).c_str(),
                     L"Apprendimento dalle correzioni", MB_OK | MB_ICONINFORMATION);
         setStatusMessage("profilo non creato: " + error);
         return;
     }
-    const std::string path = detectorSettingsDirectory() + "\\personal_profile.ini";
+    const std::string path = detectorSettingsDirectory() + (kind==DetectionKind::Click?"\\personal_click_profile.ini":"\\personal_profile.ini");
     if (!savePersonalProfile(path, trained, &error)) {
         MessageBoxW(window_, toWide("Profilo non salvato:\n\n" + error).c_str(),
                     L"Apprendimento dalle correzioni", MB_OK | MB_ICONERROR);
         return;
     }
-    personalProfile_ = trained;
-    personalProfileActive_ = false;
+    selectedProfile = trained;
+    selectedActive = false;
     wchar_t message[768] = {};
     swprintf(message, 768,
              L"Profilo personale creato e validato.\n\n"
              L"Positivi: %d, negativi: %d, esempi di validazione: %d\n"
              L"Accuratezza bilanciata sul file separato: %.2f (proposte generali %.2f)\n\n"
              L"Mancati: %d (generale %d), falsi positivi: %d (generale %d).\n"
-             L"Il calibratore filtra le proposte; i respiri mancati restano da aggiungere.\n\n"
+             L"Il calibratore filtra le proposte; gli eventi mancati restano da aggiungere.\n\n"
              L"Il profilo NON modifica i pesi Respiro-en. Attivalo dal menu "
              L"Apprendimento per applicarlo alle prossime analisi.",
              trained.positives, trained.negatives, trained.validationExamples,
              trained.validationBalancedAccuracy, trained.baselineBalancedAccuracy,
              trained.validationMisses, trained.baselineMisses,
              trained.validationFalsePositives, trained.baselineFalsePositives);
-    MessageBoxW(window_, message, L"Profilo personale creato",
+    MessageBoxW(window_, message, kind==DetectionKind::Click?L"Profilo click creato":L"Profilo respiri creato",
                 MB_OK | MB_ICONINFORMATION);
     setStatusMessage("profilo personale creato; attivalo dal menu Apprendimento");
 }
 
-void EditorWindow::commandActivatePersonalProfile(bool activate) {
-    if (activate && !personalProfile_.valid) {
-        const std::string path = detectorSettingsDirectory() + "\\personal_profile.ini";
+void EditorWindow::commandActivatePersonalProfile(bool activate, DetectionKind kind) {
+    auto& selectedProfile=kind==DetectionKind::Click?clickProfile_:personalProfile_;
+    auto& selectedActive=kind==DetectionKind::Click?clickProfileActive_:personalProfileActive_;
+    if (activate && !selectedProfile.valid) {
+        const std::string path = detectorSettingsDirectory() + (kind==DetectionKind::Click?"\\personal_click_profile.ini":"\\personal_profile.ini");
         std::string error;
-        if (!loadPersonalProfile(path, personalProfile_, &error)) {
+        if (!loadPersonalProfile(path, selectedProfile, &error) || selectedProfile.kind!=kind) {
             MessageBoxW(window_, toWide("Nessun profilo personale valido:\n\n" + error).c_str(),
                         L"Profilo personale", MB_OK | MB_ICONINFORMATION);
             return;
         }
     }
-    personalProfileActive_ = activate && personalProfile_.valid;
-    setStatusMessage(personalProfileActive_ ? "profilo personale attivo"
+    selectedActive = activate && selectedProfile.valid;
+    setStatusMessage(selectedActive ? "profilo personale attivo"
                                             : "profilo generale attivo");
     updateCommandState();
     updateStatusBar();
 }
 
-void EditorWindow::commandLearningStatus() {
-    if (!personalProfile_.valid) {
+void EditorWindow::commandLearningStatus(DetectionKind kind) {
+    auto& selectedProfile=kind==DetectionKind::Click?clickProfile_:personalProfile_;
+    auto& selectedActive=kind==DetectionKind::Click?clickProfileActive_:personalProfileActive_;
+    if (!selectedProfile.valid) {
         MessageBoxW(window_, L"Nessun profilo personale valido.\n\n"
                               L"Le correzioni sono raccolte, ma il profilo viene creato "
                               L"solo con esempi esplicitamente confermati da almeno due "
@@ -3937,11 +4008,11 @@ void EditorWindow::commandLearningStatus() {
              L"Soglia calibrata: %.2f\n\n"
              L"Nota: questo e' un calibratore personale su score/feature DSP. "
              L"I pesi ONNX di Respiro-en non vengono modificati.",
-             personalProfileActive_ ? L"ATTIVO" : L"non attivo",
-             personalProfile_.createdAt.c_str(), personalProfile_.positives,
-             personalProfile_.negatives, personalProfile_.validationExamples,
-             personalProfile_.validationBalancedAccuracy,
-             personalProfile_.baselineBalancedAccuracy, personalProfile_.threshold);
+             selectedActive ? L"ATTIVO" : L"non attivo",
+             selectedProfile.createdAt.c_str(), selectedProfile.positives,
+             selectedProfile.negatives, selectedProfile.validationExamples,
+             selectedProfile.validationBalancedAccuracy,
+             selectedProfile.baselineBalancedAccuracy, selectedProfile.threshold);
     MessageBoxW(window_, message, L"Apprendimento dalle correzioni",
                 MB_OK | MB_ICONINFORMATION);
 }

@@ -266,7 +266,7 @@ local function launch(entry)
 end
 local function automatic_approval(event)
     return event.enabled~=false and event.classification~='ai_short_review' and event.classification~='dsp_fragment_review' and (event.kind~=1 or
-        (event.classification~='speech_overlap' and event.classification~='mouth_click' and event.classification~='vocal_transient' and event.classification~='low_level_impulse'))
+        (event.classification=='digital_click' or event.classification=='saliva_click'))
 end
 local function merge_review(plan,old,offset,frames)
     local edited,outside=J.array(),J.array()

@@ -41,15 +41,16 @@ GUI standalone e adattatore REAPER rimangono indipendenti.
 | Capacita' | Disponibile | Ancora da realizzare |
 | --- | --- | --- |
 | Etichette verificate | Respiri/click confermati, falsi positivi, mancati, esclusione editoriale separata; sessioni, Undo e metadata take | Raccolta unificata di esempi locali con revisione e provenienza completa |
-| Profilo personale | Calibratore leggero per filtrare proposte di respiro, attivabile/disattivabile | Generazione dei respiri mancati, adattamento click, soglie dei generatori e preferenze di riparazione |
+| Profilo personale | Calibratori leggeri separati per respiri e click, attivabili/disattivabili in entrambi gli host | Generazione personale dei mancati, soglie dei generatori e preferenze di riparazione |
 | Sicurezza del calibratore | Split per identita' PCM della registrazione; soglia scelta solo sul training; rifiuto se peggiorano miss o falsi positivi sulla registrazione separata | Registro di candidati/versioni e confronto anche col profilo personale precedente; insieme di test finale mai usato per le scelte |
 | Preferenze d'ascolto | Confronti locali, chiave, export e decodifica; giudizio per evento sulla riparazione separato dalle label | Adattatore personale delle strategie sicure, valutato su nuovi dati; provenienza del metodo effettivo/versione al momento del giudizio |
 | Modelli supervisionati | Inferenza Respiro-en generale e caricamento di profili; strumenti Python legacy locali esterni al repository | Pipeline curata e riproducibile di aggiornamento dei rilevatori; nessun fine-tuning ONNX automatico oggi |
 | Ripristino | Undo/Redo, originali intatti, profilo disattivabile, scritture atomiche | Registro dei modelli con promozione candidato/attivo e ripristino della precedente versione personale |
 
-Il calibratore Core usa solo esempi espliciti di respiro; i click non vi
-entrano. Un respiro mancato puo' contribuire alle metriche ma il filtro non
-puo' generarlo. Il confronto di qualita' della riparazione non misura la
+I calibratori Core usano soltanto esempi espliciti della propria categoria;
+click e respiri non si contaminano. Un evento mancato contribuisce alle
+metriche ma il filtro non puo' generarlo. Le versioni respiro schema 2 restano
+compatibili; i nuovi profili click schema 3 hanno una categoria esplicita. Il confronto di qualita' della riparazione non misura la
 copertura del rilevamento. Un feedback negativo sulla riparazione non dice
 che l'evento fosse un falso positivo, ne' disattiva da solo un intervento.
 

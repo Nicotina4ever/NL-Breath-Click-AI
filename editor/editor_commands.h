@@ -18,6 +18,8 @@ enum Id : int {
     kRegionFilter = 2511,
     kLearningClickConfirmed = 2540, kLearningClickFalsePositive = 2541,
     kLearningMissedClick = 2542, kLearningMouthConfirmed = 2543, kLearningVocalTransient = 2544,
+    kLearningTrainClicks = 2554, kLearningActivateClicks = 2555, kLearningStatusClicks = 2556,
+    kDetectBreathsQuick = 2557, kDetectClicksQuick = 2558, kDetectorQuick = 2559,
     kClickRepairAuto = 2545, kClickRepairLinear = 2546, kClickRepairPredictive = 2547,
     kPreviewResidual = 2548, kClickRepairNone = 2549,
     kRepairUnsatisfactory = 2550, kRepairFeedbackClear = 2551,

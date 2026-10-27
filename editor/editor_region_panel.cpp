@@ -266,7 +266,7 @@ void EditorWindow::createRegionPanel() {
     makeStatic(L"Ampiezza (solo vista)", 8, 296, 284, 18);
     verticalZoomSlider_ = CreateWindowExW(0, TRACKBAR_CLASSW, L"",
                                           WS_CHILD | WS_VISIBLE | TBS_HORZ | TBS_NOTICKS,
-                                          8, 318, 220, 22, regionPanel_,
+                                          8, 354, 220, 22, regionPanel_,
                                           reinterpret_cast<HMENU>(static_cast<INT_PTR>(3104)),
                                           instance_, nullptr);
     SendMessageW(verticalZoomSlider_, TBM_SETRANGE, TRUE, MAKELPARAM(0, 3));
@@ -279,7 +279,7 @@ void EditorWindow::createRegionPanel() {
     toolRegions_ = makeButton(EditorCommand::kToolRegions, L"REGIONI", 8, 378, 135, 26);
     toolTime_ = makeButton(EditorCommand::kToolTimeSelection, L"SELEZIONE TEMPO", 151, 378, 135, 26);
     regionFilter_ = CreateWindowExW(0, L"COMBOBOX", L"", WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL,
-        8, 410, 278, 220, regionPanel_, reinterpret_cast<HMENU>(EditorCommand::kRegionFilter), instance_, nullptr);
+        8, 446, 278, 220, regionPanel_, reinterpret_cast<HMENU>(EditorCommand::kRegionFilter), instance_, nullptr);
     for (const wchar_t* text : {L"Tutti gli eventi", L"Respiri", L"Click", L"Manuali", L"Automatici", L"Esclusi", L"Incerti / possibile parlato", L"Click digitali", L"Saliva / labbra", L"Falsi positivi verificati"})
         SendMessageW(regionFilter_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(text));
     SendMessageW(regionFilter_, WM_SETFONT, reinterpret_cast<WPARAM>(uiFont_), TRUE);
@@ -382,8 +382,10 @@ void EditorWindow::refreshRegionPanel(bool force) {
             region.classification=="mouth_click"?L"Schiocco saliva/labbra":
             region.classification=="speech_overlap"?L"Click sovrapposto alla voce - rivedere":
             region.classification=="low_level_impulse"?L"Impulso debole - da verificare":L"Click selezionato");
-    if(region.classification=="ai_short_review") SetWindowTextW(regionTitle_,L"Respiro breve - da verificare");
-    if(region.classification=="dsp_fragment_review") SetWindowTextW(regionTitle_,L"Respiro frammentato - da verificare");
+    if(region.kind==DetectionKind::Click && region.classification=="band_limited_click")
+        SetWindowTextW(regionTitle_,region.approved?L"Schiocco morbido selezionato":L"Schiocco morbido - da verificare");
+    if(region.classification=="ai_short_review") SetWindowTextW(regionTitle_,region.approved?L"Respiro breve selezionato":L"Respiro breve - da verificare");
+    if(region.classification=="dsp_fragment_review") SetWindowTextW(regionTitle_,region.approved?L"Respiro frammentato selezionato":L"Respiro frammentato - da verificare");
     const std::string outcome = studio::eventOutcome(studio::eventFromRegion(region),
                                                     hasPreview_ ? &preview_ : nullptr);
     const wchar_t* state = outcome == "repaired" ? L"Click riparato"
@@ -584,6 +586,9 @@ void EditorWindow::createTooltips() {
     add(exportButton_, L"Esporta WAV, report e piano");
     add(analyzeButton_, L"Analizza il file corrente");
     add(settingsButton_, L"Impostazioni di rilevamento");
+    add(detectBreathQuick_,L"Attiva o disattiva i respiri. Premi Analizza per aggiornare le proposte; le correzioni manuali restano.");
+    add(detectClicksQuick_,L"Attiva o disattiva click e schiocchi, indipendentemente dai respiri.");
+    add(detectorQuick_,L"Metodo per i respiri: analisi combinata AI/DSP, modello vocale AI oppure DSP. I click usano sempre il motore dedicato.");
     add(playButton_, L"Riproduci dall'inizio o dalla selezione");
     add(stopButton_, L"Ferma la riproduzione");
     add(regionApprove_, L"Includi l'evento nel piano");

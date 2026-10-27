@@ -66,7 +66,12 @@ try {
         Run-Engine -Arguments $planArgs
         if($job.profile) {
             $filtered=Join-Path $jobRoot 'personal.json'
-            Run-Engine @('profile-filter','--plan',$plan,'--profile',[string]$job.profile,'--out',$filtered)
+            Run-Engine @('profile-filter','--kind','breath','--plan',$plan,'--profile',[string]$job.profile,'--out',$filtered)
+            $plan=$filtered
+        }
+        if($job.click_profile) {
+            $filtered=Join-Path $jobRoot 'personal_click.json'
+            Run-Engine @('profile-filter','--kind','click','--plan',$plan,'--profile',[string]$job.click_profile,'--out',$filtered)
             $plan=$filtered
         }
         $meta=Get-Content -LiteralPath ($segment+'.source.json') -Raw -Encoding UTF8|ConvertFrom-Json
@@ -81,6 +86,7 @@ try {
         $result=[ordered]@{status='complete';output=$output;report=($output+'.edit.json')}
     } elseif($job.mode -eq 'profile-train' -or $job.mode -eq 'labels-export') {
         $arguments=@([string]$job.mode,'--out',[string]$job.output)
+        if($job.kind){$arguments+=@('--kind',[string]$job.kind)}
         foreach($planFile in $job.plans) {$arguments+=@('--plan',[string]$planFile)}
         Run-Engine -Arguments $arguments
         $result=[ordered]@{status='complete';output=$job.output}

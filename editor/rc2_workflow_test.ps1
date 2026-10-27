@@ -13,12 +13,14 @@ public class Rc2Gui {
  [DllImport("user32.dll")] public static extern IntPtr SendMessageW(IntPtr h,uint m,IntPtr w,IntPtr l);
  [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h,uint m,IntPtr w,IntPtr l);
  [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h,out Rect r);
+ [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h,out Rect r);
  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h,IntPtr p);
  [DllImport("user32.dll")] public static extern bool GetGUIThreadInfo(uint t,ref Info i);
  [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h,IntPtr dc,uint f);
  [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h,uint command);
  [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
+ [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr h);
  [DllImport("user32.dll",EntryPoint="SendMessageW",CharSet=CharSet.Unicode)] public static extern IntPtr SendText(IntPtr h,uint m,IntPtr w,string text);
  [DllImport("user32.dll")] public static extern bool EnumThreadWindows(uint id,EnumProc p,IntPtr l);
  public delegate bool EnumProc(IntPtr h,IntPtr l);
@@ -110,6 +112,8 @@ $root=Split-Path -Parent $PSScriptRoot
 $bin=if($env:BC_TEST_BIN){$env:BC_TEST_BIN}else{Join-Path $root 'build\bin\Release'}
 $work=Join-Path $env:TEMP ('bc_rc2_gui_'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $work | Out-Null
+$env:APPDATA=Join-Path $work 'profile'
+New-Item -ItemType Directory -Path $env:APPDATA | Out-Null
 $wav=Join-Path $work 'fixture.wav'
 if ($AudioFixture) {
  $fixturePath=(Resolve-Path -LiteralPath $AudioFixture).Path
@@ -176,6 +180,32 @@ try {
  Check ($script:h -ne 0) 'main window'
  $script:view=[Rc2Gui]::GetDlgItem($script:h,2000)
  $panel=[Rc2Gui]::GetDlgItem($script:h,3201)
+ $zoomRect=New-Object Rc2Gui+Rect;$modeRect=New-Object Rc2Gui+Rect
+ [void][Rc2Gui]::GetWindowRect([Rc2Gui]::GetDlgItem($panel,3104),[ref]$zoomRect)
+ [void][Rc2Gui]::GetWindowRect([Rc2Gui]::GetDlgItem($panel,1317),[ref]$modeRect)
+ Check ($zoomRect.t -ge $modeRect.b) 'waveform amplitude slider does not cover the treatment buttons'
+ $filterRect=New-Object Rc2Gui+Rect;$toolsRect=New-Object Rc2Gui+Rect
+ [void][Rc2Gui]::GetWindowRect([Rc2Gui]::GetDlgItem($panel,2511),[ref]$filterRect)
+ [void][Rc2Gui]::GetWindowRect([Rc2Gui]::GetDlgItem($panel,2501),[ref]$toolsRect)
+ Check ($filterRect.t -ge $toolsRect.b) 'event filter does not cover Region and Time Selection tools'
+ $breaths=[Rc2Gui]::GetDlgItem($h,2557);$clicks=[Rc2Gui]::GetDlgItem($h,2558);$detector=[Rc2Gui]::GetDlgItem($h,2559)
+ Check ($breaths -ne [IntPtr]::Zero -and $clicks -ne [IntPtr]::Zero -and $detector -ne [IntPtr]::Zero) 'independent detector controls are visible without opening settings'
+ $b=Msg $breaths 0xf0;$c=Msg $clicks 0xf0;$method=Msg $detector 0x147
+ $count=Msg $h 0x812d;$history=Msg $h 0x8133
+ if((Msg $breaths 0xf0) -eq 0){[void](Msg $breaths 0xf5)}
+ if((Msg $clicks 0xf0) -eq 0){[void](Msg $clicks 0xf5)}
+ [void](Msg $breaths 0xf5)
+ Check ((Msg $breaths 0xf0) -eq 0 -and (Msg $clicks 0xf0) -eq 1) 'click-only mode is available directly in the toolbar'
+ [void](Msg $clicks 0xf5)
+ Check (-not [Rc2Gui]::IsWindowEnabled([Rc2Gui]::GetDlgItem($h,1200))) 'analysis disabled when neither detector is selected'
+ [void](Msg $breaths 0xf5)
+ Check ((Msg $breaths 0xf0) -eq 1 -and (Msg $clicks 0xf0) -eq 0) 'breath-only mode is available directly in the toolbar'
+ if($b -ne (Msg $breaths 0xf0)){[void](Msg $breaths 0xf5)}
+ if($c -ne (Msg $clicks 0xf0)){[void](Msg $clicks 0xf5)}
+ Check ((Msg $h 0x812d) -eq $count -and (Msg $h 0x8133) -eq $history) 'changing detectors preserves current proposals and audio Undo history'
+ [void](Msg $detector 0x14e 0);[void](Msg $h 0x111 (2559 -bor (1 -shl 16)))
+ Check ((Get-Content (Join-Path $env:APPDATA 'BreathClickStudio/analysis_method.txt') -Raw) -eq 'fusion') 'combined detection choice persists in the isolated profile'
+ [void](Msg $detector 0x14e $method);[void](Msg $h 0x111 (2559 -bor (1 -shl 16)))
  $tool=[Rc2Gui]::GetDlgItem($panel,2501)
  [void](Msg $tool 0xF5)
  $rect=New-Object Rc2Gui+Rect; [void][Rc2Gui]::GetClientRect($view,[ref]$rect)
@@ -300,6 +330,9 @@ try {
  Check ([Rc2Gui]::IsWindow($h)) 'bounds dialog OK keeps the standalone running'
  Check ((Msg $h 0x812e 2) -eq $clickStart -and (Msg $h 0x812f 2) -eq $clickEnd) "bounds dialog OK preserves exact click samples ($clickStart..$clickEnd -> $(Msg $h 0x812e 2)..$(Msg $h 0x812f 2))"
  Cmd 2540
+ $dialog=OpenModal 2554 '#32770'
+ Check ([Rc2Gui]::Fields($dialog) -match '6 click' -and [Rc2Gui]::Fields($dialog) -notmatch '6 respiri') 'click profile command reports its own verified examples independently'
+ Key $dialog 13;Closed $dialog
  Cmd 2541
  Check ((Msg $h 0x8131 2) -eq 0) 'click false positive excludes click without breath label contamination'
  Cmd 1100

@@ -122,6 +122,16 @@ ignorarli per il rendering ma devono conservarli durante salvataggi e nuove
 analisi. Le vecchie versioni non ne garantiscono la conservazione. I dati
 restano nei documenti dell'utente, senza copie di registrazioni o modelli.
 
+Il rilevatore click condiviso include `band_limited_click`: proposte a due
+scale, con contesto bilaterale e controllo di periodicita', sempre da rivedere.
+Non alterano automaticamente l'audio. `click_profiles:1` dichiara il supporto
+al calibratore separato: `profile-train --kind click --plan ... --out ...`.
+Il default resta `--kind breath`; `profile-filter` legge la categoria dal
+profilo e, se specificato, verifica `--kind`. I profili respiro schema 2 restano
+compatibili; quelli click usano schema 3 e `category=click`. Mancati, negativi
+e split per registrazione seguono le stesse regole; nessun training implicito.
+Un filtro non modifica decisioni editoriali umane o eventi dell'altra categoria.
+
 **NL Spectral S Repair e' un modulo futuro, non implementato o esposto fra
 le capability attuali.** Potra' usare il confine C++/CLI versionato esistente:
 audio sorgente immutabile, selezioni in campioni originali, annotazioni

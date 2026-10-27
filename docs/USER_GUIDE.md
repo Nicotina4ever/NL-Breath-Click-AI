@@ -6,6 +6,17 @@
 
 ## Aprire le registrazioni
 
+**Build locale RC3:** nella barra principale puoi scegliere direttamente
+**Rileva respiri** e **Rileva click / bocca**, insieme o separatamente.
+Per i respiri, **Analisi combinata (voce)** usa modello vocale e analisi
+acustica; e' la scelta iniziale se modello e runtime sono presenti. Le scelte
+confermate vengono conservate. Dopo un cambio premi **Analizza**: le correzioni
+manuali rimangono. Gli schiocchi morbidi dubbi appaiono tra gli eventi incerti.
+Nel menu **Apprendimento** puoi creare e attivare separatamente un profilo
+respiri e un profilo click usando correzioni esplicite salvate nei progetti.
+Servono positivi e negativi da registrazioni indipendenti; nessun modello
+viene aggiornato automaticamente.
+
 Estrai tutto lo ZIP Standalone in una cartella scrivibile e avvia
 `bc_studio.exe`. Non servono REAPER, Python o un account.
 
