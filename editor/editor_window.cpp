@@ -1053,6 +1053,10 @@ void EditorWindow::createMenus() {
         {MF_STRING, EditorCommand::kClickRepairLinear, L"De-click: interpolazione lineare"},
         {MF_STRING, EditorCommand::kClickRepairPredictive, L"De-click: ricostruzione predittiva"},
         {MF_STRING, EditorCommand::kClickRepairNone, L"De-click: nessuna riparazione"},
+        {MF_STRING, EditorCommand::kLearningFalsePositive, L"Falso positivo (respiro)"},
+        {MF_STRING, EditorCommand::kLearningClickFalsePositive, L"Falso positivo (click)"},
+        {MF_STRING, EditorCommand::kRepairUnsatisfactory, L"Riparazione insoddisfacente"},
+        {MF_STRING, EditorCommand::kRepairFeedbackClear, L"Cancella giudizio sulla riparazione"},
         {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kRegionGainDown, L"Attenua di piu' (3 dB)"},
         {MF_STRING, EditorCommand::kRegionGainUp, L"Attenua di meno (3 dB)"},
@@ -1872,6 +1876,39 @@ void EditorWindow::onCommand(int commandId) {
         case EditorCommand::kLearningMissedClick: commandLearningLabel(LearningLabel::MissedClick); break;
         case EditorCommand::kLearningMouthConfirmed: commandLearningLabel(LearningLabel::MouthClickConfirmed); break;
         case EditorCommand::kLearningVocalTransient: commandLearningLabel(LearningLabel::VocalTransient); break;
+        case EditorCommand::kReportMissedBreath:
+        case EditorCommand::kReportMissedClick: {
+            if(!view_.hasSelection()){setStatusMessage("Seleziona sulla forma d'onda l'evento non rilevato");break;}
+            EditRegion region;
+            region.kind=commandId==EditorCommand::kReportMissedClick?DetectionKind::Click:DetectionKind::Breath;
+            region.startSample=view_.selectionStart();region.endSample=view_.selectionEnd();
+            region.enabled=region.approved=region.trainingEligible=true;
+            region.fromDetection=false;region.decisionSource="user";region.classification="manual";
+            region.learningLabel=region.kind==DetectionKind::Click?"missed_click":"missed_breath";
+            region.repair=region.kind==DetectionKind::Click;
+            region.reductionDb=region.repair?editSettings_.clickReductionDb:editSettings_.breathReductionDb;
+            region.fadeMs=editFadeMs_;
+            const int index=document_.addRegion(region);
+            if(index>=0){view_.clearRegionSelection();view_.setSelectedRegion(index);view_.refreshDocument(false);markDocumentChanged(false);}
+            setStatusMessage("Evento non rilevato confermato; nessun addestramento automatico");break;
+        }
+        case EditorCommand::kRepairUnsatisfactory:
+        case EditorCommand::kRepairFeedbackClear: {
+            auto indices=view_.selectedRegions();
+            if(indices.empty()&&view_.selectedRegion()>=0)indices.push_back(view_.selectedRegion());
+            if(indices.empty()){setStatusMessage("Seleziona l'evento di cui vuoi valutare la riparazione");break;}
+            document_.beginUndoGroup("Giudizio sulla riparazione");
+            for(int index:indices){
+                if(index<0||index>=static_cast<int>(document_.regions().size()))continue;
+                auto region=document_.regions()[index];
+                region.repairFeedback=commandId==EditorCommand::kRepairUnsatisfactory?"unsatisfactory":"";
+                const char* modes[]={"attenuate","cut","halve","silence"};
+                region.repairFeedbackMethod=region.repairFeedback.empty()?"":region.repair?region.repairMethod:modes[std::clamp(region.editMode,0,3)];
+                document_.updateRegion(index,region,false);
+            }
+            document_.endUndoGroup();markDocumentChanged(false);view_.refreshDocument(false);
+            setStatusMessage("Giudizio salvato; audio e classificazione invariati");break;
+        }
         case EditorCommand::kLearningConfirmBreath:
             commandLearningLabel(LearningLabel::BreathConfirmed); break;
         case EditorCommand::kLearningFalsePositive:
@@ -2056,6 +2093,8 @@ void EditorWindow::onContextMenu(int screenX, int screenY) {
     }
     if (view_.timeSelectionTool() && view_.hasSelection()) {
         HMENU menu = CreatePopupMenu();
+        AppendMenuW(menu,MF_STRING,EditorCommand::kReportMissedBreath,L"Respiro non rilevato");
+        AppendMenuW(menu,MF_STRING,EditorCommand::kReportMissedClick,L"Click non rilevato");
         AppendMenuW(menu, MF_STRING, EditorCommand::kManualAttenuate, L"Attenua (dB e fade)...");
         AppendMenuW(menu, MF_STRING, EditorCommand::kManualSilence, L"Sostituisci con silenzio");
         AppendMenuW(menu, MF_STRING, EditorCommand::kManualCut, L"Taglia");

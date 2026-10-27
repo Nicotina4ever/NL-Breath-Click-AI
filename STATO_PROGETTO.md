@@ -1,3 +1,59 @@
+# NL Breath Click Studio — feedback e mancati, 27 ottobre 2026
+
+Branch **codex/breath-mouth-rc3**, da **56f2459**. Nessun training o modifica
+ai pesi. Stato reale e lacune in docs/DEVELOPING.md: il calibratore personale
+filtra soltanto proposte di respiro; click/preferenze non hanno un adattatore
+personale. Manifest supervisionati curati, registro candidati/attivo/rollback
+e aggiornamento dei rilevatori restano da realizzare. L'identita' PCM protegge
+copie intere; per crop autonomi serve provenienza dalla registrazione madre.
+
+- Nuovo passaggio per impulsi deboli **solo in revisione**: mantiene eventi,
+  score e confini precedenti, non li fonde con i nuovi; categoria esplicita
+  low_level_impulse, non approvata in Core/standalone/REAPER. Resta il controllo
+  di impulsivita', periodicita', banda e durata. Nessun allentamento di Auto.
+- Tre registrazioni intere, 183,31 s: **19 proposte aggiunte (9/3/7)**;
+  un punto click prima mancato a 19,409 s ora dista **7,49 ms** da una proposta.
+  Gli altri **quattro click espliciti e sei respiri** rimangono aperti; due
+  marker click sono generici. Riferimenti sparsi, non precision/recall esaustivi.
+  Negativi verificati: ancora **2/8 gruppi** riproposti, nessun incremento.
+  Nove modalita' Fusion, vecchi eventi identici e **PCM automatico identico**
+  su tutti i file (build/rc3/adaptive_review/final_validation.json).
+- Analisi dei punteggi DSP su 01-261015_1921: presso i tre respiri mancati
+  ci sono sequenze frammentate di circa 5–80 ms. Nessun abbassamento cieco di
+  durata/porte contro le consonanti. Trace in breath_1921.csv e
+  negatives_and_breaths.json; non e' una conferma percettiva o diagnosi AI.
+- Standalone: sulla selezione temporale, tasto destro → Respiro/Click non
+  rilevato. Sull'evento: falsi positivi distinti e Riparazione insoddisfacente.
+  Giudizio e trattamento richiesto sono separati dalle label; non cambiano
+  inclusione, audio, stato applicato o idoneita' training. Undo/Redo, rianalisi,
+  sessione/progetto, export e cancellazione del giudizio preservati.
+- REAPER: menu **Segnala**, medesime azioni, nessun render per un giudizio.
+  I campi repair_feedback/repair_feedback_method persistono nei metadata e
+  non entrano nella firma audio. Riconciliazione conserva i giudizi espliciti;
+  stringa vuota NON e' feedback (regressione Lua). Test Lua di metadata/pannello,
+  non nuova prova GUI REAPER nativa: l'host era gia' indisponibile.
+- **Release build, 37/37 CTest PASS, 118,25 s**, nessun salto. GUI reale:
+  feedback senza variazioni PCM/label, un Undo, persistenza e mancato dalla
+  selezione a zoom adeguato. Corrette due assunzioni del test: indice regione
+  cambia con rianalisi, e un drag sub-pixel non seleziona un intervallo.
+  Nuove prove di persistenza/nessuna contaminazione training, impulso debole
+  non corretto automaticamente; p/t/k reali intatti, mix rischiosi conservati.
+- **15 render** dei cinque estratti sulle regioni del confronto: PCM identico
+  alla correzione 56f2459, Auto e protezione del salto invariati. Originali,
+  CSV, studio e ZIP RC2/RC3 precedenti ricontrollati con SHA. Audio, voti e
+  risultati restano sotto build; nessun nuovo modello, runtime o portable.
+- NL Spectral S Repair: solo contratto futuro in docs/INTEGRATION_API.md,
+  separato da click/respiri e dalle capability attuali. Nessuno stub o modulo
+  presentato come implementato, nessun rinvio della 1.0 per questa estensione.
+
+Prossima azione: ascolto mirato dei punti mancati (adaptive_review/CONTROLLO_MANCATI.html)
+e della correzione gia' pronta (artifact_fix/listening/ASCOLTA_CORREZIONE.html).
+La copertura resta da completare senza danneggiare consonanti; il profilo
+non puo' risolvere mancati mai proposti. Poi collaudo nativo REAPER quando
+l'host e' disponibile, e restanti criteri Windows/DPI/FX/profilo reale.
+Binari locali aggiornati; ZIP precedenti non contengono questo aggiornamento.
+Nessuna pubblicazione, tag 1.0, modifica RC2 o ai dati professionali.
+
 # NL Breath Click Studio — artefatto confronto RC3, 27 ottobre 2026
 
 Branch **codex/breath-mouth-rc3**, da **91963e1**. Nuovi voti decodificati con

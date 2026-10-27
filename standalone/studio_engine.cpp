@@ -155,6 +155,7 @@ Event eventFromRegion(const EditRegion& r) {
     e.keepFraction = r.keepFraction; e.fadeMs = r.fadeMs; e.safetyMarginMs = r.safetyMarginMs;
     e.decisionSource = r.decisionSource; e.classification = r.classification.empty() && !r.fromDetection ? "manual" : r.classification;
     e.trainingEligible = r.trainingEligible; e.learningLabel = r.learningLabel; e.repairMethod = r.repairMethod;
+    e.repairFeedback=r.repairFeedback; e.repairFeedbackMethod=r.repairFeedbackMethod;
     e.source = e.classification; e.reason = r.reason;
     e.dspScore = r.dspScore; e.aiScore = r.aiScore; e.aiMaxProbability = r.aiMaxProbability;
     e.manualOperation = r.manualOperation;
@@ -1796,6 +1797,8 @@ bool writeEditPlanJson(const std::string& path, const EditPlan& plan,
             << ", \"decision_source\": \"" << jsonEscape(event.decisionSource) << "\""
             << ", \"training_eligible\": " << (event.trainingEligible ? "true" : "false")
             << ", \"repair_method\": \"" << jsonEscape(event.repairMethod) << "\""
+            << ", \"repair_feedback\": \"" << jsonEscape(event.repairFeedback) << "\""
+            << ", \"repair_feedback_method\": \"" << jsonEscape(event.repairFeedbackMethod) << "\""
             << ", \"learning_label\": \"" << jsonEscape(event.learningLabel) << "\""
             << ", \"manual_operation\": " << (event.manualOperation ? "true" : "false")
             << ", \"mode\": \"" << editModeName(event.mode) << "\""
@@ -1996,6 +1999,8 @@ bool loadEditPlanJson(const std::string& path, EditPlan* output,
         readObjectString(object, "classification", event.classification);
         readObjectString(object, "learning_label", event.learningLabel);
         readObjectString(object, "repair_method", event.repairMethod);
+        readObjectString(object, "repair_feedback", event.repairFeedback);
+        readObjectString(object, "repair_feedback_method", event.repairFeedbackMethod);
         readObjectBool(object, "manual_operation", event.manualOperation);
         readObjectString(object, "decision_source", event.decisionSource);
         readObjectBool(object, "training_eligible", event.trainingEligible);

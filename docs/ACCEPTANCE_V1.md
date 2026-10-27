@@ -260,6 +260,14 @@ o indicazione Latest soltanto per modificare la presentazione GitHub.
   Sono mancati rispetto alle annotazioni conservate, non nuove conferme
   percettive: non abbassare soglie senza controllare anche consonanti e
   falsi positivi. Nessuna modifica al rilevatore effettuata per questi numeri.
+  Aggiornamento adattivo del 27 ottobre: secondo passaggio per impulsi deboli,
+  solo revisione. Recuperato un ulteriore punto esplicito entro 7,5 ms;
+  19 proposte aggiuntive sui tre file, vecchi eventi e audio automatico
+  identici. Restano quattro click espliciti e sei respiri mancati. Negativi
+  pre-verificati ancora 2/8 gruppi riproposti, senza ammissione automatica
+  dei nuovi impulsi. Nessuna precisione generale dedotta da questi punti.
+  Feedback sulla riparazione distinto dalle label, persistente e annullabile;
+  non esiste ancora apprendimento personale dei click o del selettore Auto.
 
 ## AC-18 Due installazioni indipendenti
 

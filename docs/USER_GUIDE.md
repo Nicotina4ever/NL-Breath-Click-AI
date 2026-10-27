@@ -139,6 +139,13 @@ esportare in WAV; per ripristinare il codec usa il pacchetto ufficiale completo.
 
 ## Profilo personale, facoltativo
 
+Nella RC3 locale puoi selezionare un intervallo sulla forma d'onda e usare
+il tasto destro → **Respiro non rilevato** o **Click non rilevato**. Su un
+evento puoi segnalare **Falso positivo** oppure **Riparazione insoddisfacente**.
+Quest'ultimo giudizio conserva il trattamento valutato senza cambiare audio
+o classificazione; puoi annullarlo o cancellarlo. Non avvia addestramenti.
+Il profilo adattivo dei click non e' ancora disponibile.
+
 Nel menu **Apprendimento** puoi confermare un respiro, segnalare un falso
 positivo o un respiro mancato. **Escludi** è una scelta di montaggio e non
 equivale a un falso positivo. Non occorre classificare ogni evento.

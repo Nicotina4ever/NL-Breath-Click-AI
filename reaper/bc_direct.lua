@@ -284,6 +284,15 @@ function X.repair_method(indices,method)
     end)
     if applied then start_render({ctx},{st},'algoritmo de-click') else X.review(function(s)s.plan=st.plan end) end
 end
+function X.repair_feedback(indices,unsatisfactory)
+    X.review(function(state)
+        selected_events(state,indices,function(e)
+            e.repair_feedback=unsatisfactory and 'unsatisfactory' or nil
+            e.repair_feedback_method=unsatisfactory and (e.repair and (e.repair_method or 'auto') or e.mode or 'attenuate') or nil
+        end)
+    end)
+    X.status='Giudizio salvato; audio e classificazione invariati.'
+end
 function X.select_event(index,play)
     local ctx=X.context(); local event=ctx and ctx.state and ctx.state.plan.events[index]; check(event,'Seleziona un respiro')
     local pos=reaper.GetMediaItemInfo_Value(ctx.item,'D_POSITION'); local a,b=X.event_interval(ctx,event)
@@ -407,7 +416,10 @@ start_render=function(contexts,states,label,skip_unchanged)
         local plan=clone(st.plan)
         plan.source=absolute(st.prepared_rel); plan.source_relative=''
         plan.preserve_duration=(st.timing or 'compact')=='sync'
-        for _,e in ipairs(plan.events) do e.approved=e.bcs_applied==true; e.enabled=e.approved end
+        for _,e in ipairs(plan.events) do
+            e.approved=e.bcs_applied==true; e.enabled=e.approved
+            e.repair_feedback=nil;e.repair_feedback_method=nil -- metadata must not trigger another render
+        end
         local signature=J.encode(plan)
         if st.signature==signature then
             check(skip_unchanged,'Questo intervento e\' gia\' applicato; nessun secondo passaggio')

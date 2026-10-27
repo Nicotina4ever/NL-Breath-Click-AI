@@ -266,13 +266,13 @@ local function launch(entry)
 end
 local function automatic_approval(event)
     return event.enabled~=false and (event.kind~=1 or
-        (event.classification~='speech_overlap' and event.classification~='mouth_click' and event.classification~='vocal_transient'))
+        (event.classification~='speech_overlap' and event.classification~='mouth_click' and event.classification~='vocal_transient' and event.classification~='low_level_impulse'))
 end
 local function merge_review(plan,old,offset,frames)
     local edited,outside=J.array(),J.array()
     local seen={}; local origin=math.floor(offset*plan.sample_rate+0.5)
     local function retain(source)
-        if not source.bcs_edited or seen[source.bcs_id] then return end
+        if (not source.bcs_edited and source.repair_feedback~='unsatisfactory') or seen[source.bcs_id] then return end
         seen[source.bcs_id]=true
         local e=J.decode(J.encode(source))
         e.bcs_source_start=e.bcs_source_start or math.floor(old.offset*old.plan.sample_rate+0.5)+e.start

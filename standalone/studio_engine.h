@@ -54,6 +54,7 @@ struct Event {
     std::optional<float> reductionDb;
     bool repair = false;
     std::string repairMethod = "auto";
+    std::string repairFeedback, repairFeedbackMethod;
     int64_t startSample = 0;   // campioni, inizio audio
     int64_t endSample = 0;     // esclusivo
     float score = 0.0f;        // confidenza del rilevatore

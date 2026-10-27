@@ -51,7 +51,7 @@ for f in FIXTURES:
   residual,_=sf.read(audition/"mouth_difference.wav",dtype="float32")
   assert edited.shape==x.shape and np.max(np.abs(residual-(x-edited)))<1e-7
  assert hashlib.sha256(wav.read_bytes()).hexdigest()==before
- results.append(dict(name=name,candidates=len(events),review_only=sum(e["classification"] in ("mouth_click","speech_overlap","vocal_transient") for e in events),automatic_changed_samples=int(np.count_nonzero(automatic!=x)),source=f))
+ results.append(dict(name=name,candidates=len(events),review_only=sum(e["classification"] in ("mouth_click","speech_overlap","vocal_transient","low_level_impulse") for e in events),automatic_changed_samples=int(np.count_nonzero(automatic!=x)),source=f))
 # Known-reference mixtures use fragments of a real tongue click over a real
 # vowel/attack. They support a numerical comparison, not a natural-speech claim.
 mixtures=[];mixed=root/"mixed_voice";mixed.mkdir(exist_ok=True)

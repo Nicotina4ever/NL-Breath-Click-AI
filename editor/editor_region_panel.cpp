@@ -380,8 +380,9 @@ void EditorWindow::refreshRegionPanel(bool force) {
         SetWindowTextW(regionTitle_,region.classification=="digital_click"?L"Click digitale":
             region.classification=="saliva_click"?L"Click di saliva breve":
             region.classification=="mouth_click"?L"Schiocco saliva/labbra":
-            region.classification=="speech_overlap"?L"Click sovrapposto alla voce - rivedere":L"Click selezionato");
-    SetWindowTextW(regionState_, (region.learningLabel == "false_positive" || region.learningLabel == "click_false_positive" || region.learningLabel=="vocal_transient") ? L"Falso positivo verificato (negativo)" : isIncluded
+            region.classification=="speech_overlap"?L"Click sovrapposto alla voce - rivedere":
+            region.classification=="low_level_impulse"?L"Impulso debole - da verificare":L"Click selezionato");
+    SetWindowTextW(regionState_, !region.repairFeedback.empty()?L"Riparazione da rivedere - giudizio salvato":(region.learningLabel == "false_positive" || region.learningLabel == "click_false_positive" || region.learningLabel=="vocal_transient") ? L"Falso positivo verificato (negativo)" : isIncluded
         ? (region.trainingEligible ? (region.kind==DetectionKind::Click?L"Incluso - label click salvata":L"Incluso - confermato training") : L"Incluso")
         : (isRejected ? L"Escluso (resta nel progetto)" : L"Escluso / non incluso"));
 

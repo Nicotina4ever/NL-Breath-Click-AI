@@ -42,6 +42,13 @@ with tempfile.TemporaryDirectory(prefix='nlbc_mouth_') as tmp:
     cleanplan=plan(cleanfile,'clean',False,True)
     trustworthy=[e for e in cleanplan['events'] if e['classification'] in ('digital_click','saliva_click')]
     assert not trustworthy,('clean transient falsely treated as reliable click',trustworthy)
+    weak=np.zeros(sr,dtype=np.float32);weak[sr//2]=.0005
+    weakfile=root/'weak.wav';sf.write(weakfile,weak,sr,subtype='FLOAT')
+    weakplan=plan(weakfile,'weak',False,True)
+    assert any(e['start']<=sr//2<e['end'] and e['classification']=='low_level_impulse' and not e['approved'] for e in weakplan['events']),weakplan
+    out=root/'weak_automatic';run('process',weakfile,'--out-dir',out,'--breaths',0,'--clicks',1)
+    untreated,rate=sf.read(out/'weak_breathclick.wav',dtype='float32')
+    assert rate==sr and np.array_equal(untreated,weak),'weak review candidate was edited automatically'
     def render(method,duplicate=False,residual=False):
         spec=dict(clicks)
         event={'kind':1,'start':first,'end':last,'enabled':True,'approved':True,'mode':'attenuate','repair':True,'repair_method':method,'fade_ms':0}

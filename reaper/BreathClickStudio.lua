@@ -44,6 +44,15 @@ function UI.action(name)
     elseif name=='Schiocco' then X.label(UI.selected,'mouth_click_confirmed')
     elseif name=='Preserva voce' then X.label(UI.selected,'vocal_transient')
     elseif name=='Click mancato' then UI.reveal_id=X.add_manual('missed_click',1)
+    elseif name=='Segnala' then
+        local choice=gfx.showmenu('Respiro non rilevato|Click non rilevato|Falso positivo|Riparazione insoddisfacente|Cancella giudizio riparazione')
+        if choice==1 then UI.reveal_id=X.add_manual('missed_breath')
+        elseif choice==2 then UI.reveal_id=X.add_manual('missed_click',1)
+        elseif choice==3 then
+            local ctx=X.context();local click=false
+            for i in pairs(UI.selected) do click=ctx.state.plan.events[i].kind==1;break end
+            X.label(UI.selected,click and 'click_false_positive' or 'false_positive')
+        elseif choice==4 or choice==5 then X.repair_feedback(UI.selected,choice==4) end
     elseif name=='Algoritmo' then
         local choice=gfx.showmenu('Auto|Lineare|Predittiva (Burg)|Nessuna riparazione')
         if choice>0 then X.repair_method(UI.selected,({'auto','linear','predictive','none'})[choice]) end
@@ -196,7 +205,7 @@ function UI.draw()
     local rows={
         {{'Analizza',90},{'Applica incluse',125},{'Annulla lavoro',122},{'Da selezione',113},{'Usa selezione',122},{'Bordi...',76},{'Impostazioni',110}},
         {{'Attenua',85},{'Silenzia',85},{'Taglia',76},{'Dimezza',89},{'Compatta voce',137},{'Mantieni sync',137}},
-        {{'Tutte',63},{'Includi',78},{'Escludi',78},{'Conferma respiro',153},{'Falso positivo',135},{'Mancato',87}},
+        {{'Tutte',63},{'Includi',78},{'Escludi',78},{'Conferma respiro',153},{'Falso positivo',135},{'Mancato',87},{'Segnala',90}},
         {{'Originale',98},{'Elaborato',98},{'Ascolta',90},{'Undo',73},{'Redo',73},{'Fusion / DSP',119},{'Motore',82},{'Aiuto',70}},
         {{'Esporta etichette',158},{'Crea profilo',120},{'Profilo',84},{'Carica profilo',139},{'Informazioni',125},{'Installa motore',139}},
     }
@@ -213,7 +222,7 @@ function UI.draw()
         for i,e in ipairs(events) do
             local f=UI.filter or 0
             if f==0 or (f==1 and e.kind==0) or (f==2 and e.kind==1) or
-                (f==3 and (e.classification=='speech_overlap' or e.classification=='mouth_click' or e.classification=='vocal_transient')) then UI.order[#UI.order+1]=i end
+                (f==3 and (e.classification=='speech_overlap' or e.classification=='mouth_click' or e.classification=='vocal_transient' or e.classification=='low_level_impulse')) then UI.order[#UI.order+1]=i end
         end
         table.sort(UI.order,function(a,b) return events[a].start<events[b].start end)
     end
@@ -247,7 +256,7 @@ function UI.draw()
     if gfx.mouse_wheel~=0 then UI.scroll=UI.scroll-math.floor(gfx.mouse_wheel/120)*3; gfx.mouse_wheel=0 end
     UI.scroll=math.max(0,math.min(UI.scroll,math.max(0,#UI.order-visible)))
     local modes={attenuate='Attenua',silence='Silenzia',cut='Taglia',halve='Dimezza'}
-    local kinds={digital_click='Click digitale',saliva_click='Saliva breve',mouth_click='Schiocco',speech_overlap='Click/voce incerto',vocal_transient='Transiente vocale'}
+    local kinds={digital_click='Click digitale',saliva_click='Saliva breve',mouth_click='Schiocco',speech_overlap='Click/voce incerto',vocal_transient='Transiente vocale',low_level_impulse='Impulso debole: rivedere'}
     for row=1,visible do
         local index=UI.order[row+UI.scroll]; local e=events[index]; if not e then break end
         local y=top+(row-1)*height
@@ -256,7 +265,7 @@ function UI.draw()
         local a,b=X.event_interval(ctx,e)
         local labels={breath_confirmed='confermato',false_positive='falso positivo',missed_breath='mancato confermato',editorial_exclusion='escluso editoriale',click_confirmed='click confermato',click_false_positive='falso click',missed_click='click mancato',mouth_click_confirmed='schiocco confermato',vocal_transient='voce preservata'}
         local cr,cg,cb=.91,.86,.65;if e.kind==1 then cr,cg,cb=.98,.57,.43 end;if not e.approved then cr,cg,cb=.48,.52,.56 end
-        text(19,y+3,(e.approved and '[x]' or '[ ]')..string.format(' BC%02d   %7.3f → %7.3f    %-8s  %s · %s%s',e.bcs_short or index,a,b,modes[e.mode] or e.mode,e.kind==1 and (kinds[e.classification] or 'Click') or 'Respiro',e.repair and e.repair_method=='none' and 'NESSUNA RIPARAZIONE' or e.bcs_applied and 'APPLICATO' or e.bcs_declined and 'CONSERVATO' or 'proposto',labels[e.learning_label] and (' · '..labels[e.learning_label]) or ''),cr,cg,cb)
+        text(19,y+3,(e.approved and '[x]' or '[ ]')..string.format(' BC%02d   %7.3f → %7.3f    %-8s  %s · %s%s',e.bcs_short or index,a,b,modes[e.mode] or e.mode,e.kind==1 and (kinds[e.classification] or 'Click') or 'Respiro',e.repair and e.repair_method=='none' and 'NESSUNA RIPARAZIONE' or e.bcs_applied and 'APPLICATO' or e.bcs_declined and 'CONSERVATO' or 'proposto',e.repair_feedback=='unsatisfactory' and ' · riparazione da rivedere' or labels[e.learning_label] and (' · '..labels[e.learning_label]) or ''),cr,cg,cb)
         if clicked and inside(12,y,gfx.w-24,height) then
             if (gfx.mouse_cap&4)~=0 then UI.selected[index]=not UI.selected[index] or nil
             elseif (gfx.mouse_cap&8)~=0 then

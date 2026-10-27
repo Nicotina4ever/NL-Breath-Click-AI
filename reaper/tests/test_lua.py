@@ -70,6 +70,39 @@ panel.bridge.tick=function() end
 assert(panel.draw()==true and not panel.about_open)
 """)
 print('PANEL INFO OK: identity, contact destinations and Esc; no external application opened')
+lua.execute('''
+local saved=adapter.review
+local event={kind=1,repair=true,repair_method='linear',learning_label='click_confirmed',training_eligible=true,approved=true,bcs_applied=true}
+local state={plan={events={event}}}
+adapter.review=function(fn) fn(state) end
+adapter.repair_feedback({[1]=true},true)
+assert(event.repair_feedback=='unsatisfactory' and event.repair_feedback_method=='linear')
+assert(event.learning_label=='click_confirmed' and event.training_eligible and event.approved and event.bcs_applied)
+event.repair_method='predictive'
+assert(event.repair_feedback_method=='linear') -- snapshot remains the judged method
+adapter.repair_feedback({[1]=true},false)
+assert(event.repair_feedback==nil and event.repair_feedback_method==nil)
+adapter.review=saved
+''')
+print('REPAIR FEEDBACK OK: metadata only, method snapshot, no detection-label changes')
+lua.execute('''
+-- Test the real reconciliation helper; no media or REAPER API simulation.
+local helpers
+for i=1,40 do local name,value=debug.getupvalue(adapter.begin,i);if not name then break end;if name=='H' then helpers=value end end
+assert(helpers)
+reaper.genGuid=function() return '{NEW-ID}' end
+local function reconcile(feedback)
+ local previous={offset=0,plan={sample_rate=48000,events={{kind=1,start=100,['end']=120,bcs_id='OLD',repair_feedback=feedback}}}}
+ local plan={sample_rate=48000,events={{kind=1,start=100,['end']=120,enabled=true,classification='low_level_impulse'}}}
+ helpers.merge_review(plan,previous,0,48000)
+ return plan.events
+end
+local empty=reconcile('')
+assert(#empty==1 and empty[1].bcs_id=='NEW-ID' and empty[1].approved==false)
+local judged=reconcile('unsatisfactory')
+assert(#judged==1 and judged[1].bcs_id=='OLD' and judged[1].repair_feedback=='unsatisfactory')
+''')
+print('RECONCILIATION OK: empty feedback is not a human review; real feedback survives')
 
 # Undo remains compatible with already open/saved projects using the old label.
 lua.execute("""

@@ -853,7 +853,7 @@ AudioDocument::ReconcileResult AudioDocument::reconcileRegions(
                 else matches.push_back(i);
             }
         }
-        const bool preserve = !region.fromDetection ||
+        const bool preserve = !region.repairFeedback.empty() || !region.fromDetection ||
                               region.decisionSource == "user" ||
                               !region.approved || !region.enabled ||
                               region.applied || region.trainingEligible;

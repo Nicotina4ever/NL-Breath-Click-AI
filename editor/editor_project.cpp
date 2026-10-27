@@ -510,6 +510,8 @@ bool EditorWindow::applySessionTo(AudioDocument* doc,
             if (event.reductionDb) region.reductionDb = *event.reductionDb;
             region.repair = event.repair;
             region.repairMethod = event.repairMethod;
+            region.repairFeedback=event.repairFeedback;
+            region.repairFeedbackMethod=event.repairFeedbackMethod;
             doc->updateRegion(static_cast<int>(i), region, false);
             break;
         }

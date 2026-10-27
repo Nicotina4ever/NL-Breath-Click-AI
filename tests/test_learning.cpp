@@ -193,6 +193,12 @@ int main() {
     addLabelled("editorial_exclusion");
     addLabelled("");
     const auto labelledExamples = bc::collectLearningExamples(labelled);
+    bc::EditRegion feedbackOnly;
+    feedbackOnly.startSample=20000;feedbackOnly.endSample=20553;
+    feedbackOnly.repairFeedback="unsatisfactory";feedbackOnly.repairFeedbackMethod="predictive";
+    labelled.addRegion(feedbackOnly);
+    if(bc::collectLearningExamples(labelled).size()!=labelledExamples.size())return fail("repair feedback became a training label");
+    labelled.undo();
     if (labelledExamples.size() != 2) return fail("explicit labels filtering");
     int positiveLabels = 0;
     int negativeLabels = 0;

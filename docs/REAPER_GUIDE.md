@@ -88,6 +88,12 @@ una copia da eliminare durante il montaggio.
 
 ## Correzioni e profilo personale
 
+Nella RC3 locale, **Segnala** raccoglie i comandi per respiro/click non
+rilevato, falso positivo e riparazione insoddisfacente. Per un mancato,
+traccia prima una selezione temporale; per gli altri giudizi seleziona
+l'evento. Il giudizio sulla riparazione resta distinto dalla conferma del
+click: non cambia l'audio e non addestra automaticamente il programma.
+
 L'apprendimento è facoltativo e separato dalle scelte di montaggio:
 
 - **Conferma respiro** registra un respiro riconosciuto correttamente.

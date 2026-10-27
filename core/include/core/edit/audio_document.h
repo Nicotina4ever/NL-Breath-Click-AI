@@ -42,6 +42,8 @@ struct EditRegion {
     // Solo click: ripara per interpolazione invece di attenuare.
     bool repair = false;
     std::string repairMethod = "auto";
+    // Listening feedback is independent of detection truth and training.
+    std::string repairFeedback, repairFeedbackMethod;
 
     // Una regione disattivata resta visibile ma non viene applicata.
     bool enabled = true;

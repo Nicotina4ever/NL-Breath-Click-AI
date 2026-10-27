@@ -82,3 +82,31 @@ non e' un prerequisito. La suite potra' installare un backend compatibile una
 sola volta e passare questi percorsi ai moduli. Nessuna suite viene costruita qui.
 CPU e' il solo backend verificato/distribuito; provider GPU richiederanno
 compatibilita', selezione esplicita, licenze e collaudi propri.
+
+## Feedback e futura estensione spettrale
+
+Regioni, Event, sessioni e piani conservano i campi opzionali
+`repair_feedback` (`unsatisfactory` oppure vuoto) e
+`repair_feedback_method` (trattamento richiesto quando e' stato espresso il
+giudizio). Non cambiano `learning_label`, `training_eligible`, inclusione o
+audio e non diventano automaticamente dati di training. I client possono
+ignorarli per il rendering ma devono conservarli durante salvataggi e nuove
+analisi. Le vecchie versioni non ne garantiscono la conservazione. I dati
+restano nei documenti dell'utente, senza copie di registrazioni o modelli.
+
+**NL Spectral S Repair e' un modulo futuro, non implementato o esposto fra
+le capability attuali.** Potra' usare il confine C++/CLI versionato esistente:
+audio sorgente immutabile, selezioni in campioni originali, annotazioni
+fonetiche/proposte indipendenti, piano di interventi e risultato con residuo
+allineato. Non codificare sibilanti come falsi click o respiri. I nuovi tipi
+di operazione richiederanno un contratto/capability esplicito e rifiuto da
+parte di host incompatibili, senza forzare oggi lo schema BreathClick.
+
+Rilevamento fonetico, trattamento spettrale selettivo e ricostruzione neurale
+saranno componenti sostituibili dietro lo stesso host. Modelli e provider
+compatibili potranno essere risolti dal runtime condiviso della suite, con
+hash, versione, licenze e CPU/GPU espliciti. Nessuna duplicazione obbligatoria
+fra standalone, REAPER e suite; nessuna promessa oggi di riparare sibilanti
+o voci compresse senza perdita timbrica. Consonanti intatte, ascolto e
+confronto su registrazioni indipendenti saranno criteri di ammissione propri,
+senza ritardare la 1.0 di BreathClick.

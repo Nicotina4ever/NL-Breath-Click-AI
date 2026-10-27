@@ -20,6 +20,8 @@ enum Id : int {
     kLearningMissedClick = 2542, kLearningMouthConfirmed = 2543, kLearningVocalTransient = 2544,
     kClickRepairAuto = 2545, kClickRepairLinear = 2546, kClickRepairPredictive = 2547,
     kPreviewResidual = 2548, kClickRepairNone = 2549,
+    kRepairUnsatisfactory = 2550, kRepairFeedbackClear = 2551,
+    kReportMissedBreath = 2552, kReportMissedClick = 2553,
     // Aiuto.
     //
     // 1701 e non 1400: 1400 era gia' occupato da kViewZoomIn, quindi F1 e lo

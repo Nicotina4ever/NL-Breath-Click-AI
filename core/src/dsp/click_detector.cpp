@@ -205,6 +205,12 @@ std::vector<Detection> detectMouthClicks(const float* x,size_t count,double rate
         ratios[f]=peak[f]/base[f];
         active[f]=peak[f]>.001f && ratios[f]>threshold && rms[f]>base[f]*3;
     }
+    // Keep the original pass byte-for-byte stable. A separate, review-only
+    // pass can expose quieter impulses that the old absolute floor concealed,
+    // without merging them into existing events or admitting automatic edits.
+    for(int pass=0;pass<2;++pass){
+    if(pass==1)for(size_t f=0;f<frames;++f)
+        active[f]=peak[f]>.0001f && ratios[f]>threshold && rms[f]>base[f]*3;
     for(size_t f=0;f<frames;){
         if(cancelled && cancelled())return {};
         if(!active[f]){++f;continue;}
@@ -215,6 +221,7 @@ std::vector<Detection> detectMouthClicks(const float* x,size_t count,double rate
         size_t a=std::max<size_t>(1,begin*hop),b=std::min(count-1,end*hop);
         float maximum=0,ratio=0;double error=0,energy=0;
         for(size_t j=begin;j<end;++j){maximum=std::max(maximum,peak[j]);ratio=std::max(ratio,ratios[j]);error+=rms[j]*rms[j];energy+=level[j]*level[j];}
+        if(pass==1 && maximum>.001f)continue;
         const float edge=std::max(base[begin]*3,maximum*.04f);
         auto residual=[&](size_t i){return std::abs(x[i]-.5f*(x[i-1]+x[i+1]));};
         while(a+1<b&&residual(a)<edge)++a;
@@ -259,11 +266,18 @@ std::vector<Detection> detectMouthClicks(const float* x,size_t count,double rate
         if(ms<.2)d.classification="digital_click";
         else if(relativeContext>.35 || bestCorrelation>.6)d.classification="speech_overlap";
         else d.classification=ms<=8?"saliva_click":"mouth_click";
+        if(pass==1){
+            if(std::any_of(out.begin(),out.end(),[&](const Detection& old){return a<static_cast<size_t>(old.endSample)&&b>static_cast<size_t>(old.startSample);}))continue;
+            d.classification="low_level_impulse";
+        }
         d.reason=(d.classification=="digital_click"||d.classification=="saliva_click")?
             "DSP: impulso rispetto al contesto locale; verificare con A/B":
             "DSP: evento incerto o transiente vocale; revisione richiesta, nessuna riparazione automatica";
+        if(pass==1)d.reason="DSP: impulso debole da verificare; nessuna riparazione automatica";
         if(d.peakScore>=settings.clickThreshold)out.push_back(d);
     }
+    }
+    std::sort(out.begin(),out.end(),[](const Detection& a,const Detection& b){return a.startSample<b.startSample;});
     return out;
 }
 

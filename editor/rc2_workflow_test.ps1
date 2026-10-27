@@ -289,6 +289,10 @@ try {
  Check ((Msg $h 0x8141) -eq $baseFrames) 'dedicated de-click preserves preview duration'
  $originalClick=Msg $h 0x8143 240060
  $processedClick=Msg $h 0x8142 240060
+ $feedbackUndo=Msg $h 0x8133
+ Cmd 2550; Cmd 1208
+ Check ((Msg $h 0x8133) -eq ($feedbackUndo+1) -and (Msg $h 0x8142 240060) -eq $processedClick -and (Msg $h 0x8131 2) -eq 1) 'unsatisfactory repair feedback adds one Undo without changing audio or click truth'
+ Cmd 1100; Cmd 1101; Cmd 1208
  Cmd 2548
  Check ([math]::Abs((Msg $h 0x8144 240060)-($originalClick-$processedClick)) -le 2) 'removed-signal player equals original minus processed PCM'
  Cmd 1502
@@ -322,6 +326,8 @@ try {
  $project=Get-Content $recovery -Raw | ConvertFrom-Json
  $snapshot=Join-Path (Split-Path $recovery) $project.files[0].session_relative
  $saved=Get-Content $snapshot -Raw | ConvertFrom-Json
+ $feedbackRegion=@($saved.regions | Where-Object {$_.kind -eq 1 -and $_.start -eq $clickStart -and $_.end -eq $clickEnd})
+ Check ($feedbackRegion.Count -eq 1 -and $feedbackRegion[0].repair_feedback -eq 'unsatisfactory' -and $feedbackRegion[0].repair_feedback_method -eq 'linear') 'repair feedback survives Undo/Redo, method changes, reanalysis and autosave separately from detection labels'
  Check ($saved.regions[0].learning_label -eq 'false_positive' -and $saved.regions[0].training_eligible) 'negative label persists independently of editorial toggles'
  Check (@($saved.regions | Where-Object {$_.manual_operation -and $_.edit_mode -eq 3}).Count -eq 1) 'manual silence persists'
  Check ($saved.effective_detector -eq 'fusion' -and $saved.ai_inference_frames -gt 0) 'Fusion actually executes while preserving human corrections'
@@ -399,6 +405,15 @@ try {
    $script:h=$primaryHandle
  }
  Check ((Hash $wav) -eq $original) 'original hash unchanged'
+ Cmd 1402; Cmd 1400; Cmd 1400; Cmd 1400; Cmd 2501; Cmd 1106
+ $missingStart=(Msg $h 0x8134)+[int64](((Msg $h 0x8135)-(Msg $h 0x8134))*.25)
+ Drag $missingStart ($missingStart+960)
+ Check ((Msg $h 0x8137) -gt (Msg $h 0x8136)) 'short missing click time range selected at an editing zoom'
+ $beforeMissing=Msg $h 0x812d
+ Cmd 2553
+ Check ((Msg $h 0x812d) -eq ($beforeMissing+1)) 'one command reports a missing click on the time selection'
+ Cmd 1100
+ Check ((Msg $h 0x812d) -eq $beforeMissing) 'one Undo removes the reported missing click'
  Write-Host "RC2 GUI PASSED; DPI=$([Rc2Gui]::GetDpiForWindow($view)); artifacts=$work"
 } finally {
  if(-not $proc.HasExited){[void][Rc2Gui]::PostMessageW($script:h,0x10,[IntPtr]0,[IntPtr]0); if(-not $proc.WaitForExit(2000)){Stop-Process -Id $proc.Id -Force}}
