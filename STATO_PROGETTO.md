@@ -1,3 +1,62 @@
+# NL Breath Click Studio — esiti reali e preferenza Lineare, 27 ottobre 2026
+
+Branch **codex/breath-mouth-rc3**, base **857e81f**. Checkpoint locale:
+**Report actual click repair outcomes without changing audio**.
+
+- Sul clip 5 di 56f2459, **[256751,257304)** a 48 kHz
+  (5,348979–5,360500 s), Lineare corretta conserva tutti i **553 campioni**:
+  declined=true, applied=false, unsafe_manual_reconstruction. Anche Burg/Auto
+  preservano quel punto. Il disturbo non e' stato riparato.
+- Preferenza specifica per l'intero clip Lineare corretto salvata solo in
+  build/rc3/repair_outcomes/feedback_56f2459_clip05_linear_20261027.json:
+  hash render/sorgente, checkpoint, esito, training_eligible=false. Nessuna
+  label click inferita, aggiornamento del profilo o modifica ai voti precedenti.
+- Core/CLI: outcome esplicito e event_outcomes anche per proposte non trattate.
+  Standalone: Riparato / Intatto per sicurezza / Da rivedere, con esito del
+  render reale; export riusa lo stesso audio, modifiche/Undo/cambio file
+  invalidano gli esiti. Stato non coperto dalla label negativa reinclusa;
+  sistemata la sovrapposizione grafica fra stato e confini. Auto/Lineare/Burg
+  confrontabili per evento, tutte le protezioni e click_repair.cpp invariati.
+- REAPER: stessi esiti in lista/marker, separati da inclusione e feedback;
+  persistono con Undo/Redo e salvataggio. Cambio metodo/confini invalida il
+  rifiuto precedente. La prova nativa ha trovato un render batch superfluo:
+  anchor e metadata bcs_* ora esclusi dalla firma DSP. Silenzia e riparazione
+  con confini identici mantengono esiti distinti.
+- **Release build, 37/37 CTest PASS, 119,88 s**, zero saltati, GUI standalone
+  compresa. Ultime 3 regressioni mirate PASS, 1,23 s. Log in
+  build/rc3/repair_outcomes/ctest_delivery.log. Run intermedi corretti:
+  path del piano riutilizzato nel test Python; assert GUI nuovo contro binario
+  non ancora ricompilato (ctest_final.log); batch REAPER con metadata variati.
+- **REAPER nativo disponibile**, stesso PID 36884, unica portable esistente,
+  gate pronto prima del test: **38 controlli PASS**, tre modalita', protezione
+  manuale/Auto su 553 campioni, riparazione, bypass, A/B/residuo, Undo/Redo,
+  salva/riapri, niente doppie take/tracce. Audio delle take: fuori regione
+  intatto, residuo esatto, PCM del rifiuto esatto. Evidenza in
+  build/reaper_sandbox/runs/rc3_repair_outcomes_delivery/{result,click_audio_validation}.json.
+  Test tramite API REAPER reali, non nuovo collaudo con input fisici.
+- Clip 5 reale: tre metodi identici al 56f2459 e fra standalone/CLI/worker
+  REAPER, durata 384000 campioni. Altri quattro render Lineare invariati.
+  repair_outcomes/regression.json; 3 originali/CSV, 97 file del confronto e
+  7 archivi RC2/RC3 verificati con hash. Nessun nuovo ZIP o pubblicazione.
+- Copertura intere registrazioni: tre marker click sotto soglie locali;
+  presso il quarto rapporto energia derivata/segnale **0,00466**, protezione
+  di banda **0,035**. Diagnostica, non nuove annotazioni umane. Esperimento
+  soglia 0,55→0,45: proposte **409→619**, categorie ammissibili automatiche
+  **45→65**, un solo marker aggiunto entro 50 ms (37,28 ms), negativi 2/8.
+  **Non adottato**: nessuna prova di precisione sulle 210 proposte aggiunte.
+- Sei respiri mancati: trace DSP con isteresi/inviluppo, frammenti quasi
+  tutti sotto 90 ms; altri due casi fermati dal gate pausa. CSV arrotondato,
+  non probabilita' AI. Diagnostiche locali missed_{click,breath}_gates.json
+  e threshold_experiment/result.json sotto repair_outcomes. Nessuna soglia
+  di produzione, modello o selettore Auto modificato.
+
+Prossima azione: approfondire raggruppamento dei frammenti prima del filtro
+90 ms e probabilita' AI sui sei respiri; verificare click deboli con intervalli
+annotati e negativi vocali prima di allentare soglie. Restano quattro punti
+click espliciti e sei respiri scoperti sui marker sparsi, due marker click
+generici separati. Mancano copertura/qualita' accettabili e collaudo
+professionale per la 1.0. RC2 e ZIP RC3 precedenti intatti, binari locali aggiornati.
+
 # NL Breath Click Studio — feedback e mancati, 27 ottobre 2026
 
 Branch **codex/breath-mouth-rc3**, da **56f2459**. Nessun training o modifica

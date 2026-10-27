@@ -75,6 +75,15 @@ Usa **Originale** e **Elaborato** per confrontare il risultato. Dopo una
 modifica l'anteprima elaborata viene ricalcolata quando necessario.
 Ascolta anche l'attacco della parola successiva e i raccordi, non soltanto il respiro.
 
+Nella RC3 locale puoi scegliere **Auto, Lineare o Burg** per ogni click e
+confrontarli in anteprima. Il pannello distingue **Click riparato**,
+**Click intatto: protezione della voce** e **Rilevato: da rivedere**.
+Se la ricostruzione rischia di danneggiare il parlato, anche Lineare e Burg
+conservano l'originale. «Incluso» significa soltanto che l'intervento e'
+richiesto: aggiorna l'anteprima per conoscerne l'esito. La scelta Nessuna
+lascia l'audio intatto per tua decisione. Un giudizio insoddisfacente resta
+separato dall'esito del trattamento e non modifica da solo l'audio.
+
 | Tasto o comando | Azione |
 | --- | --- |
 | **Spazio** | Riproduci / pausa |

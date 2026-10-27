@@ -94,6 +94,15 @@ traccia prima una selezione temporale; per gli altri giudizi seleziona
 l'evento. Il giudizio sulla riparazione resta distinto dalla conferma del
 click: non cambia l'audio e non addestra automaticamente il programma.
 
+Per i click, nella RC3 locale, **RIPARATO** indica una ricostruzione eseguita;
+**INTATTO: SICUREZZA** indica che il motore ha conservato l'originale;
+**DA RIVEDERE** indica una proposta ancora da valutare. **DA APPLICARE** non
+e' un trattamento gia' eseguito. Anche i marker brevi riportano l'esito.
+Puoi scegliere Auto, Lineare o Burg sul singolo evento: le protezioni della
+voce restano attive in tutti e tre. Nessuna e' invece una scelta esplicita
+di non riparare. Ascolta comunque il risultato: una ricostruzione eseguita
+non garantisce da sola che il difetto sia stato risolto bene.
+
 L'apprendimento è facoltativo e separato dalle scelte di montaggio:
 
 - **Conferma respiro** registra un respiro riconosciuto correttamente.

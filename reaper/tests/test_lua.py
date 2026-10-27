@@ -86,6 +86,36 @@ adapter.review=saved
 ''')
 print('REPAIR FEEDBACK OK: metadata only, method snapshot, no detection-label changes')
 lua.execute('''
+local events={
+ {kind=1,start=100,['end']=110,mode='attenuate',approved=true,enabled=true,repair=true,repair_method='linear',bcs_applied=true},
+ {kind=1,start=200,['end']=210,mode='attenuate',approved=true,enabled=true,repair=true,repair_method='linear',bcs_applied=true},
+ {kind=1,start=300,['end']=310,approved=false,enabled=true,repair=true},
+ {kind=1,start=400,['end']=410,approved=true,enabled=true,repair=true,repair_method='none',bcs_applied=true}}
+adapter.record_outcomes({plan={events=events}},{operations={
+ {kind=1,start=100,['end']=110,applied=false,declined=true,note='Protezione della voce',click_strategy={selected='none'}},
+ {kind=1,start=200,['end']=210,applied=true,click_strategy={selected='linear'}},
+ {kind=1,start=400,['end']=410,applied=false,bypassed=true,click_strategy={selected='none'}}}})
+assert(adapter.event_status(events[1])=='INTATTO: SICUREZZA' and not events[1].bcs_applied)
+assert(adapter.event_status(events[2])=='RIPARATO' and events[2].bcs_applied)
+assert(adapter.event_status(events[3])=='DA RIVEDERE')
+events[3].bcs_edited=true;events[3].repair_method='linear'
+assert(adapter.event_status(events[3])=='DA RIVEDERE') -- choosing a method is not editorial exclusion
+events[3].decision_source='user'
+assert(adapter.event_status(events[3])=='ESCLUSO')
+assert(adapter.event_status(events[4])=='INTATTO: SCELTA' and not events[4].bcs_applied)
+local restored=adapter.J.decode(adapter.J.encode(events))
+assert(adapter.event_status(restored[1])=='INTATTO: SICUREZZA')
+assert(adapter.event_status(restored[2])=='RIPARATO')
+events[2].repair_feedback='unsatisfactory'
+assert(adapter.event_status(events[2])=='RIPARATO') -- judgment never changes render truth
+local shared={{kind=0,start=500,['end']=600,mode='cut',approved=true},{kind=0,start=500,['end']=600,mode='attenuate',approved=true}}
+adapter.record_outcomes({plan={events=shared}},{operations={
+ {kind=0,start=500,['end']=600,mode='attenuate',applied=false},
+ {kind=0,start=500,['end']=600,mode='cut',applied=true}}})
+assert(shared[1].bcs_applied and not shared[2].bcs_applied) -- identical bounds are not operation identity
+''')
+print('RENDER OUTCOMES OK: repair, safety refusal, pending review and bypass remain distinct after JSON restore')
+lua.execute('''
 -- Test the real reconciliation helper; no media or REAPER API simulation.
 local helpers
 for i=1,40 do local name,value=debug.getupvalue(adapter.begin,i);if not name then break end;if name=='H' then helpers=value end end

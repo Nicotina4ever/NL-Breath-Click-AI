@@ -944,6 +944,12 @@ bool EditorWindow::exportActiveTrackTo(const std::string& outputPath, std::strin
     }
     view_.refreshDocument(false);
     engineApplied_ = result.appliedEvents; engineRejected_ = result.rejectedEvents;
+    // Reuse the exact exported render for outcome display and subsequent A/B.
+    // Exporting must never turn a safety refusal into an "applied" label.
+    player_.stop();
+    preview_ = std::move(result);
+    previewAudio_ = std::make_shared<std::vector<float>>(preview_.audio.samples);
+    hasPreview_ = true;
     refreshRegionPanel(true);
     refreshTrackStatus();
     return true;

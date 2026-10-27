@@ -30,6 +30,24 @@ public class Rc2Gui {
      var s=new System.Text.StringBuilder(512); GetWindowTextW(h,s,512); result+="["+s+"] ";
    } return result;
  }
+ public static string Text(IntPtr h) {
+   var s=new System.Text.StringBuilder(512); GetWindowTextW(h,s,512);return s.ToString();
+ }
+ public static void OutcomeFixture(string path) {
+   const int sr=48000,n=sr*4;
+   var rng=new Random(553);
+   using(var w=new BinaryWriter(File.Create(path))) {
+     w.Write(System.Text.Encoding.ASCII.GetBytes("RIFF"));w.Write(36+n*4);
+     w.Write(System.Text.Encoding.ASCII.GetBytes("WAVEfmt "));w.Write(16);
+     w.Write((short)3);w.Write((short)1);w.Write(sr);w.Write(sr*4);w.Write((short)4);w.Write((short)32);
+     w.Write(System.Text.Encoding.ASCII.GetBytes("data"));w.Write(n*4);
+     for(int i=0;i<n;i++) {
+       float x=i<sr*3/2 ? .02f : (float)(.04*Math.Sin(2*Math.PI*173*i/sr)+(rng.NextDouble()-.5)*.06);
+       if(i==sr)x+=.6f;
+       w.Write(x);
+     }
+   }
+ }
  public static string Windows(IntPtr parent) {
    string result="";
    EnumThreadWindows(GetWindowThreadProcessId(parent,IntPtr.Zero),(h,l)=>{
@@ -261,6 +279,7 @@ try {
  Check ((Msg $h 0x8130 0) -eq 0) 'false positive excluded'
  Cmd 1313 # editorial include must keep negative truth
  Check ((Msg $h 0x8130 0) -eq 1) 'editorial reinclude independent of training'
+ Check ([Rc2Gui]::Text([Rc2Gui]::GetDlgItem($panel,3108)) -like 'Incluso:*') 'negative truth label does not mask a reincluded event render state'
  Cmd 1314
  Cmd 2501; Drag 140000 220000; Cmd 2508
  Check ((Msg $h 0x813f) -eq 2) 'events selected by time interval'
@@ -414,6 +433,43 @@ try {
  Check ((Msg $h 0x812d) -eq ($beforeMissing+1)) 'one command reports a missing click on the time selection'
  Cmd 1100
  Check ((Msg $h 0x812d) -eq $beforeMissing) 'one Undo removes the reported missing click'
+ # Dedicated private-data-free render outcomes: a repairable impulse, an unsafe
+ # 553-sample speech reconstruction and a review-only proposal on the same file.
+ $outcomeAudio=Join-Path $work 'outcomes.wav';[Rc2Gui]::OutcomeFixture($outcomeAudio)
+ $outcomeRegions=@(
+  @{kind=1;start=47980;end=48021;repair=$true;repair_method='linear';enabled=$true;approved=$true;edit_mode=0;classification='digital_click'},
+  @{kind=1;start=96000;end=96553;repair=$true;repair_method='linear';enabled=$true;approved=$true;edit_mode=0;classification='speech_overlap'},
+  @{kind=1;start=144000;end=144120;repair=$true;repair_method='auto';enabled=$true;approved=$false;edit_mode=0;classification='speech_overlap'}
+ )
+ $outcomeSession=Join-Path $work 'outcomes.bcnstudio.json'
+ @{schema=2;source=$outcomeAudio;regions=$outcomeRegions;events=@();crossfade_ms=0} | ConvertTo-Json -Depth 6 | Set-Content $outcomeSession -Encoding UTF8
+ $primaryHandle=$script:h;$primaryView=$script:view
+ $outcomeProc=Start-Process -WindowStyle Normal -FilePath (Join-Path $bin 'bc_studio.exe') -ArgumentList @('--session',"`"$outcomeSession`"") -PassThru
+ try {
+  for($i=0;$i -lt 60;$i++){Start-Sleep -Milliseconds 100;$script:h=[BcTestWindow]::Find($outcomeProc.Id);if($script:h -ne 0){break}}
+  Check ($script:h -ne 0) 'outcome fixture opens in the real editor'
+  $script:view=[Rc2Gui]::GetDlgItem($script:h,2000)
+  $outcomePanel=[Rc2Gui]::GetDlgItem($script:h,3201)
+  $outcomeState=[Rc2Gui]::GetDlgItem($outcomePanel,3108)
+  ClickFrame 96050
+  Check ([Rc2Gui]::Text($outcomeState) -like 'Incluso:*') 'inclusion does not claim a successful repair before preview'
+  Cmd 1208
+  Check ([Rc2Gui]::Text($outcomeState) -eq 'Click intatto: protezione della voce') 'unsafe manual Linear is visibly intact for safety'
+  foreach($frame in @(96000,96200,96552)) {Check ((Msg $script:h 0x8142 $frame) -eq (Msg $script:h 0x8143 $frame)) 'safety refusal preserves voice PCM'}
+  ClickFrame 48000
+  Check ([Rc2Gui]::Text($outcomeState) -eq 'Click riparato') 'successful Linear reconstruction is visibly repaired'
+  ClickFrame 144050
+  Check ([Rc2Gui]::Text($outcomeState) -eq 'Rilevato: da rivedere') 'uncertain proposal is visibly awaiting review'
+  ClickFrame 96050;Cmd 2547;Cmd 1208
+  Check ([Rc2Gui]::Text($outcomeState) -eq 'Click intatto: protezione della voce') 'manual Burg retains the same protection'
+  Cmd 1100
+  Check ([Rc2Gui]::Text($outcomeState) -like 'Incluso:*') 'Undo invalidates the old rendered outcome'
+  Cmd 1208
+  Check ([Rc2Gui]::Text($outcomeState) -eq 'Click intatto: protezione della voce') 'Undo restores protected Linear outcome on re-preview'
+ } finally {
+  if(-not $outcomeProc.HasExited){[void][Rc2Gui]::PostMessageW($script:h,0x10,[IntPtr]0,[IntPtr]0);if(-not $outcomeProc.WaitForExit(2000)){Stop-Process -Id $outcomeProc.Id -Force}}
+  $script:h=$primaryHandle;$script:view=$primaryView
+ }
  Write-Host "RC2 GUI PASSED; DPI=$([Rc2Gui]::GetDpiForWindow($view)); artifacts=$work"
 } finally {
  if(-not $proc.HasExited){[void][Rc2Gui]::PostMessageW($script:h,0x10,[IntPtr]0,[IntPtr]0); if(-not $proc.WaitForExit(2000)){Stop-Process -Id $proc.Id -Force}}

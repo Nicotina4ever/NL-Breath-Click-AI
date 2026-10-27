@@ -49,6 +49,8 @@ with tempfile.TemporaryDirectory(prefix='nlbc_mouth_') as tmp:
     out=root/'weak_automatic';run('process',weakfile,'--out-dir',out,'--breaths',0,'--clicks',1)
     untreated,rate=sf.read(out/'weak_breathclick.wav',dtype='float32')
     assert rate==sr and np.array_equal(untreated,weak),'weak review candidate was edited automatically'
+    weak_report=json.loads((out/'weak_breathclick.wav.report.json').read_text())
+    assert weak_report['click_decisions'] and all(o['outcome']=='review' and not o['applied'] and not o['declined'] for o in weak_report['click_decisions'])
     def render(method,duplicate=False,residual=False):
         spec=dict(clicks)
         event={'kind':1,'start':first,'end':last,'enabled':True,'approved':True,'mode':'attenuate','repair':True,'repair_method':method,'fade_ms':0}
@@ -129,6 +131,8 @@ with tempfile.TemporaryDirectory(prefix='nlbc_mouth_') as tmp:
         y,rate=sf.read(out/'wide_speech_edit.wav',dtype='float32')
         report=json.loads((out/'wide_speech_edit.wav.edit.json').read_text())
         assert report['declined_events']==1 and report['applied_events']==0,(method,report)
+        assert report['operations'][0]['outcome']=='preserved_safety'
+        assert report['event_outcomes'][0]['outcome']=='preserved_safety'
         assert rate==sr and np.array_equal(y,unsafe),'unsafe manual repair erased or partially changed voice'
         if method!='auto':assert report['operations'][0]['click_strategy']['reason']=='unsafe_manual_reconstruction'
         # An equally wide, actually predictable gap must still be repairable:
@@ -140,6 +144,7 @@ with tempfile.TemporaryDirectory(prefix='nlbc_mouth_') as tmp:
         repaired,rate=sf.read(out/(safefile.stem+'_edit.wav'),dtype='float32')
         report=json.loads((out/(safefile.stem+'_edit.wav.edit.json')).read_text())
         assert report['applied_events']==1 and report['declined_events']==0,(method,report)
+        assert report['operations'][0]['outcome']=='repaired'
         assert np.max(np.abs(repaired[gap_start:gap_end]-.02))<1e-6,'valid wide click reconstruction lost efficacy'
         assert np.array_equal(repaired[:gap_start],safe[:gap_start]) and np.array_equal(repaired[gap_end:],safe[gap_end:])
     # Short explicit edge interpolations still work without 25 ms of context.
@@ -170,8 +175,16 @@ with tempfile.TemporaryDirectory(prefix='nlbc_mouth_') as tmp:
     r=json.loads((out/'ramp_edit.wav.edit.json').read_text());op=r['operations'][0]
     assert np.array_equal(bypass,corrupt) and r['applied_events']==r['declined_events']==0
     assert op['bypassed'] and op['click_strategy']['reason']=='manual_bypass'
+    assert op['outcome']=='bypassed' and r['event_outcomes'][0]['outcome']=='bypassed'
+    # Pending review is observable even though it has no attempted operation.
+    spec['events'][0].update(approved=False,decision_source='none',learning_label='',training_eligible=False)
+    path=root/'review.json';path.write_text(json.dumps(spec));out=root/'review';out.mkdir()
+    run('edit',ramp,'--plan',path,'--out-dir',out)
+    r=json.loads((out/'ramp_edit.wav.edit.json').read_text())
+    assert r['applied_events']==r['declined_events']==0 and not r['operations']
+    assert r['event_outcomes'][0]['outcome']=='review'
     assert abs(op['click_strategy']['duration_ms']-1000*41/sr)<1e-6
-    run('labels-export','--plan',path,'--out',root/'none_labels.json')
+    run('labels-export','--plan',root/'none.json','--out',root/'none_labels.json')
     assert json.loads((root/'none_labels.json').read_text())['regions'][0]['learning_label']=='click_confirmed'
     # A successful first-channel prediction must not modify either channel if
     # another channel is unpredictable. Batch still repairs the separate impulse.

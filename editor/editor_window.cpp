@@ -2388,6 +2388,8 @@ void EditorWindow::rebuildTrackMenu() {
 }
 
 void EditorWindow::refreshActiveTrack() {
+    hasPreview_ = false;
+    engineApplied_ = engineRejected_ = -1;
     if (!document_.isLoaded()) {
         view_.clearSelection();
         updateTitle();

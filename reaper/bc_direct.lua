@@ -12,6 +12,30 @@ local function absolute(rel)
     return X.project_path()..'/'..rel
 end
 X.media_path=absolute
+-- Rendered outcome is independent of approval, training labels and feedback.
+function X.event_status(e)
+    if not e.approved and e.decision_source=='user' then return 'ESCLUSO' end
+    if e.bcs_declined then return 'INTATTO: SICUREZZA' end
+    if e.bcs_bypassed then return 'INTATTO: SCELTA' end
+    if e.bcs_applied then return e.bcs_repaired and 'RIPARATO' or 'APPLICATO' end
+    if e.approved and e.enabled~=false then return 'DA APPLICARE' end
+    return 'DA RIVEDERE'
+end
+function X.record_outcomes(state,report)
+    for _,e in ipairs(state.plan.events) do
+        e.bcs_repaired=nil
+        for _,op in ipairs(report.operations or {}) do
+            if e.kind==op.kind and e.start==op.start and e['end']==op['end'] and (not op.mode or e.mode==op.mode) then
+                e.bcs_applied=op.applied==true
+                e.bcs_declined=op.declined and (op.note or 'Protezione della voce') or nil
+                e.bcs_bypassed=op.bypassed or nil
+                local method=op.click_strategy and op.click_strategy.selected
+                e.bcs_repaired=op.applied and e.kind==1 and e.repair and e.mode=='attenuate' and (method=='linear' or method=='predictive') or nil
+                break
+            end
+        end
+    end
+end
 local function identity(state)
     return {original_frames=state.frames,edited_frames=state.frames,
         time_map=J.array{{original_start=0,original_end=state.frames,edited_start=0,edited_end=state.frames}}}
@@ -55,6 +79,7 @@ function X.context(item)
                 for _,e in ipairs(rendered.events) do if e.approved and e.enabled then applied[e.bcs_id]=true end end
                 st.result={path=path(take),map=report}
                 for _,e in ipairs(st.plan.events) do e.bcs_applied=applied[e.bcs_id] or false end
+                X.record_outcomes(st,report)
             end
         end
     end
@@ -127,7 +152,7 @@ local function write_markers(ctx)
             local a,b=e.start,e['end']
             if ctx.processed then a=forward(map,a); b=forward(map,b) end
             local base=ctx.processed and 0 or st.offset
-            local suffix=e.bcs_applied and ' fatto' or ' proposto'
+            local suffix=' '..X.event_status(e):lower()
             local color=reaper.ColorToNative(e.bcs_applied and 80 or 235,e.bcs_applied and 190 or 195,70)|0x1000000
             check(reaper.SetTakeMarker(ctx.take,-1,string.format('BC%02d A',e.bcs_short)..suffix,base+a/sr,color)>=0)
             check(reaper.SetTakeMarker(ctx.take,-1,string.format('BC%02d B',e.bcs_short),base+b/sr,color)>=0)
@@ -202,7 +227,7 @@ local start_render
 function X.include(indices,included)
     local ctx=context(); local st=clone(ctx.state); local rendered=false
     selected_events(st,indices,function(e)
-        e.approved=included; e.bcs_edited=true
+        e.approved=included; e.bcs_edited=true; e.decision_source='user'
         if not included and e.bcs_applied then e.bcs_applied=false; rendered=true end
         -- An editorial decision never erases a separate explicit human label.
     end)
@@ -210,7 +235,10 @@ function X.include(indices,included)
     else X.review(function(s) s.plan=st.plan end) end
 end
 function X.set_mode(indices,mode)
-    X.review(function(st) selected_events(st,indices,function(e) e.mode=mode; e.bcs_edited=true end) end)
+    X.review(function(st) selected_events(st,indices,function(e)
+        if e.mode~=mode and not e.bcs_applied then e.bcs_declined=nil;e.bcs_bypassed=nil;e.bcs_repaired=nil end
+        e.mode=mode; e.bcs_edited=true
+    end) end)
 end
 function X.apply_selected(indices,mode)
     local ctx=context(); local st=clone(ctx.state)
@@ -221,7 +249,7 @@ function X.apply_selected(indices,mode)
         if mode=='repair' then check(e.kind==1,'Seleziona un click');e.repair=true;e.manual_operation=false end
         if e.kind==1 and mode~='repair' then e.repair=false end
         e.mode=mode=='repair' and 'attenuate' or mode; e.approved=true; e.enabled=true; e.bcs_applied=true; e.bcs_edited=true
-        e.bcs_declined=nil;e.bcs_bypassed=nil
+        e.bcs_declined=nil;e.bcs_bypassed=nil;e.bcs_repaired=nil
         e.event_reduction_db=X.settings.reduction_db; e.fade_ms=X.settings.fade_ms
     end)
     start_render({ctx},{st},mode)
@@ -247,6 +275,7 @@ function X.set_bounds(indices,a,b)
         local first,last=X.view(ctx)
         check(a>=first and b>a and b<=last,'Bordi fuori dall\'item visibile')
         changed=changed or e.start~=a or e['end']~=b
+        if (e.start~=a or e['end']~=b) and not e.bcs_applied then e.bcs_declined=nil;e.bcs_bypassed=nil;e.bcs_repaired=nil end
         e.start=a; e['end']=b; e.bcs_edited=true; applied=applied or e.bcs_applied
     end)
     if not changed then return end
@@ -280,7 +309,9 @@ function X.repair_method(indices,method)
     check(method=='auto' or method=='linear' or method=='predictive' or method=='none','Algoritmo non valido')
     local ctx=context();local st=clone(ctx.state);local applied=false
     selected_events(st,indices,function(e)
-        check(e.kind==1,'Seleziona un click');e.repair_method=method;e.repair=true;e.bcs_edited=true;applied=applied or e.bcs_applied
+        check(e.kind==1,'Seleziona un click')
+        if e.repair_method~=method and not e.bcs_applied then e.bcs_declined=nil;e.bcs_bypassed=nil;e.bcs_repaired=nil end
+        e.repair_method=method;e.repair=true;e.bcs_edited=true;applied=applied or e.bcs_applied
     end)
     if applied then start_render({ctx},{st},'algoritmo de-click') else X.review(function(s)s.plan=st.plan end) end
 end
@@ -388,13 +419,7 @@ local function commit_render(entries)
         validate_chunk(entry)
         local report,err=J.read(entry.result.report); check(report,err)
         check(report.rejected_events==0 and report.edited_frames>0,'Il motore ha rifiutato il piano: take conservata')
-        for _,op in ipairs(report.operations or {}) do
-            if op.declined or op.bypassed then
-                for _,e in ipairs(entry.next_state.plan.events) do
-                    if e.kind==op.kind and e.start==op.start and e['end']==op['end'] then e.bcs_applied=false;e.bcs_declined=op.declined and op.note or nil;e.bcs_bypassed=op.bypassed or nil end
-                end
-            end
-        end
+        X.record_outcomes(entry.next_state,report)
         -- A declined auto repair remains a proposal, never a training decision.
         if (report.declined_events or 0)>0 then entry.next_state.signature=nil end
         declined=declined+(report.declined_events or 0)
@@ -419,6 +444,9 @@ start_render=function(contexts,states,label,skip_unchanged)
         for _,e in ipairs(plan.events) do
             e.approved=e.bcs_applied==true; e.enabled=e.approved
             e.repair_feedback=nil;e.repair_feedback_method=nil -- metadata must not trigger another render
+            -- Adapter IDs, source anchors and observed outcomes never affect
+            -- DSP. Marker synchronization may add them after the first render.
+            for key in pairs(e) do if type(key)=='string' and key:sub(1,4)=='bcs_' then e[key]=nil end end
         end
         local signature=J.encode(plan)
         if st.signature==signature then

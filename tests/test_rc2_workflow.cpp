@@ -140,6 +140,16 @@ int main() try {
     check(p.analysis.aiFrames == 100, "effective detector plan");
     check(fresh.undo() && fresh.analysisProvenance().detector.empty() && fresh.redo() && fresh.analysisProvenance().aiFrames == 100, "analysis provenance Undo/Redo");
     check(doc.audio().samples == original, "source buffer changed");
+    // Coextensive Silence and reconstruction have different observed outcomes,
+    // even when both receive the same overlapping de-click diagnostics.
+    EditPlan observed; observed.sampleRate=source.sampleRate; observed.channels=source.channels;
+    Event click; click.kind=DetectionKind::Click; click.repair=true; click.repairMethod="linear";
+    click.startSample=10000; click.endSample=10041; click.approved=true; click.fadeMs=0;
+    Event silenced=click; silenced.mode=EditMode::Silence;
+    observed.events={silenced,click};
+    check(applyEditPlan(source,observed,&out,&error), "overlapping click outcomes");
+    check(std::string(eventOutcome(silenced,&out))=="applied" &&
+          std::string(eventOutcome(click,&out))=="repaired", "Silence falsely reported as click reconstruction");
     std::cout << "RC2 AUDIO OK: manual modes/replacement, sample-exact gain overlay, silence, TimeMap, restore, Undo/Redo, exclusions, overlap, click, labels, Fusion bridge\n";
     return 0;
 } catch (const std::exception& error) { std::cerr << "RC2 FAILED: " << error.what() << "\n"; return 1; }

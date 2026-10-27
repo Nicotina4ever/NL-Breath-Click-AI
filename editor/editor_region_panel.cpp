@@ -243,55 +243,56 @@ void EditorWindow::createRegionPanel() {
                                  8, 24, 280, 50);
     regionState_ = makeStatic(L"Nessun evento selezionato", 8, 58, 280, 18);
     MoveWindow(regionState_, 8, 80, 280, 18, FALSE);
-    makeStatic(L"Inizio", 8, 70, 62, 18);
-    regionStartValue_ = makeStatic(L"-", 74, 70, 96, 18);
+    SetWindowLongPtrW(regionState_, GWLP_ID, 3108);
+    makeStatic(L"Inizio", 8, 100, 62, 18);
+    regionStartValue_ = makeStatic(L"-", 74, 100, 96, 18);
     SetWindowLongPtrW(regionStartValue_, GWLP_ID, 3105);
-    makeStatic(L"Fine", 176, 70, 44, 18);
-    regionEndValue_ = makeStatic(L"-", 222, 70, 70, 18);
+    makeStatic(L"Fine", 176, 100, 44, 18);
+    regionEndValue_ = makeStatic(L"-", 222, 100, 70, 18);
     SetWindowLongPtrW(regionEndValue_, GWLP_ID, 3106);
     regionApply_ = makeButton(EditorCommand::kRegionEditBounds, L"Modifica confini...",
-                              8, 94, 150, 26);
-    regionDuration_ = makeStatic(L"Durata: -", 166, 98, 126, 18);
-    regionMode_ = makeStatic(L"Intervento: -", 8, 128, 284, 18);
-    regionFade_ = makeStatic(L"Fade: -", 8, 150, 284, 18);
-    regionApprove_ = makeButton(EditorCommand::kRegionConfirm, L"Includi", 8, 176, 135, 28);
-    regionReject_ = makeButton(EditorCommand::kRegionReject, L"Escludi", 151, 176, 135, 28);
+                              8, 124, 150, 26);
+    regionDuration_ = makeStatic(L"Durata: -", 166, 128, 126, 18);
+    regionMode_ = makeStatic(L"Intervento: -", 8, 158, 284, 18);
+    regionFade_ = makeStatic(L"Fade: -", 8, 180, 284, 18);
+    regionApprove_ = makeButton(EditorCommand::kRegionConfirm, L"Includi", 8, 206, 135, 28);
+    regionReject_ = makeButton(EditorCommand::kRegionReject, L"Escludi", 151, 206, 135, 28);
 
-    makeStatic(L"Modalita' dell'evento", 8, 212, 284, 18);
-    regionModeButtons_[0] = makeButton(EditorCommand::kRegionModeAttenuate, L"Attenua", 8, 232, 88, 26);
-    regionModeButtons_[1] = makeButton(EditorCommand::kRegionModeCut, L"Taglia", 102, 232, 88, 26);
-    regionModeButtons_[2] = makeButton(EditorCommand::kRegionModeHalve, L"Dimezza", 196, 232, 88, 26);
+    makeStatic(L"Modalita' dell'evento", 8, 242, 284, 18);
+    regionModeButtons_[0] = makeButton(EditorCommand::kRegionModeAttenuate, L"Attenua", 8, 262, 88, 26);
+    regionModeButtons_[1] = makeButton(EditorCommand::kRegionModeCut, L"Taglia", 102, 262, 88, 26);
+    regionModeButtons_[2] = makeButton(EditorCommand::kRegionModeHalve, L"Dimezza", 196, 262, 88, 26);
 
-    makeStatic(L"Ampiezza (solo vista)", 8, 266, 284, 18);
+    makeStatic(L"Ampiezza (solo vista)", 8, 296, 284, 18);
     verticalZoomSlider_ = CreateWindowExW(0, TRACKBAR_CLASSW, L"",
                                           WS_CHILD | WS_VISIBLE | TBS_HORZ | TBS_NOTICKS,
-                                          8, 322, 220, 22, regionPanel_,
+                                          8, 318, 220, 22, regionPanel_,
                                           reinterpret_cast<HMENU>(static_cast<INT_PTR>(3104)),
                                           instance_, nullptr);
     SendMessageW(verticalZoomSlider_, TBM_SETRANGE, TRUE, MAKELPARAM(0, 3));
     SendMessageW(verticalZoomSlider_, TBM_SETPOS, TRUE, 0);
-    verticalZoomValue_ = makeStatic(L"1x", 234, 288, 48, 18);
+    verticalZoomValue_ = makeStatic(L"1x", 234, 318, 48, 18);
     SetWindowLongPtrW(verticalZoomValue_, GWLP_ID, 3107);
-    makeButton(EditorCommand::kViewZoomOut, L"Zoom -", 8, 316, 86, 26);
-    makeButton(EditorCommand::kViewZoomFit, L"Adatta", 102, 316, 86, 26);
-    makeButton(EditorCommand::kViewZoomIn, L"Zoom +", 196, 316, 86, 26);
-    toolRegions_ = makeButton(EditorCommand::kToolRegions, L"REGIONI", 8, 348, 135, 26);
-    toolTime_ = makeButton(EditorCommand::kToolTimeSelection, L"SELEZIONE TEMPO", 151, 348, 135, 26);
+    makeButton(EditorCommand::kViewZoomOut, L"Zoom -", 8, 346, 86, 26);
+    makeButton(EditorCommand::kViewZoomFit, L"Adatta", 102, 346, 86, 26);
+    makeButton(EditorCommand::kViewZoomIn, L"Zoom +", 196, 346, 86, 26);
+    toolRegions_ = makeButton(EditorCommand::kToolRegions, L"REGIONI", 8, 378, 135, 26);
+    toolTime_ = makeButton(EditorCommand::kToolTimeSelection, L"SELEZIONE TEMPO", 151, 378, 135, 26);
     regionFilter_ = CreateWindowExW(0, L"COMBOBOX", L"", WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL,
-        8, 416, 278, 220, regionPanel_, reinterpret_cast<HMENU>(EditorCommand::kRegionFilter), instance_, nullptr);
+        8, 410, 278, 220, regionPanel_, reinterpret_cast<HMENU>(EditorCommand::kRegionFilter), instance_, nullptr);
     for (const wchar_t* text : {L"Tutti gli eventi", L"Respiri", L"Click", L"Manuali", L"Automatici", L"Esclusi", L"Incerti / possibile parlato", L"Click digitali", L"Saliva / labbra", L"Falsi positivi verificati"})
         SendMessageW(regionFilter_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(text));
     SendMessageW(regionFilter_, WM_SETFONT, reinterpret_cast<WPARAM>(uiFont_), TRUE);
     SendMessageW(regionFilter_, CB_SETCURSEL, 0, 0);
-    makeButton(EditorCommand::kRegionsInTimeSelection, L"Eventi nell'intervallo", 8, 412, 135, 26);
-    makeButton(EditorCommand::kClicksDisable, L"Escludi tutti i click", 151, 412, 135, 26);
-    makeButton(EditorCommand::kManualAttenuate, L"Attenua selezione...", 8, 444, 135, 26);
-    makeButton(EditorCommand::kManualSilence, L"Silenzia selezione", 151, 444, 135, 26);
-    makeButton(EditorCommand::kManualCut, L"Taglia selezione", 8, 476, 135, 26);
-    makeButton(EditorCommand::kManualHalve, L"Dimezza durata", 151, 476, 135, 26);
-    makeButton(EditorCommand::kManualRestore, L"Ripristina intervallo", 8, 508, 135, 26);
-    makeButton(EditorCommand::kTimeSelectionBounds, L"Confini selezione...", 151, 508, 135, 26);
-    learningSummary_ = makeStatic(L"", 8, 540, 278, 58);
+    makeButton(EditorCommand::kRegionsInTimeSelection, L"Eventi nell'intervallo", 8, 442, 135, 26);
+    makeButton(EditorCommand::kClicksDisable, L"Escludi tutti i click", 151, 442, 135, 26);
+    makeButton(EditorCommand::kManualAttenuate, L"Attenua selezione...", 8, 474, 135, 26);
+    makeButton(EditorCommand::kManualSilence, L"Silenzia selezione", 151, 474, 135, 26);
+    makeButton(EditorCommand::kManualCut, L"Taglia selezione", 8, 506, 135, 26);
+    makeButton(EditorCommand::kManualHalve, L"Dimezza durata", 151, 506, 135, 26);
+    makeButton(EditorCommand::kManualRestore, L"Ripristina intervallo", 8, 538, 135, 26);
+    makeButton(EditorCommand::kTimeSelectionBounds, L"Confini selezione...", 151, 538, 135, 26);
+    learningSummary_ = makeStatic(L"", 8, 570, 278, 58);
     SetWindowLongPtrW(learningSummary_, GWLP_ID, 3110);
 
     legend_ = CreateWindowExW(0, L"STATIC", L"",
@@ -372,7 +373,6 @@ void EditorWindow::refreshRegionPanel(bool force) {
 
     const EditRegion& region = document_.regions()[static_cast<size_t>(index)];
     const bool isIncluded = region.enabled && region.approved;
-    const bool isRejected = !isIncluded && region.decisionSource == "user";
     SetWindowTextW(regionTitle_, region.manualOperation ? L"Intervento manuale selezionato" : region.kind == DetectionKind::Breath
                                      ? L"Respiro selezionato"
                                      : L"Click selezionato");
@@ -382,9 +382,19 @@ void EditorWindow::refreshRegionPanel(bool force) {
             region.classification=="mouth_click"?L"Schiocco saliva/labbra":
             region.classification=="speech_overlap"?L"Click sovrapposto alla voce - rivedere":
             region.classification=="low_level_impulse"?L"Impulso debole - da verificare":L"Click selezionato");
-    SetWindowTextW(regionState_, !region.repairFeedback.empty()?L"Riparazione da rivedere - giudizio salvato":(region.learningLabel == "false_positive" || region.learningLabel == "click_false_positive" || region.learningLabel=="vocal_transient") ? L"Falso positivo verificato (negativo)" : isIncluded
-        ? (region.trainingEligible ? (region.kind==DetectionKind::Click?L"Incluso - label click salvata":L"Incluso - confermato training") : L"Incluso")
-        : (isRejected ? L"Escluso (resta nel progetto)" : L"Escluso / non incluso"));
+    const std::string outcome = studio::eventOutcome(studio::eventFromRegion(region),
+                                                    hasPreview_ ? &preview_ : nullptr);
+    const wchar_t* state = outcome == "repaired" ? L"Click riparato"
+        : outcome == "preserved_safety" ? L"Click intatto: protezione della voce"
+        : outcome == "bypassed" ? L"Intatto: nessuna riparazione scelta"
+        : outcome == "review" ? L"Rilevato: da rivedere"
+        : outcome == "pending" ? L"Incluso: esito da verificare in anteprima"
+        : outcome == "applied" ? L"Intervento applicato"
+        : outcome == "not_applied" ? L"Intervento non applicato"
+        : L"Escluso (resta nel progetto)";
+    if (!isIncluded && (region.learningLabel == "false_positive" || region.learningLabel == "click_false_positive" || region.learningLabel == "vocal_transient"))
+        state = L"Falso positivo verificato (negativo)";
+    SetWindowTextW(regionState_, state);
 
     const double sampleRate = std::max(1, document_.sampleRate());
     SetWindowTextW(regionStartValue_,
@@ -413,6 +423,7 @@ void EditorWindow::refreshRegionPanel(bool force) {
     if (region.fromDetection && !region.trainingEligible && region.classification == "dsp")
         SetWindowTextW(regionFade_, L"DSP solo: verificare possibile parlato");
     if (region.editMode == 3) SetWindowTextW(regionMode_, L"Intervento: Silenzio (durata invariata)");
+    if (!region.repairFeedback.empty()) SetWindowTextW(regionFade_, L"Giudizio: riparazione insoddisfacente");
 
     EnableWindow(regionApply_, TRUE);
     EnableWindow(regionApprove_, !isIncluded || view_.selectedRegions().size() > 1);

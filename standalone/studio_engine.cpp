@@ -532,6 +532,32 @@ bool analyzeFile(const std::string& path, const Settings& settings,
     return true;
 }
 
+const char* operationOutcome(const EditOperationResult& op) {
+    if (op.declined) return "preserved_safety";
+    if (op.bypassed) return "bypassed";
+    if (!op.applied) {
+        if (!op.event.enabled || !op.event.approved)
+            return op.event.decisionSource == "user" ? "excluded" : "review";
+        return "not_applied";
+    }
+    if (op.event.kind == DetectionKind::Click && op.event.repair && op.event.mode == EditMode::Attenuate &&
+        (op.clickRepair.selectedMethod == "linear" || op.clickRepair.selectedMethod == "predictive"))
+        return "repaired";
+    return "applied";
+}
+
+const char* eventOutcome(const Event& event, const EditResult* rendered) {
+    if (!event.enabled || !event.approved)
+        return event.decisionSource == "user" ? "excluded" : "review";
+    if (rendered) for (const auto& op : rendered->operations) {
+        if (op.event.kind == event.kind && op.event.startSample == event.startSample &&
+            op.event.endSample == event.endSample && op.event.mode == event.mode &&
+            op.event.manualOperation == event.manualOperation && op.event.repair == event.repair &&
+            op.event.repairMethod == event.repairMethod) return operationOutcome(op);
+    }
+    return "pending";
+}
+
 AudioBuffer removedSignal(const AudioBuffer& original,const EditResult& edited) {
     AudioBuffer residual=original;
     for(int64_t frame=0;frame<original.frameCount();++frame){
@@ -1879,6 +1905,7 @@ bool writeEditReportJson(const std::string& path, const EditPlan& plan,
             << ", \"applied\": " << (op.applied ? "true" : "false")
             << ", \"declined\": " << (op.declined ? "true" : "false")
             << ", \"bypassed\": " << (op.bypassed ? "true" : "false")
+            << ", \"outcome\": \"" << operationOutcome(op) << "\""
             << ", \"click_strategy\": ";
         writeClickDiagnostics(out,op.clickRepair);
         out
@@ -1889,6 +1916,14 @@ bool writeEditReportJson(const std::string& path, const EditPlan& plan,
             << ", \"note\": \"" << jsonEscape(op.note) << "\"}";
         if (i + 1 < result.operations.size()) out << ",";
         out << "\n";
+    }
+    out << "  ],\n  \"event_outcomes\": [\n";
+    for (size_t i = 0; i < plan.events.size(); ++i) {
+        const auto& event = plan.events[i];
+        out << "    {\"event_index\": " << i << ", \"kind\": " << static_cast<int>(event.kind)
+            << ", \"start\": " << event.startSample << ", \"end\": " << event.endSample
+            << ", \"outcome\": \"" << eventOutcome(event, &result) << "\"}"
+            << (i + 1 < plan.events.size() ? "," : "") << "\n";
     }
     out << "  ],\n  \"time_map\": [\n";
     for (size_t i = 0; i < result.map.segments.size(); ++i) {
@@ -2233,7 +2268,9 @@ bool writeReportJson(const std::string& path, const Report& report,
         out << "    {\"start\": " << op.event.startSample << ", \"end\": " << op.event.endSample
             << ", \"classification\": \"" << jsonEscape(op.event.classification) << "\""
             << ", \"approved\": " << (op.event.approved?"true":"false")
-            << ", \"applied\": " << (op.applied?"true":"false") << ", \"click_strategy\": ";
+            << ", \"applied\": " << (op.applied?"true":"false")
+            << ", \"declined\": " << (op.declined?"true":"false")
+            << ", \"outcome\": \"" << operationOutcome(op) << "\", \"click_strategy\": ";
         writeClickDiagnostics(out,op.clickRepair);out << "}" << (i+1<report.clickDecisions.size()?",":"") << "\n";
     }
     out << "  ],\n  \"events\": [\n";

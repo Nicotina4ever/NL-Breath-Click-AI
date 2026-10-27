@@ -152,6 +152,11 @@ struct EditResult {
     WavWriteReport wav;
 };
 
+// Observed render outcome, separate from detection labels and requested method.
+// A reconstruction is not a claim that the audible defect is gone.
+const char* operationOutcome(const EditOperationResult& operation);
+const char* eventOutcome(const Event& event, const EditResult* rendered = nullptr);
+
 // Residual on stable original coordinates (removed spans contribute original PCM).
 AudioBuffer removedSignal(const AudioBuffer& original, const EditResult& edited);
 

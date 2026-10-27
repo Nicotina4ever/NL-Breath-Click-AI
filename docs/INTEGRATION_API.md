@@ -50,6 +50,19 @@ evidenza impulsiva, banda alta e cambio di livello. `-1` indica una metrica
 non calcolata. Il report di `process` espone anche `click_decisions`, con
 `review_required` per proposte non ammesse automaticamente.
 
+Nella RC3 locale i report aggiungono `outcome` alle operazioni e alle
+`click_decisions`: `repaired` (ricostruzione effettuata), `preserved_safety`
+(rinuncia: nessuna ricostruzione), `bypassed` (scelta esplicita Nessuna),
+`review` (proposta da rivedere), `excluded`, `applied` (altro intervento) o
+`not_applied`. Il report di edit include anche `event_outcomes`, uno per
+evento del piano con `event_index` a base zero, kind e confini originali:
+cosi' anche le proposte non elaborate rimangono visibili. `pending` indica
+un evento incluso senza un esito di rendering corrispondente; non e' un
+successo. Sono campi additivi nello schema 2, separati dalle label umane.
+`repaired` descrive l'esecuzione del trattamento, non certifica la qualita'
+percettiva o l'eliminazione del difetto. Un contatore di rilevamenti o di
+eventi inclusi non deve essere presentato come numero di click eliminati.
+
 L'impatto locale e' un'euristica di selezione, non un punteggio di qualita'
 percettiva. Nessun allargamento dell'intervallo o guadagno aggiuntivo in Auto.
 I canali vengono modificati insieme solo dopo la decisione. Predittiva non
