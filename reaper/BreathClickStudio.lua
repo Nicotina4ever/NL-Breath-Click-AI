@@ -222,7 +222,7 @@ function UI.draw()
         for i,e in ipairs(events) do
             local f=UI.filter or 0
             if f==0 or (f==1 and e.kind==0) or (f==2 and e.kind==1) or
-                (f==3 and (e.classification=='speech_overlap' or e.classification=='mouth_click' or e.classification=='vocal_transient' or e.classification=='low_level_impulse')) then UI.order[#UI.order+1]=i end
+                (f==3 and (e.classification=='ai_short_review' or e.classification=='dsp_fragment_review' or e.classification=='speech_overlap' or e.classification=='mouth_click' or e.classification=='vocal_transient' or e.classification=='low_level_impulse')) then UI.order[#UI.order+1]=i end
         end
         table.sort(UI.order,function(a,b) return events[a].start<events[b].start end)
     end

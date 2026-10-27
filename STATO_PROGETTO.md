@@ -1,3 +1,73 @@
+# NL Breath Click Studio — regioni correnti e recupero prudente, 27 ottobre 2026
+
+Branch **codex/breath-mouth-rc3**, base **3b3403b**. Checkpoint locale:
+**Validate live regions and add conservative breath review proposals**.
+
+- Standalone verifica piano effettivo + revisione PCM prima dell'ascolto
+  elaborato/applicazione. Nessun affidamento esclusivo sulle notifiche GUI.
+  Regressione reale: Cancella regioni lasciava una vecchia anteprima valida;
+  ora l'ascolto la ricalcola. Cache originale aggiornata anche per modifiche
+  PCM a durata invariata, Undo e documenti diversi; nessun hash audio continuo.
+- REAPER mostra i bordi di tutte le proposte, anche non approvate. Marker
+  spostati nativamente aggiornano il render prima di Elaborato/Solo rimosso;
+  gli anchor immutati alle giunzioni compattate non passano da un'inversa
+  ambigua. Bordi mancanti/duplicati/invertiti marcano solo l'evento interessato:
+  un ambiguo non applicato non blocca altri validi; un ambiguo gia' applicato
+  deve essere risolto prima di ricostruire quella take. Nessun uso delle vecchie
+  coordinate. Ricreare gli stessi confini numerici ripristina anche un marker mancante.
+- Raccordi Taglia/Dimezza limitati ai campioni INTERNI alla regione approvata.
+  Taglio senza margini: durata esatta, zero fade/crossfade esterno. Con manici
+  interni espliciti resta l'overlap-add, contabilizzato nel report e nella
+  TimeMap. Regressioni campione per campione fuori regione, manuale/automatico;
+  test crossfade e GUI aggiornati con margini interni espliciti.
+- Nuove proposte **solo in revisione**: AI 80–200 ms con evidenza >=0,2 e
+  contesto non troncato; frammenti DSP con gap <=10 ms, supporto >=90 ms
+  (default), span <=400 ms, gate pausa e corroborazione AI. Riutilizzate
+  feature/probabilita' della stessa analisi, nessun nuovo peso o runtime.
+  Classi ai_short_review / dsp_fragment_review non approvate in Core,
+  standalone, process e REAPER, anche durante riconciliazione. Una /t/ al bordo
+  aveva evidenza AI spuria: il controllo di contesto impedisce quella proposta.
+- Tre registrazioni intere, nove modalita' Fusion: **tre nuove proposte**,
+  [6,255–6,470] sul 2209, [6,395–6,538] sul 1921, [52,755–52,850] sul 1922.
+  Vecchie proposte identiche, **PCM automatico identico** sui tre file.
+  Marker respiro coperti entro 250 ms: **22→25 su 28**; restano 8,41 e 11,44
+  sul 1921 e 10,4 sul 1922. Non e' una stima esaustiva di recall/precisione.
+  Click espliciti ancora 3/7 coperti, quattro mancati; due marker generici
+  separati. Negativi click 2/8 invariati; p/t/k reali senza nuove proposte di
+  respiro e PCM automatico intatto. Auto e click_repair.cpp invariati, clip 5
+  identico per tutti e tre i metodi, voti/archivi/originali ricontrollati.
+- Learning export rilegge i marker e converte l'offset originale corrente;
+  salta esplicitamente gli esempi con bordi ambigui, senza cancellare label
+  nel progetto. Calibratore resta quello personale dei respiri; nessun
+  adattatore click/preferenze o training neurale automatico aggiunto.
+- **Release build, 37/37 CTest PASS, 120,27 s, zero saltati**. REAPER reale,
+  unica portable (PID 18984): 16 controlli regioni/etichette, 102 integrazione
+  (tre dimezzamenti, Compatta/Sync, offset/rate/trim/split, FX/cue, Undo/Redo,
+  riapertura e pannello), 8 sul nuovo respiro della registrazione intera,
+  58 multi-item/professionale. PCM delle take fuori dagli eventi esatto;
+  primo avvio ha atteso realmente il countdown per 19,36 s, continuando
+  normalmente la valutazione. Test successivi hanno riusato lo stesso processo.
+  Non nuovo collaudo con mouse fisico. Corretti un caso reale di ripristino
+  marker e l'ordine d'inizializzazione della selezione nel nuovo harness GUI.
+- Ricognizione: FFmpeg adeclick gia' disponibile, provato su riferimento
+  sintetico e p/t/k anche con 100 ms di contesto. Cambia anche consonanti:
+  non adottato; numeri non certificano il danno percettivo. Candidato fonetico
+  HF da 1,26 GB solo esaminato, non scaricato/provato. IA De-Esser studiato
+  come riferimento futuro, nessun modulo Spectral S Repair implementato.
+
+Evidenze: build/rc3/consolidation/{validation,native_summary}.json,
+ctest_release.log, ffmpeg_benchmark/result.json; run nativi
+build/reaper_sandbox/runs/rc3_{current_regions_learning,consolidation_integration,
+short_breath_review_fixed,consolidation_professional}. Audio e output privati
+solo sotto build. ZIP RC2/RC3 precedenti invariati: non contengono queste modifiche.
+
+Prossima azione: ascoltare le sole tre nuove proposte con contesto in
+build/rc3/consolidation/CONTROLLO_RESPIRI.html e verificare i confini. Poi
+annotazioni a intervalli dei quattro click/tre respiri rimasti, distinguendo
+limiti del confronto da mancati reali; nessun abbassamento globale delle
+protezioni. Restano ascolto professionale e criteri Windows pulito/DPI per la
+stabile. Nessuna pubblicazione, tag, nuovo pacchetto o modifica alla RC2.
+
 # NL Breath Click Studio — esiti reali e preferenza Lineare, 27 ottobre 2026
 
 Branch **codex/breath-mouth-rc3**, base **857e81f**. Checkpoint locale:

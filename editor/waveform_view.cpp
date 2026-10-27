@@ -797,7 +797,7 @@ bool WaveformView::regionVisible(int index) const {
         case 8: return r.kind==DetectionKind::Click && (r.classification=="saliva_click" || r.classification=="mouth_click");
         case 9: return r.learningLabel=="false_positive" || r.learningLabel=="click_false_positive";
         case 6: return r.fromDetection && !r.trainingEligible &&
-            (r.classification == "dsp" || r.score < .5f || clickReviewRequired(r.classification));
+            (r.classification == "dsp" || r.score < .5f || detectionReviewRequired(r.kind,r.classification));
         default: return true;
     }
 }

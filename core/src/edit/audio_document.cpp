@@ -3,6 +3,7 @@
 #include "core/edit/audio_document.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <fstream>
 #include <iomanip>
@@ -12,6 +13,10 @@
 namespace bc {
 
 namespace {
+uint64_t nextAudioRevision() {
+    static std::atomic<uint64_t> serial{0};
+    return ++serial;
+}
 
 float dbToGain(float db) {
     return std::pow(10.0f, db / 20.0f);
@@ -73,6 +78,7 @@ bool AudioDocument::adopt(AudioBuffer buffer, const std::string& displayName) {
     }
 
     buffer_ = std::move(buffer);
+    audioRevision_ = nextAudioRevision();
     displayName_ = displayName;
     sourcePath_.clear();
     sourceInfo_ = {};
@@ -139,6 +145,7 @@ AudioDocument::UndoRecord AudioDocument::captureState(const std::string& label) 
 }
 
 void AudioDocument::pushUndo(UndoRecord record) {
+    if (!record.steps.empty()) audioRevision_ = nextAudioRevision();
     if (undoGroupActive_) {
         for (auto& step : record.steps) undoGroupBase_.steps.push_back(std::move(step));
         if (!undoGroupChanged_) {
@@ -167,6 +174,7 @@ void AudioDocument::pushUndo(UndoRecord record) {
 }
 
 AudioDocument::InverseStep AudioDocument::applyInverseStep(const InverseStep& step) {
+    audioRevision_ = nextAudioRevision();
     InverseStep inverse;
     const int channels = std::max(1, buffer_.channels);
     const int64_t totalFrames = static_cast<int64_t>(buffer_.samples.size()) / channels;
@@ -778,6 +786,10 @@ void AudioDocument::setRegionsFromDetections(const std::vector<Detection>& detec
                                  : settings.clickReductionDb;
         region.repair = detection.kind == DetectionKind::Click && settings.repairClicks;
         region.enabled = true;
+        region.approved = !detectionReviewRequired(detection.kind,detection.classification);
+        region.classification = detection.classification;
+        region.reason = detection.reason;
+        region.decisionSource = "automatic";
         region.score = detection.peakScore;
         region.fromDetection = true;
         regions_.push_back(region);
@@ -876,6 +888,7 @@ AudioDocument::ReconcileResult AudioDocument::reconcileRegions(
                 EditRegion updated = region;
                 updated.score = detections[matches.front()].peakScore;
                 updated.classification = detections[matches.front()].classification;
+                updated.approved = !detectionReviewRequired(updated.kind,updated.classification);
                 updated.reason = detections[matches.front()].reason;
                 updated.dspScore = detections[matches.front()].dspScore;
                 updated.aiScore = detections[matches.front()].aiScore;
@@ -906,7 +919,7 @@ AudioDocument::ReconcileResult AudioDocument::reconcileRegions(
                                  : settings.clickReductionDb;
         region.repair = detection.kind == DetectionKind::Click && settings.repairClicks;
         region.enabled = true;
-        region.approved = detection.kind != DetectionKind::Click || !clickReviewRequired(detection.classification);
+        region.approved = !detectionReviewRequired(detection.kind,detection.classification);
         region.score = detection.peakScore;
         region.fromDetection = true;
         region.decisionSource = "automatic";

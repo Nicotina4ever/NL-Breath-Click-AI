@@ -98,6 +98,21 @@ compatibilita', selezione esplicita, licenze e collaudi propri.
 
 ## Feedback e futura estensione spettrale
 
+La RC3 locale aggiunge `ai_short_review` e `dsp_fragment_review` alle
+classificazioni di respiro. Sono proposte non approvate, escluse dal training
+e dal trattamento automatico, anche se lo score e' alto. I client non devono
+approvare ogni evento solo perche' `kind == 0`. La prima usa run AI di 80–200 ms
+con picco almeno 0,2 e superiore alla soglia AI, distanti dai bordi del file;
+la seconda raggruppa
+frammenti DSP separati da <=10 ms, con attivita' complessiva >= durata minima,
+span <=400 ms, gate pausa e corroborazione AI. Nessuna fusione con regioni
+gia' accettate. Il diagnostico CLI opt-in `analyze --trace-ai-probabilities`
+aggiunge `ai_probabilities` e `ai_probability_hop_s` al JSON, senza cambiare
+l'output ordinario o il modello. Raccordi/crossfade possono usare soltanto
+campioni interni agli intervalli approvati; `fade_frames` indica il raccordo
+effettivo di timeline in modalita' compatta. Un taglio senza margini non
+aggiunge rimozioni o fade esterni.
+
 Regioni, Event, sessioni e piani conservano i campi opzionali
 `repair_feedback` (`unsatisfactory` oppure vuoto) e
 `repair_feedback_method` (trattamento richiesto quando e' stato espresso il
@@ -123,3 +138,9 @@ fra standalone, REAPER e suite; nessuna promessa oggi di riparare sibilanti
 o voci compresse senza perdita timbrica. Consonanti intatte, ascolto e
 confronto su registrazioni indipendenti saranno criteri di ammissione propri,
 senza ritardare la 1.0 di BreathClick.
+
+Riferimento di interazione: [IA De-Esser, guida del produttore](https://immanentaudio.com/de-esser/user-guide/),
+per rilevamento relativo alla sorgente, controllo manuale e parametri
+effettivi visibili. La guida descrive filtraggio dinamico adattivo: non e'
+una specifica di ricostruzione neurale o di apprendimento personale persistente.
+Nessun codice, binario o modello di quel prodotto e' stato incorporato.

@@ -948,6 +948,8 @@ bool EditorWindow::exportActiveTrackTo(const std::string& outputPath, std::strin
     // Exporting must never turn a safety refusal into an "applied" label.
     player_.stop();
     preview_ = std::move(result);
+    previewSignature_ = studio::renderPlanSignature(plan);
+    previewAudioRevision_ = document_.audioRevision();
     previewAudio_ = std::make_shared<std::vector<float>>(preview_.audio.samples);
     hasPreview_ = true;
     refreshRegionPanel(true);

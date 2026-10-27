@@ -384,11 +384,11 @@ try {
  # A detector Cut also makes persisted crossfade observable in output length.
  $overlapSession=Join-Path $work 'overlap.bcnstudio.json'
  $overlapRegions=@(
-   @{kind=0;start=144000;end=168000;enabled=$true;approved=$true;edit_mode=1;manual_operation=$false;fade_ms=20;decision_source='user';classification='dsp'},
+   @{kind=0;start=144000;end=168000;enabled=$true;approved=$true;edit_mode=1;manual_operation=$false;fade_ms=20;safety_margin_ms=10;decision_source='user';classification='dsp'},
    @{kind=0;start=144000;end=168000;enabled=$true;approved=$true;edit_mode=3;manual_operation=$true;fade_ms=17;decision_source='user';classification='manual'}
  )
  $overlapEvents=@(
-   @{kind=0;start=144000;end=168000;enabled=$true;approved=$true;mode='cut';manual_operation=$false;fade_ms=20;decision_source='user';classification='dsp'},
+   @{kind=0;start=144000;end=168000;enabled=$true;approved=$true;mode='cut';manual_operation=$false;fade_ms=20;safety_margin_ms=10;decision_source='user';classification='dsp'},
    @{kind=0;start=144000;end=168000;enabled=$true;approved=$true;mode='silence';manual_operation=$true;fade_ms=17;decision_source='user';classification='manual'}
  )
  @{schema=2;source=$wav;regions=$overlapRegions;events=$overlapEvents;crossfade_ms=7} | ConvertTo-Json -Depth 6 | Set-Content $overlapSession -Encoding UTF8
@@ -396,7 +396,7 @@ try {
  $child=Start-Process -WindowStyle Hidden -FilePath (Join-Path $bin 'bc_studio.exe') -ArgumentList @('--session-export',"`"$overlapSession`"","`"$overlapExport`"") -PassThru -Wait
  Check ($child.ExitCode -eq 0) 'coextensive detector/manual session reopens and exports'
  $overlapWav=@(Get-ChildItem $overlapExport -Filter '*.wav')[0].FullName
- Check ([Rc2Gui]::WavFrames($overlapWav) -eq ($baseFrames-24000-336)) 'restore keeps distinct modes and uses persisted crossfade for real timeline cut'
+ Check ([Rc2Gui]::WavFrames($overlapWav) -eq ($baseFrames-24000+960-336)) 'restore keeps distinct modes and crossfades only inside approved margins'
  # A second, empty document with a deliberately permissive fixture threshold
  # exercises nonzero AI proposals. The first fixture may legitimately yield
  # only clicks after Fusion filtering; no accuracy claim follows from either.
@@ -466,6 +466,12 @@ try {
   Check ([Rc2Gui]::Text($outcomeState) -like 'Incluso:*') 'Undo invalidates the old rendered outcome'
   Cmd 1208
   Check ([Rc2Gui]::Text($outcomeState) -eq 'Click intatto: protezione della voce') 'Undo restores protected Linear outcome on re-preview'
+  # Clear regions deliberately does not send the preview invalidation callback.
+  # Processed audition must compare the actual plan at the moment of the request.
+  Cmd 1202
+  Check ((Msg $script:h 0x8140) -eq 1) 'test retains a cached preview after an unnotified document change'
+  Cmd 1511;Cmd 1502
+  Check ((Msg $script:h 0x8142 48000) -eq (Msg $script:h 0x8143 48000)) 'processed playback never reuses repair coordinates after regions change'
  } finally {
   if(-not $outcomeProc.HasExited){[void][Rc2Gui]::PostMessageW($script:h,0x10,[IntPtr]0,[IntPtr]0);if(-not $outcomeProc.WaitForExit(2000)){Stop-Process -Id $outcomeProc.Id -Force}}
   $script:h=$primaryHandle;$script:view=$primaryView

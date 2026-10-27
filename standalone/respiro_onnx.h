@@ -14,6 +14,9 @@ struct AiEvent {
     float score = 0.0f;
 };
 
+// Additional review proposals; does not change the model's >200 ms output.
+std::vector<AiEvent> shortBreathReviewProposals(const std::vector<float>& probabilities, float threshold);
+
 bool respiroEnAvailable(const std::string& modelPath, std::string* resolvedPath,
                         std::string* error);
 bool respiroEnDetect(const std::vector<float>& mono,

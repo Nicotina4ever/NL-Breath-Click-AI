@@ -38,6 +38,7 @@ struct Settings {
     std::string modelPath;
     // "dsp", "ai" oppure "fusion" (unione DSP + Respiro-en).
     std::string detector = "dsp";
+    bool traceAiProbabilities = false; // developer diagnostics, opt-in only
 };
 
 enum class EditMode { Attenuate = 0, Cut = 1, Halve = 2, Silence = 3 };
@@ -181,6 +182,9 @@ struct EditPlan {
     std::string markerScope = "voice";
 };
 
+// Cheap current-state cache key. PCM identity/revision is supplied by the host.
+std::string renderPlanSignature(const EditPlan& plan);
+
 struct EventMetric {
     int64_t startSample = 0;
     int64_t endSample = 0;
@@ -200,9 +204,14 @@ struct Analysis {
     double durationSeconds = 0.0;
     std::string detector;
     int64_t aiInferenceFrames = 0;
+    std::vector<float> aiProbabilities; // optional 10 ms trace, never training labels
     std::vector<Event> events;
     std::vector<Event> excludedEvents;
 };
+
+std::vector<Event> fragmentedBreathReviewProposals(const bc::AnalysisResult& features,
+                                                  const std::vector<float>& aiProbabilities,
+                                                  float aiThreshold);
 
 struct Report {
     Analysis analysis;

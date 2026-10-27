@@ -2957,6 +2957,18 @@ void EditorWindow::commandRegionStep(int delta) {
     updateCommandState();
 }
 
+bool EditorWindow::ensurePreviewCurrent() {
+    studio::EditPlan current;
+    std::string error;
+    if (!buildEditPlan(&current, &error)) { hasPreview_=false; setStatusMessage(error); return false; }
+    if (!hasPreview_ || previewAudioRevision_ != document_.audioRevision() ||
+        previewSignature_ != studio::renderPlanSignature(current)) {
+        hasPreview_=false;
+        commandPreview();
+    }
+    return hasPreview_;
+}
+
 void EditorWindow::commandPreview() {
     studio::EditPlan plan;
     std::string error;
@@ -2972,6 +2984,8 @@ void EditorWindow::commandPreview() {
     }
     auto copy = std::make_shared<std::vector<float>>(preview_.audio.samples);
     previewAudio_ = copy;
+    previewSignature_ = studio::renderPlanSignature(plan);
+    previewAudioRevision_ = document_.audioRevision();
     hasPreview_ = true;
     engineApplied_ = preview_.appliedEvents; engineRejected_ = preview_.rejectedEvents;
     refreshRegionPanel(true);
@@ -3057,10 +3071,7 @@ void EditorWindow::commandSetExportFormat(int commandId) {
 }
 
 void EditorWindow::commandApplyPreview() {
-    if (!hasPreview_) {
-        commandPreview();
-        if (!hasPreview_) return;
-    }
+    if (!ensurePreviewCurrent()) return;
     const std::string path = askExportPath();
     if (path.empty()) return;
     std::error_code pathError;
@@ -4056,9 +4067,10 @@ void EditorWindow::commandPlayMode(bool original) {
     if (wasPlaying) commandStop();
 
     if (original) {
-        if (!originalAudio_ || originalAudio_->size() != document_.audio().samples.size()) {
+        if (!originalAudio_ || originalAudioRevision_ != document_.audioRevision()) {
             auto copy = std::make_shared<std::vector<float>>(document_.audio().samples);
             originalAudio_ = copy;
+            originalAudioRevision_ = document_.audioRevision();
         }
         if (!ensurePlayerOpen()) return;
         player_.setAudio(originalAudio_, document_.frameCount());
@@ -4066,8 +4078,7 @@ void EditorWindow::commandPlayMode(bool original) {
         abOriginal_ = true;
         setStatusMessage("ascolto ORIGINALE");
     } else if (studioMode_) {
-        if (!hasPreview_) commandPreview();
-        if (!hasPreview_) return;
+        if (!ensurePreviewCurrent()) return;
         if (!ensurePlayerOpen()) return;
         player_.setAudio(previewAudio_, preview_.audio.frameCount());
         playerUsesPreview_ = true;

@@ -86,6 +86,14 @@ al progetto**: contiene i media generati necessari per riaprire il lavoro.
 Gli originali non vengono riscritti; la cartella dei media elaborati non è
 una copia da eliminare durante il montaggio.
 
+Nella RC3 locale anche le proposte in revisione hanno bordi visibili sulla
+take. Puoi muovere i marker direttamente in REAPER: Elaborato e Solo rimosso
+rileggono i confini attuali. Se manca un bordo, compare **BORDI DA RIVEDERE**;
+correggi quell'evento con Bordi o Usa selezione. Una proposta ambigua non
+ancora applicata non blocca le altre; se era gia' applicata, correggila
+prima di aggiornare quella take. L'esportazione delle etichette rilegge anch'essa i
+confini; segnala ed esclude dal file gli esempi ambigui, conservandoli nel progetto.
+
 ## Correzioni e profilo personale
 
 Nella RC3 locale, **Segnala** raccoglie i comandi per respiro/click non

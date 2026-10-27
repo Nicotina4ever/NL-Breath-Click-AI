@@ -23,6 +23,10 @@ const char* detectionKindName(DetectionKind kind);
 inline bool clickReviewRequired(const std::string& classification) {
     return classification=="speech_overlap" || classification=="mouth_click" || classification=="vocal_transient" || classification=="low_level_impulse";
 }
+inline bool detectionReviewRequired(DetectionKind kind, const std::string& classification) {
+    return kind == DetectionKind::Click ? clickReviewRequired(classification) :
+        (classification=="ai_short_review" || classification=="dsp_fragment_review");
+}
 
 // Una regione rilevata, in campioni assoluti dall'inizio del materiale.
 struct Detection {

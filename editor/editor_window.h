@@ -163,6 +163,7 @@ private:
     void commandRegionClearSelection();
     void commandRegionDecisionAll(bool approve);
     void commandPreview();
+    bool ensurePreviewCurrent();
     void commandApplyPreview();
     void commandExportPlan();
     void commandAnalyze();
@@ -341,6 +342,7 @@ private:
 
     std::shared_ptr<const std::vector<float>> renderedAudio_;
     std::shared_ptr<const std::vector<float>> originalAudio_;
+    uint64_t originalAudioRevision_ = 0;
     bool abOriginal_ = false;
     double editFadeMs_ = 15.0;
     // Crossfade predefinito della GUI per Taglia/Dimezza; CLI e piani
@@ -366,6 +368,7 @@ private:
     bool hasPreview_ = false;
     int engineApplied_ = -1, engineRejected_ = -1;
     std::string previewSignature_;
+    uint64_t previewAudioRevision_ = 0;
     bool buildEditPlan(studio::EditPlan* plan, std::string* error);
 
     // Riempimento del silenzio: durata predefinita in secondi.

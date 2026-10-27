@@ -74,6 +74,16 @@ riaddestrare in risposta a ogni correzione; nessun caricamento online implicito.
 Il lavoro RC3 immediato resta copertura dei mancati e riparazione sicura.
 Non e' richiesta una nuova rete per consegnare la 1.0.
 
+Ricognizione RC3: riusato Respiro-en per proposte brevi/frammentate da
+rivedere, senza nuovi pesi. Benchmark locale di FFmpeg adeclick (anche con
+100 ms di contesto aggiunto): ripara impulsi sintetici, ma modifica anche
+p/t/k di controllo; nessuna integrazione o sostituzione di Auto. Report in
+build/rc3/consolidation/ffmpeg_benchmark. Il candidato fonetico
+[wav2vec2-lv-60-espeak-cv-ft](https://huggingface.co/facebook/wav2vec2-lv-60-espeak-cv-ft/tree/main)
+ha pesi da 1,26 GB: esaminati metadata, non scaricato o provato; nessun
+beneficio ancora dimostrato sul compito. La guida IA De-Esser e' un riferimento
+per l'estensione futura in INTEGRATION_API.md, non un modulo implementato.
+
 [Portabilità](PORTABILITY.md) distingue il motore senza interfaccia grafica
 dalle applicazioni distribuite. Una build CI Linux/macOS del motore non è
 un'applicazione standalone o un pacchetto REAPER disponibile per quelle piattaforme.

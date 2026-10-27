@@ -14,6 +14,7 @@ end
 X.media_path=absolute
 -- Rendered outcome is independent of approval, training labels and feedback.
 function X.event_status(e)
+    if e.bcs_review_conflict then return 'BORDI DA RIVEDERE' end
     if not e.approved and e.decision_source=='user' then return 'ESCLUSO' end
     if e.bcs_declined then return 'INTATTO: SICUREZZA' end
     if e.bcs_bypassed then return 'INTATTO: SCELTA' end
@@ -29,6 +30,7 @@ function X.record_outcomes(state,report)
                 e.bcs_applied=op.applied==true
                 e.bcs_declined=op.declined and (op.note or 'Protezione della voce') or nil
                 e.bcs_bypassed=op.bypassed or nil
+                e.bcs_render_stale=nil
                 local method=op.click_strategy and op.click_strategy.selected
                 e.bcs_repaired=op.applied and e.kind==1 and e.repair and e.mode=='attenuate' and (method=='linear' or method=='predictive') or nil
                 break
@@ -138,7 +140,12 @@ end
 local function write_markers(ctx)
     local st,sr=ctx.state,ctx.state.plan.sample_rate; short_ids(st)
     -- All user markers are stored in original source samples and remapped too.
-    for i=reaper.GetNumTakeMarkers(ctx.take)-1,0,-1 do reaper.DeleteTakeMarker(ctx.take,i) end
+    local conflicts={}
+    for _,e in ipairs(st.plan.events) do if e.bcs_review_conflict then conflicts[e.bcs_id]=true end end
+    for i=reaper.GetNumTakeMarkers(ctx.take)-1,0,-1 do
+        local _,name=reaper.GetTakeMarker(ctx.take,i);local id=marker_key(name,st)
+        if not conflicts[id] then reaper.DeleteTakeMarker(ctx.take,i) end
+    end
     local map=mapping(ctx)
     for _,m in ipairs(st.user_markers or {}) do
         if not ctx.processed or (m.frame>=0 and m.frame<=st.frames) then
@@ -148,7 +155,7 @@ local function write_markers(ctx)
         end
     end
     for _,e in ipairs(st.plan.events) do
-        if e.approved or e.bcs_applied then
+        if not e.bcs_review_conflict and (e.approved or e.bcs_applied or e.decision_source~='user') then
             local a,b=e.start,e['end']
             if ctx.processed then a=forward(map,a); b=forward(map,b) end
             local base=ctx.processed and 0 or st.offset
@@ -158,17 +165,20 @@ local function write_markers(ctx)
             check(reaper.SetTakeMarker(ctx.take,-1,string.format('BC%02d B',e.bcs_short),base+b/sr,color)>=0)
         end
     end
+    st.markers_version=2
+    H.put(ctx.take,H.KEY,st)
 end
 function X.sync_markers(ctx,allow)
     if not ctx.state then return end
     local st,sr=ctx.state,ctx.state.plan.sample_rate; short_ids(st)
-    local found,users={},J.array()
+    local found,users,duplicates={},J.array(),{}
+    ctx.incomplete={}
     local previous_users,matched=st.user_markers or {},{}
     local marker_take=ctx.take~=ctx.active and ctx.take or ctx.active
     local marker_processed=ctx.processed and marker_take==ctx.active
     for i=0,reaper.GetNumTakeMarkers(marker_take)-1 do
         local p,n,c=reaper.GetTakeMarker(marker_take,i); local id,edge=marker_key(n,st)
-        if id then found[id]=found[id] or {}; check(not found[id][edge],'Bordo duplicato'); found[id][edge]=round((p-(marker_processed and 0 or st.offset))*sr)
+        if id then found[id]=found[id] or {}; if found[id][edge] then duplicates[id]=true end; found[id][edge]=round((p-(marker_processed and 0 or st.offset))*sr)
         else
             local f=marker_processed and inverse(mapping(ctx),round(p*sr),false) or round((p-st.offset)*sr)
             -- A cue inside a cut maps to a seam. Keep its stable original
@@ -190,20 +200,30 @@ function X.sync_markers(ctx,allow)
     st.user_markers=users
     for _,e in ipairs(st.plan.events) do
         local pair=found[e.bcs_id]
-        if pair and pair.A and pair.B then
+        e.bcs_review_conflict=nil
+        if duplicates[e.bcs_id] then e.bcs_review_conflict='Bordo duplicato'
+        elseif pair and pair.A and pair.B then
             local expectedA,expectedB=e.start,e['end']
             if marker_processed then expectedA=forward(mapping(ctx),expectedA); expectedB=forward(mapping(ctx),expectedB) end
             -- Do not round-trip collapsed cuts through an ambiguous inverse.
             if pair.A~=expectedA or pair.B~=expectedB then
                 local a,b=pair.A,pair.B
-                if marker_processed then a=inverse(mapping(ctx),a,false); b=inverse(mapping(ctx),b,true) end
-                check(a>=0 and b>a and b<=st.frames,'Bordi fuori item o invertiti')
-                e.start=a; e['end']=b; e.bcs_edited=true
+                if marker_processed then
+                    -- An unmoved edge at a compacted seam keeps its stable
+                    -- source anchor; a round trip through inverse loses it.
+                    a=pair.A==expectedA and e.start or inverse(mapping(ctx),a,false)
+                    b=pair.B==expectedB and e['end'] or inverse(mapping(ctx),b,true)
+                end
+                if a<0 or b<=a or b>st.frames then e.bcs_review_conflict='Bordi fuori item o invertiti'
+                else
+                    e.start=a; e['end']=b; e.bcs_edited=true
+                    if e.bcs_applied then e.bcs_render_stale=true end
+                end
             end
-        elseif e.approved or e.bcs_applied then
-            if not allow then check(false,'Bordo mancante: usa Usa selezione o Bordi per ripristinarlo') end
-            ctx.incomplete=ctx.incomplete or {}; ctx.incomplete[e.bcs_id]=true
+        elseif pair or e.approved or e.bcs_applied or (st.markers_version==2 and e.decision_source~='user') then
+            e.bcs_review_conflict='Bordo mancante: usa selezione o Bordi'
         end
+        if e.bcs_review_conflict then ctx.incomplete[e.bcs_id]=e.bcs_review_conflict end
     end
 end
 local function context()
@@ -215,7 +235,7 @@ function X.review(mutator)
     local ctx=context()
     H.transaction('revisione respiri',{ctx},function()
         mutator(ctx.state,ctx); short_ids(ctx.state)
-        H.put(ctx.take,H.KEY,ctx.state); write_markers(ctx)
+        write_markers(ctx)
     end)
 end
 local function selected_events(state,indices,fn)
@@ -228,6 +248,7 @@ function X.include(indices,included)
     local ctx=context(); local st=clone(ctx.state); local rendered=false
     selected_events(st,indices,function(e)
         e.approved=included; e.bcs_edited=true; e.decision_source='user'
+        if not included then e.bcs_review_conflict=nil;e.bcs_render_stale=nil end
         if not included and e.bcs_applied then e.bcs_applied=false; rendered=true end
         -- An editorial decision never erases a separate explicit human label.
     end)
@@ -237,6 +258,7 @@ end
 function X.set_mode(indices,mode)
     X.review(function(st) selected_events(st,indices,function(e)
         if e.mode~=mode and not e.bcs_applied then e.bcs_declined=nil;e.bcs_bypassed=nil;e.bcs_repaired=nil end
+        if e.bcs_applied and e.mode~=mode then e.bcs_render_stale=true end
         e.mode=mode; e.bcs_edited=true
     end) end)
 end
@@ -274,9 +296,10 @@ function X.set_bounds(indices,a,b)
     selected_events(st,indices,function(e)
         local first,last=X.view(ctx)
         check(a>=first and b>a and b<=last,'Bordi fuori dall\'item visibile')
-        changed=changed or e.start~=a or e['end']~=b
+        changed=changed or e.start~=a or e['end']~=b or e.bcs_review_conflict~=nil
         if (e.start~=a or e['end']~=b) and not e.bcs_applied then e.bcs_declined=nil;e.bcs_bypassed=nil;e.bcs_repaired=nil end
         e.start=a; e['end']=b; e.bcs_edited=true; applied=applied or e.bcs_applied
+        e.bcs_review_conflict=nil
     end)
     if not changed then return end
     if applied then start_render({ctx},{st},'correzione bordi')
@@ -300,6 +323,7 @@ function X.label(indices,label)
         if label~='editorial_exclusion' then e.manual_operation=false end
         if label=='false_positive' or label=='click_false_positive' or label=='vocal_transient' or label=='editorial_exclusion' then
             e.approved=false; render=render or e.bcs_applied; e.bcs_applied=false
+            e.bcs_review_conflict=nil;e.bcs_render_stale=nil
         else e.approved=true; e.enabled=true; e.manual_operation=false end
     end)
     if render then start_render({ctx},{st},'etichetta '..label)
@@ -372,7 +396,7 @@ local function commit_analysis(entries)
         entry.ctx.state=state_for(entry.snapshot,entry,plan); contexts[#contexts+1]=entry.ctx
     end
     H.transaction('analisi e marcatori',contexts,function()
-        for _,ctx in ipairs(contexts) do H.put(ctx.take,H.KEY,ctx.state); write_markers(ctx) end
+        for _,ctx in ipairs(contexts) do write_markers(ctx) end
     end)
 end
 local function validate_chunk(entry)
@@ -410,7 +434,7 @@ local function install_source(ctx,sourcepath,processed,first,last,rate)
     check(reaper.SetMediaItemTakeInfo_Value(ctx.take,'D_PLAYRATE',rate))
     check(reaper.SetMediaItemInfo_Value(ctx.item,'D_LENGTH',(b-a)/(sr*rate)))
     st.view={first=first,last=last,offset=off,count=b-a}
-    H.put(ctx.take,H.KEY,st); write_markers(ctx)
+    write_markers(ctx)
     reaper.UpdateItemInProject(ctx.item)
 end
 local function commit_render(entries)
@@ -434,10 +458,18 @@ local function commit_render(entries)
     end)
     if declined>0 then X.completion_status=string.format('%d click conservati: previsione incerta. Altri interventi applicati; confronta le alternative in anteprima.',declined) end
 end
+local function validate_render_regions(ctx,st)
+    local first,last=X.view(ctx)
+    for _,e in ipairs(st.plan.events) do if e.bcs_applied then
+        check(not e.bcs_review_conflict,string.format('BC%02d: %s. Rivedi solo questi bordi.',e.bcs_short or 0,e.bcs_review_conflict or ''))
+        if e.bcs_render_stale then check(e.start>=first and e['end']<=last,'Bordi modificati oltre il trim: rivedi l\'intervento interessato') end
+    end end
+end
 start_render=function(contexts,states,label,skip_unchanged)
     local entries={}; local root=X.project_path()
     for i,ctx in ipairs(contexts) do
         local s=H.snapshot(ctx.item); local st=states[i]; local a,b,rate=X.view(ctx)
+        validate_render_regions(ctx,st)
         local plan=clone(st.plan)
         plan.source=absolute(st.prepared_rel); plan.source_relative=''
         plan.preserve_duration=(st.timing or 'compact')=='sync'
@@ -502,6 +534,12 @@ end
 function X.compare(processed)
     check(not X.busy,'Attendi il worker'); X.stop_preview()
     local ctx=context(); check(ctx.state.result,'Nessun intervento applicato')
+    if processed then
+        validate_render_regions(ctx,ctx.state)
+        for _,e in ipairs(ctx.state.plan.events) do if e.bcs_applied and e.bcs_render_stale then
+            start_render({ctx},{clone(ctx.state)},'aggiorna regioni modificate');return
+        end end
+    end
     if ctx.processed==processed and not ctx.residual then return end
     local a,b,rate=X.view(ctx)
     H.transaction(processed and 'ascolta Elaborato' or 'ascolta Originale',{ctx},function()
@@ -512,6 +550,7 @@ end
 function X.difference()
     check(not X.busy and reaper.GetPlayState()==0,'Ferma il trasporto e attendi il worker')
     local ctx=context();check(ctx.state.result,'Applica prima un intervento')
+    validate_render_regions(ctx,ctx.state)
     local root=X.project_path();local folder=H.new_job(root);local st=clone(ctx.state);local plan=clone(st.plan)
     local a,b,rate=X.view(ctx)
     plan.source=absolute(st.prepared_rel);plan.source_relative='';plan.preserve_duration=(st.timing or 'compact')=='sync'
@@ -528,15 +567,29 @@ function X.difference()
         X.status='SOLO RIMOSSO: differenza allineata all originale; Originale/Elaborato per tornare'
     end)
 end
+function X.learning_plan(ctx)
+    X.sync_markers(ctx,true)
+    local st=ctx.state;local plan=clone(st.plan);local events=J.array();local skipped=0
+    plan.source=st.source_path;plan.source_relative='';plan.source_sha256=st.source_sha256
+    for _,e in ipairs(plan.events) do
+        if e.bcs_review_conflict then
+            if e.training_eligible then skipped=skipped+1 end
+        else
+            e.start=e.start+round(st.offset*plan.sample_rate);e['end']=e['end']+round(st.offset*plan.sample_rate)
+            events[#events+1]=e
+        end
+    end
+    plan.events=events
+    return plan,skipped
+end
 function X.export_or_train(train)
     check(not X.busy,'Attendi il worker')
-    local root=X.project_path(); local folder=H.new_job(root); local plans=J.array(); local seen={}
+    local root=X.project_path(); local folder=H.new_job(root); local plans=J.array(); local skipped=0
     local items=train and X.selected_items() or {reaper.GetSelectedMediaItem(0,0)}
     for _,item in ipairs(items) do
         local ctx=X.context(item); local st=ctx and ctx.state
         if st then
-            local plan=clone(st.plan); plan.source=st.source_path; plan.source_relative=''; plan.source_sha256=st.source_sha256
-            for _,e in ipairs(plan.events) do e.start=e.start+round(st.offset*plan.sample_rate); e['end']=e['end']+round(st.offset*plan.sample_rate) end
+            local plan,count=X.learning_plan(ctx);skipped=skipped+count
             local f=folder..'/labels_'..(#plans+1)..'.json'; check(J.write(f,plan)); plans[#plans+1]=f
         end
     end
@@ -550,6 +603,7 @@ function X.export_or_train(train)
     queue({entry},'learning',function()
         if train then X.settings.profile_path=output; X.settings.profile_active=false; X.save_settings() end
         X.status=train and ('Profilo validato: '..output..'. Attivalo con Profilo.') or ('Sessione etichette standalone: '..output)
+        if skipped>0 then X.status=X.status..string.format('; %d esempi con bordi ambigui esclusi dal file, da rivedere nel progetto',skipped) end
     end)
 end
 function X.profile()

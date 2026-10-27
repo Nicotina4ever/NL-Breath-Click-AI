@@ -382,6 +382,8 @@ void EditorWindow::refreshRegionPanel(bool force) {
             region.classification=="mouth_click"?L"Schiocco saliva/labbra":
             region.classification=="speech_overlap"?L"Click sovrapposto alla voce - rivedere":
             region.classification=="low_level_impulse"?L"Impulso debole - da verificare":L"Click selezionato");
+    if(region.classification=="ai_short_review") SetWindowTextW(regionTitle_,L"Respiro breve - da verificare");
+    if(region.classification=="dsp_fragment_review") SetWindowTextW(regionTitle_,L"Respiro frammentato - da verificare");
     const std::string outcome = studio::eventOutcome(studio::eventFromRegion(region),
                                                     hasPreview_ ? &preview_ : nullptr);
     const wchar_t* state = outcome == "repaired" ? L"Click riparato"
@@ -420,6 +422,14 @@ void EditorWindow::refreshRegionPanel(bool force) {
     swprintf(fade, 96, L"Fade: %.1f ms   |   Margine: %.1f ms",
              region.fadeMs, region.safetyMarginMs);
     SetWindowTextW(regionFade_, fade);
+    if (hasPreview_ && (region.editMode==1 || region.editMode==2)) {
+        for (const auto& op:preview_.operations) if (op.event.kind==region.kind &&
+            op.event.startSample==region.startSample && op.event.endSample==region.endSample &&
+            op.event.mode==static_cast<studio::EditMode>(region.editMode)) {
+            swprintf(fade,96,L"Raccordo: %.1f ms (entro la regione)",1000.*op.fadeFrames/sampleRate);
+            SetWindowTextW(regionFade_,fade);break;
+        }
+    }
     if (region.fromDetection && !region.trainingEligible && region.classification == "dsp")
         SetWindowTextW(regionFade_, L"DSP solo: verificare possibile parlato");
     if (region.editMode == 3) SetWindowTextW(regionMode_, L"Intervento: Silenzio (durata invariata)");

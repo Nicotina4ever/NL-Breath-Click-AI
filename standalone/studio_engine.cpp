@@ -14,6 +14,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
+#include <locale>
 #include <sstream>
 #include <fstream>
 #include <set>
@@ -295,6 +296,55 @@ bool sha256File(const std::string& path, std::string& hex, std::string* error) {
 #endif
 }
 
+std::vector<Event> fragmentedBreathReviewProposals(const bc::AnalysisResult& f,
+                                                  const std::vector<float>& ai, float aiThreshold) {
+    std::vector<Event> out;
+    if (f.hopSize<=0 || !std::isfinite(f.sampleRate) || f.sampleRate<=0 || f.totalSamples<=0 ||
+        !std::isfinite(aiThreshold) || aiThreshold<0 || aiThreshold>1 || f.breathScores.empty() || ai.empty() ||
+        f.frameLevelDb.size()!=f.breathScores.size()) return out;
+    struct Run {size_t first,last,count,active;float peak;};
+    std::vector<Run> groups;int64_t start=-1;float peak=0;
+    const float enter=f.settings.breathThreshold,exit=enter*.6f;
+    for (size_t i=0;i<=f.breathScores.size();++i) {
+        const float score=i<f.breathScores.size()?f.breathScores[i]:-1.f;
+        if (start<0) {if(score>=enter){start=static_cast<int64_t>(i);peak=score;}}
+        else if(score>=exit) peak=std::max(peak,score);
+        else {
+            Run r{static_cast<size_t>(start),i-1,1,i-static_cast<size_t>(start),peak};
+            if(!groups.empty() && (r.first-groups.back().last-1)*f.hopSize<=f.sampleRate*.01) {
+                auto& g=groups.back();g.last=r.last;g.count++;g.active+=r.active;g.peak=std::max(g.peak,r.peak);
+            } else groups.push_back(r);
+            start=-1;
+        }
+    }
+    for(const auto& g:groups) {
+        const int64_t a=static_cast<int64_t>(g.first)*f.hopSize;
+        const int64_t b=std::min(f.totalSamples,static_cast<int64_t>(g.last)*f.hopSize+std::max(128,f.settings.fftSize));
+        if(a<f.sampleRate*.03 || b>f.totalSamples-f.sampleRate*.03 ||
+            g.count<2 || g.active*f.hopSize<f.sampleRate*f.settings.minBreathMs/1000. ||
+            b<=a || b-a>f.sampleRate*std::min(400,f.settings.maxBreathMs)/1000.) continue;
+        double sum=0;size_t n=0;std::vector<float> neighbours;
+        for(size_t i=g.first;i<=g.last;++i) if(f.frameLevelDb[i]>-150){sum+=f.frameLevelDb[i];++n;}
+        const size_t radius=static_cast<size_t>(f.sampleRate*.25/f.hopSize);
+        for(size_t i=g.first>radius?g.first-radius:0;i<std::min(f.frameLevelDb.size(),g.last+radius+1);++i)
+            if((i<g.first||i>g.last)&&f.frameLevelDb[i]>-150)neighbours.push_back(f.frameLevelDb[i]);
+        if(!n)continue;
+        if(f.settings.requirePauseForBreath && !neighbours.empty()) {
+            auto mid=neighbours.begin()+neighbours.size()/2;std::nth_element(neighbours.begin(),mid,neighbours.end());
+            if(*mid>sum/n+3+(f.settings.breathSensitivity-.5f)*12)continue;
+        }
+        float aiPeak=0;
+        for(size_t i=static_cast<size_t>(a/f.sampleRate*100);i<std::min(ai.size(),static_cast<size_t>(std::ceil(b/f.sampleRate*100)));++i)
+            aiPeak=std::max(aiPeak,ai[i]);
+        if(aiPeak<=aiThreshold)continue;
+        Event e;e.startSample=a;e.endSample=b;e.score=e.dspScore=g.peak;e.aiMaxProbability=aiPeak;
+        e.source="dsp";e.classification="dsp_fragment_review";
+        e.reason="Frammenti respiratori DSP con evidenza AI: rivedere; nessun trattamento automatico";
+        out.push_back(e);
+    }
+    return out;
+}
+
 bool analyzeFile(const std::string& path, const Settings& settings,
                  Analysis* analysis, std::string* error) {
     if (!analysis) {
@@ -331,6 +381,7 @@ bool analyzeFile(const std::string& path, const Settings& settings,
     analysis->events.clear();
     analysis->excludedEvents.clear();
     analysis->aiInferenceFrames = 0;
+    analysis->aiProbabilities.clear();
 
     const std::vector<float> mono = buffer.toMono();
     const double preFrames = settings.prePadMs * buffer.sampleRate / 1000.0;
@@ -346,6 +397,7 @@ bool analyzeFile(const std::string& path, const Settings& settings,
     const bool clicks = settings.dspSettings ? settings.dspSettings->detectClicks : settings.detectClicks;
     if (!breaths && !clicks) { if (error) *error = "Seleziona Rileva respiri oppure Rileva click"; return false; }
     std::vector<Event> dspEvents, clickEvents;
+    bc::AnalysisResult dspFeatures;
     if ((breaths && (detectorMode == "dsp" || detectorMode == "fusion")) || clicks) {
         DetectorSettings detector;
         if (settings.dspSettings) detector = *settings.dspSettings;
@@ -360,8 +412,9 @@ bool analyzeFile(const std::string& path, const Settings& settings,
 
         detector.detectBreath = breaths && detectorMode != "ai";
         detector.detectClicks = clicks;
+        detector.includeScores = detector.includeScores || (breaths && detectorMode=="fusion");
         OfflineAnalyzer analyzer;
-        const AnalysisResult result = analyzer.analyze(
+        AnalysisResult result = analyzer.analyze(
             mono.data(), mono.size(), static_cast<double>(buffer.sampleRate), detector);
         if (!result.error.empty()) {
             if (error) *error = result.error;
@@ -394,6 +447,7 @@ bool analyzeFile(const std::string& path, const Settings& settings,
             if (event.kind == DetectionKind::Click) clickEvents.push_back(event);
             else dspEvents.push_back(event);
         }
+        if(breaths && detectorMode=="fusion")dspFeatures=std::move(result);
     }
 
     std::vector<Event> aiEvents;
@@ -511,6 +565,26 @@ bool analyzeFile(const std::string& path, const Settings& settings,
             event.reason = detectorMode == "ai" ? "proposta Respiro-en" : "proposta DSP";
         }
     }
+    // Preserve all accepted Fusion events. Short AI runs are separate review
+    // proposals, never a reason to expand or automatically approve an event.
+    for (const auto& shortEvent : shortBreathReviewProposals(aiProbabilities, settings.aiThreshold)) {
+        auto bounds=clampEvent(static_cast<int64_t>(std::llround(shortEvent.startFrame*.01*buffer.sampleRate-preFrames)),
+                               static_cast<int64_t>(std::llround(shortEvent.endFrame*.01*buffer.sampleRate+postFrames)));
+        if (std::any_of(analysis->events.begin(),analysis->events.end(),[&](const Event& e) {
+            return e.kind==DetectionKind::Breath && e.startSample<bounds.second && e.endSample>bounds.first;
+        })) continue;
+        Event e; e.startSample=bounds.first;e.endSample=bounds.second;e.score=e.aiScore=e.aiMaxProbability=shortEvent.score;
+        e.source="ai";e.classification="ai_short_review";
+        e.reason="Respiro AI breve (80–200 ms): rivedere; nessun trattamento automatico";
+        analysis->events.push_back(e);
+    }
+    for(auto e:fragmentedBreathReviewProposals(dspFeatures,aiProbabilities,std::max(settings.aiThreshold,settings.fusionAiFloor))) {
+        auto bounds=clampEvent(static_cast<int64_t>(std::llround(e.startSample-preFrames)),static_cast<int64_t>(std::llround(e.endSample+postFrames)));
+        e.startSample=bounds.first;e.endSample=bounds.second;
+        if(std::none_of(analysis->events.begin(),analysis->events.end(),[&](const Event& old){
+            return old.kind==DetectionKind::Breath && old.startSample<e.endSample && old.endSample>e.startSample;
+        }))analysis->events.push_back(e);
+    }
     analysis->events.insert(analysis->events.end(), clickEvents.begin(), clickEvents.end());
     std::sort(analysis->events.begin(), analysis->events.end(),
               [](const Event& a, const Event& b) { return a.startSample < b.startSample; });
@@ -529,7 +603,26 @@ bool analyzeFile(const std::string& path, const Settings& settings,
                        [](const Event& e) { return e.endSample <= e.startSample; }),
         analysis->events.end());
 
+    if (settings.traceAiProbabilities) analysis->aiProbabilities=std::move(aiProbabilities);
     return true;
+}
+
+std::string renderPlanSignature(const EditPlan& p) {
+    std::ostringstream out;
+    out.imbue(std::locale::classic());
+    out << std::setprecision(17) << std::quoted(p.sourcePath) << ' ' << p.sampleRate << ' ' << p.channels
+        << ' ' << p.preserveDuration << ' ' << p.masterGainDb
+        << ' ' << p.settings.reductionDb << ' ' << p.settings.fadeMs << ' ' << p.settings.crossfadeMs
+        << ' ' << p.fade.inEnabled << ' ' << p.fade.inSeconds << ' ' << static_cast<int>(p.fade.inShape)
+        << ' ' << p.fade.outEnabled << ' ' << p.fade.outSeconds << ' ' << static_cast<int>(p.fade.outShape);
+    for (const auto& e : p.events) {
+        if (!e.enabled || !e.approved) continue;
+        out << '\n' << static_cast<int>(e.kind) << ' ' << e.startSample << ' ' << e.endSample
+            << ' ' << static_cast<int>(e.mode) << ' ' << e.keepFraction << ' ' << e.fadeMs
+            << ' ' << e.safetyMarginMs << ' ' << e.reductionDb.value_or(p.settings.reductionDb)
+            << ' ' << e.repair << ' ' << std::quoted(e.repairMethod) << ' ' << e.manualOperation;
+    }
+    return out.str();
 }
 
 const char* operationOutcome(const EditOperationResult& op) {
@@ -837,6 +930,15 @@ bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
                                             original.sampleRate / 1000.0))
         : 0;
 
+    auto joinAllowance = [&](int64_t leftEnd,int64_t rightStart) {
+        int64_t allowed=0;
+        for (const auto& event:timeEvents) {
+            if (event.startSample<=leftEnd && event.endSample>=rightStart)
+                allowed=std::max(allowed,std::min(leftEnd-event.startSample,event.endSample-rightStart));
+        }
+        return allowed;
+    };
+
     // Overlap-add: si accorciano i due lati di N campioni e si inserisce un
     // crossfade di N campioni. La durata finale cala di N per ogni giunzione;
     // il report espone crossfade_frames e removed_samples, quindi la
@@ -868,6 +970,7 @@ bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
             const int64_t leftLength = left.end - left.start;
             const int64_t rightLength = right.end - right.start;
             const int64_t frames = std::min({requestedCrossfade,
+                                             joinAllowance(left.end,right.start),
                                              std::max<int64_t>(0, leftLength / 2),
                                              std::max<int64_t>(0, rightLength / 2)});
             if (frames <= 1) continue;
@@ -935,7 +1038,7 @@ bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
             ++joinIndex;
         }
         if (i > 0 && !overlapJoin[i - 1] && maxFade > 0) {
-            smoothJoin(result->audio, outStart, maxFade);
+            smoothJoin(result->audio, outStart, std::min(maxFade,joinAllowance(kept[i-1].end,kept[i].start)));
         }
     }
     result->map.editedFrames = outputFrames;
@@ -1050,10 +1153,14 @@ bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
             std::max<int64_t>(0, removal.removeEnd - removal.removeStart) : 0;
         operation.safetyMarginSamples = removal.marginFrames;
         operation.editedStart = result->map.mapOriginal(event.startSample);
-        operation.fadeFrames = static_cast<int64_t>(
-            std::llround(plan.settings.fadeMs * original.sampleRate / 1000.0));
+        operation.fadeFrames = removal.valid ? std::min(maxFade,
+            std::min(removal.removeStart-event.startSample,event.endSample-removal.removeEnd)) : 0;
+        for (const auto& join:crossfades) if (join.leftStart>=event.startSample && join.rightEnd<=event.endSample)
+            operation.fadeFrames=join.frames;
         operation.applied = removal.valid;
         operation.note = removal.note;
+        if (removal.valid && operation.fadeFrames==0 && (maxFade>0 || requestedCrossfade>0))
+            operation.note="Taglio esatto; nessun raccordo esterno ai confini approvati. Per un raccordo conserva margini interni.";
         result->operations.push_back(operation);
         if (removal.valid) ++result->appliedEvents;
         else ++result->rejectedEvents;
@@ -1151,7 +1258,7 @@ bool processFile(const std::string& inputPath,
         return false;
     }
 
-    for (Event& event : analysis.events) event.approved = event.kind != DetectionKind::Click || !clickReviewRequired(event.classification);
+    for (Event& event : analysis.events) event.approved = !detectionReviewRequired(event.kind,event.classification);
     EditPlan processingPlan;processingPlan.sampleRate=original.sampleRate;processingPlan.channels=original.channels;
     processingPlan.settings=settings;processingPlan.events=analysis.events;
     for(auto& event:processingPlan.events)event.fadeMs=settings.fadeMs;
@@ -2194,8 +2301,13 @@ bool writeAnalysisJson(const std::string& path, const Analysis& analysis,
         << "  \"frames\": " << analysis.frames << ",\n"
         << "  \"duration_s\": " << std::setprecision(6) << analysis.durationSeconds << ",\n"
         << "  \"detector\": \"" << jsonEscape(analysis.detector) << "\",\n"
-        << "  \"ai_inference_frames\": " << analysis.aiInferenceFrames << ",\n"
-        << "  \"events\": [\n";
+        << "  \"ai_inference_frames\": " << analysis.aiInferenceFrames << ",\n";
+    if (!analysis.aiProbabilities.empty()) {
+        out << "  \"ai_probability_hop_s\": 0.01,\n  \"ai_probabilities\": [" << std::setprecision(9);
+        for (size_t i=0;i<analysis.aiProbabilities.size();++i) out << (i?",":"") << analysis.aiProbabilities[i];
+        out << "],\n";
+    }
+    out << "  \"events\": [\n";
     for (size_t i = 0; i < analysis.events.size(); ++i) {
         const Event& e = analysis.events[i];
         out << "    {\"start_s\": " << std::setprecision(6)

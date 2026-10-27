@@ -69,6 +69,15 @@ esclusioni. **Invio** conferma un dialogo; **Esc** lo annulla.
 Se due tagli sono incompatibili, correggi o ripristina uno degli interventi
 segnalati prima di esportare.
 
+Nella RC3 locale i raccordi di Taglia e Dimezza restano dentro la regione
+approvata. Per sfumare un taglio, lascia spazio ai due lati usando il margine
+interno; senza spazio il taglio resta esatto e il raccordo indicato e' 0 ms.
+Il programma non prende campioni dalla parola vicina per creare una sfumatura.
+Le nuove proposte di respiro breve o frammentato richiedono revisione e non
+vengono attenuate automaticamente. Prima dell'ascolto elaborato viene sempre
+ricontrollato il piano corrente, anche dopo modifiche senza aggiornamento
+esplicito dell'anteprima.
+
 ## Ascolto e navigazione
 
 Usa **Originale** e **Elaborato** per confrontare il risultato. Dopo una

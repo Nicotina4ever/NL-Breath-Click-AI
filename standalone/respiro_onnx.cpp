@@ -469,5 +469,26 @@ bool respiroEnDetect(const std::vector<float>& mono, int sampleRate,
     return true;
 }
 
+std::vector<AiEvent> shortBreathReviewProposals(const std::vector<float>& probabilities, float threshold) {
+    std::vector<AiEvent> out;
+    if (!std::isfinite(threshold) || threshold<0 || threshold>1) return out;
+    int64_t start=-1;
+    float peak=0;
+    for (size_t i=0;i<=probabilities.size();++i) {
+        if (i<probabilities.size() && probabilities[i]>threshold) {
+            if (start<0) { start=static_cast<int64_t>(i); peak=0; }
+            peak=std::max(peak,probabilities[i]);
+        } else if (start>=0) {
+            const auto length=static_cast<int64_t>(i)-start;
+            // A short run touching the model's padded recording boundary has
+            // incomplete context (including clipped consonant attacks).
+            if (start>=3 && i+3<=probabilities.size() && length>=8 && length<=20 &&
+                peak>=std::max(.2f,threshold)) out.push_back({start,static_cast<int64_t>(i),peak});
+            start=-1;
+        }
+    }
+    return out;
+}
+
 } // namespace studio
 } // namespace bc

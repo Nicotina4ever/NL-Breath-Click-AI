@@ -64,6 +64,7 @@ void usage() {
         "  --detector dsp|ai|fusion  rilevatore (default dsp)\n"
         "  --model <file.onnx>  modello Respiro-en (default accanto all'eseguibile)\n"
         "  --ai-threshold <0..1> soglia Respiro-en (default 0.064)\n"
+        "  --trace-ai-probabilities  include la trace AI nel JSON di analyze\n"
         "  --out <file.json>     piano in uscita per il comando plan\n"
         "  --plan <file.json>    piano da applicare per il comando edit\n"
         "  --mode <modo>         attenuate, cut o halve\n"
@@ -94,6 +95,7 @@ bc::studio::Settings parseSettings(int argc, char** argv, std::string& outDir,
         };
         std::string value;
         if (arg == "--breaths" && next(value)) settings.detectBreath = value == "1";
+        else if (arg == "--trace-ai-probabilities") settings.traceAiProbabilities = true;
         else if (arg == "--clicks" && next(value)) settings.detectClicks = value == "1";
         else if (arg == "--click-sensitivity" && next(value)) { double d=0; if(parseDouble(value,d)) settings.clickSensitivity=static_cast<float>(d); }
         else if (arg == "--click-threshold" && next(value)) { double d=0; if(parseDouble(value,d)) settings.clickThreshold=static_cast<float>(d); }
