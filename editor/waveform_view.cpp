@@ -270,6 +270,14 @@ void WaveformView::zoomToSelection() {
     if (onViewChanged) onViewChanged();
 }
 
+void WaveformView::zoomToRange(int64_t start, int64_t end) {
+    if (!document_ || !document_->isLoaded() || width_ <= 0 || end <= start) return;
+    framesPerPixel_ = std::max(.01, static_cast<double>(end - start) / width_);
+    firstFrame_ = start;
+    clampView(); invalidate();
+    if (onViewChanged) onViewChanged();
+}
+
 void WaveformView::zoomAround(double factor, int64_t anchorFrame) {
     const double before = framesPerPixel_;
     framesPerPixel_ = std::max(0.01, std::min(before * factor, 100000.0));
@@ -397,7 +405,7 @@ void WaveformView::ensureBackBuffer(int width, int height) {
 
 void WaveformView::drawRuler(HDC dc, const RECT& client) {
     RECT ruler = {0, 0, client.right, kRulerHeight};
-    HBRUSH background = CreateSolidBrush(RGB(20, 23, 28));
+    HBRUSH background = CreateSolidBrush(theme::kRulerBackground);
     FillRect(dc, &ruler, background);
     DeleteObject(background);
 
@@ -636,17 +644,17 @@ void WaveformView::drawRegions(HDC dc, const RECT& area, bool backgroundOnly) {
         COLORREF fillColor = isBreath ? EditorColors::kBreathSoft : EditorColors::kClickSoft;
         COLORREF edgeColor = isBreath ? EditorColors::kBreath : EditorColors::kClick;
         if (region.kind==DetectionKind::Click && region.classification=="mouth_click") {
-            fillColor=RGB(78,35,77);edgeColor=RGB(220,115,220);
+            fillColor=theme::kMouthClickSoft;edgeColor=theme::kMouthClick;
         }
         if (region.manualOperation) {
-            fillColor = RGB(28, 70, 82); edgeColor = RGB(90, 210, 220);
+            fillColor = theme::kManualSoft; edgeColor = theme::kManual;
         }
         if (region.applied && isIncluded) {
-            fillColor = RGB(38, 86, 56);
-            edgeColor = RGB(86, 196, 112);
+            fillColor = theme::kAppliedSoft;
+            edgeColor = theme::kApplied;
         } else if (!isIncluded) {
-            fillColor = RGB(58, 62, 70);
-            edgeColor = RGB(150, 156, 168);
+            fillColor = theme::kExcludedSoft;
+            edgeColor = theme::kExcluded;
         }
         if (selected) {
             fillColor = multi ? EditorColors::kSelectionMulti : EditorColors::kSelectionSingle;
@@ -679,7 +687,7 @@ void WaveformView::drawRegions(HDC dc, const RECT& area, bool backgroundOnly) {
         if (selected) {
             // Cornice esterna luminosa (2 px) e maniglie: distinguibile anche
             // senza colore e su monitor a DPI alto.
-            HPEN outerPen = CreatePen(PS_SOLID, 2, RGB(250, 253, 255));
+            HPEN outerPen = CreatePen(PS_SOLID, 2, theme::kSelectionHandle);
             HPEN oldPen = static_cast<HPEN>(SelectObject(dc, outerPen));
             HBRUSH hollow = static_cast<HBRUSH>(GetStockObject(NULL_BRUSH));
             HBRUSH oldBrush = static_cast<HBRUSH>(SelectObject(dc, hollow));
@@ -705,7 +713,7 @@ void WaveformView::drawRegions(HDC dc, const RECT& area, bool backgroundOnly) {
             FillRect(dc, &rightHandleBottom, handleBrush);
             DeleteObject(handleBrush);
             SetBkMode(dc, TRANSPARENT);
-            SetTextColor(dc, RGB(10, 16, 22));
+            SetTextColor(dc, theme::kSelectionHandleText);
             SelectObject(dc, tinyFont_);
             const wchar_t* handleMark = multi ? L"+" : L"↔";
             TextOutW(dc, left + 3, area.top + 7, handleMark, 1);
@@ -796,6 +804,9 @@ bool WaveformView::regionVisible(int index) const {
         case 7: return r.kind==DetectionKind::Click && r.classification=="digital_click";
         case 8: return r.kind==DetectionKind::Click && (r.classification=="saliva_click" || r.classification=="mouth_click");
         case 9: return r.learningLabel=="false_positive" || r.learningLabel=="click_false_positive";
+        case 10: return r.fromDetection && r.enabled && !r.approved && r.decisionSource!="user";
+        case 11: return r.kind==DetectionKind::Click && r.classification!="speech_overlap" && r.classification!="vocal_transient";
+        case 12: return !r.repairFeedback.empty();
         case 6: return r.fromDetection && !r.trainingEligible &&
             (r.classification == "dsp" || r.score < .5f || detectionReviewRequired(r.kind,r.classification));
         default: return true;
@@ -803,7 +814,7 @@ bool WaveformView::regionVisible(int index) const {
 }
 
 void WaveformView::setRegionFilter(int filter) {
-    regionFilter_ = std::clamp(filter, 0, 9);
+    regionFilter_ = std::clamp(filter, 0, 12);
     clearRegionSelection(); invalidate();
     if (onRegionSelected) onRegionSelected(-1);
 }

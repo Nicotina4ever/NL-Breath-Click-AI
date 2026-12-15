@@ -28,6 +28,7 @@
 #include <windows.h>
 #endif
 
+#include "theme.h"
 #include "core/edit/audio_document.h"
 
 namespace bc {
@@ -82,6 +83,7 @@ public:
     // --- navigazione -------------------------------------------------------
     void zoomToFit();
     void zoomToSelection();
+    void zoomToRange(int64_t start, int64_t end);
     void zoomAround(double factor, int64_t anchorFrame);
     void scrollByPixels(int pixels);
     void ensureFrameVisible(int64_t frame);
@@ -207,28 +209,30 @@ private:
     static constexpr int kRulerHeight = 24;
 };
 
-// Colori condivisi con la finestra principale.
+// Colori condivisi con la finestra principale. La palette unica vive in
+// theme.h; EditorColors resta l'alias storico usato dal disegno della forma
+// d'onda, cosi' i punti d'uso non cambiano nome.
 namespace EditorColors {
-constexpr COLORREF kBackground = RGB(26, 30, 36);
-constexpr COLORREF kLaneBackground = RGB(32, 37, 44);
-constexpr COLORREF kGrid = RGB(48, 54, 63);
-constexpr COLORREF kWaveform = RGB(120, 200, 235);
-constexpr COLORREF kWaveformSoft = RGB(58, 100, 122);
-constexpr COLORREF kBreath = RGB(240, 176, 62);
-constexpr COLORREF kBreathSoft = RGB(120, 90, 40);
-constexpr COLORREF kClick = RGB(238, 88, 88);
-constexpr COLORREF kClickSoft = RGB(120, 52, 52);
-constexpr COLORREF kSelection = RGB(52, 92, 140);
-constexpr COLORREF kSelectionSingle = RGB(20, 88, 148);
-constexpr COLORREF kSelectionSingleSoft = RGB(14, 54, 92);
-constexpr COLORREF kSelectionEdge = RGB(110, 220, 255);
-constexpr COLORREF kSelectionMulti = RGB(76, 54, 132);
-constexpr COLORREF kSelectionMultiEdge = RGB(204, 168, 255);
-constexpr COLORREF kSelectionHandle = RGB(245, 250, 255);
-constexpr COLORREF kPlayhead = RGB(255, 240, 150);
-constexpr COLORREF kGainCurve = RGB(150, 240, 170);
-constexpr COLORREF kText = RGB(214, 220, 228);
-constexpr COLORREF kTextDim = RGB(140, 148, 160);
+constexpr COLORREF kBackground        = theme::kBackground;
+constexpr COLORREF kLaneBackground    = theme::kLaneBackground;
+constexpr COLORREF kGrid              = theme::kGrid;
+constexpr COLORREF kWaveform          = theme::kWaveform;
+constexpr COLORREF kWaveformSoft      = theme::kWaveformSoft;
+constexpr COLORREF kBreath            = theme::kBreath;
+constexpr COLORREF kBreathSoft        = theme::kBreathSoft;
+constexpr COLORREF kClick             = theme::kClick;
+constexpr COLORREF kClickSoft         = theme::kClickSoft;
+constexpr COLORREF kSelection         = theme::kSelection;
+constexpr COLORREF kSelectionSingle   = theme::kSelectionSingle;
+constexpr COLORREF kSelectionSingleSoft = theme::kSelectionSingleSoft;
+constexpr COLORREF kSelectionEdge     = theme::kSelectionEdge;
+constexpr COLORREF kSelectionMulti    = theme::kSelectionMulti;
+constexpr COLORREF kSelectionMultiEdge = theme::kSelectionMultiEdge;
+constexpr COLORREF kSelectionHandle   = theme::kSelectionHandle;
+constexpr COLORREF kPlayhead          = theme::kPlayhead;
+constexpr COLORREF kGainCurve         = theme::kGainCurve;
+constexpr COLORREF kText              = theme::kText;
+constexpr COLORREF kTextDim           = theme::kTextDim;
 } // namespace EditorColors
 
 } // namespace bc

@@ -28,6 +28,7 @@
 #include "studio_session.h"
 #include "respiro_onnx.h"
 #include "core/util/atomic_file.h"
+#include "theme.h"
 
 #pragma comment(lib, "comctl32.lib")
 #pragma comment(lib, "comdlg32.lib")
@@ -751,6 +752,36 @@ HMENU buildMenu(const MenuEntry* entries, size_t count) {
     return menu;
 }
 
+// Costruisce il menu "Regione" con i suoi sottogruppi. Le voci MF_POPUP
+// segnaposto in regionEntries vengono sostituite dal sottomenu vero.
+HMENU buildRegionMenu(const MenuEntry* regionEntries, size_t regionCount,
+                      const MenuEntry* selectEntries, size_t selectCount,
+                      const MenuEntry* modeEntries, size_t modeCount,
+                      const MenuEntry* globalEntries, size_t globalCount,
+                      const MenuEntry* repairEntries, size_t repairCount,
+                      const MenuEntry* adjustEntries, size_t adjustCount) {
+    HMENU menu = CreatePopupMenu();
+    HMENU submenus[] = {
+        buildMenu(selectEntries, selectCount),
+        buildMenu(modeEntries, modeCount),
+        buildMenu(globalEntries, globalCount),
+        buildMenu(repairEntries, repairCount),
+        buildMenu(adjustEntries, adjustCount)};
+    int sub = 0;
+    for (size_t i = 0; i < regionCount; ++i) {
+        if (regionEntries[i].flags == MF_POPUP) {
+            AppendMenuW(menu, MF_POPUP,
+                        reinterpret_cast<UINT_PTR>(submenus[sub]),
+                        regionEntries[i].text);
+            ++sub;
+        } else {
+            AppendMenuW(menu, regionEntries[i].flags, regionEntries[i].id,
+                        regionEntries[i].text);
+        }
+    }
+    return menu;
+}
+
 } // namespace
 
 namespace bc {
@@ -801,7 +832,7 @@ bool EditorWindow::create(HINSTANCE instance) {
     controls.dwICC = ICC_BAR_CLASSES | ICC_STANDARD_CLASSES | ICC_LISTVIEW_CLASSES;
     InitCommonControlsEx(&controls);
 
-    backgroundBrush_ = CreateSolidBrush(RGB(34, 38, 44));
+    backgroundBrush_ = CreateSolidBrush(theme::kWindowBackground);
     uiFont_ = CreateFontW(-13, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                           OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
                           DEFAULT_PITCH, L"Segoe UI");
@@ -1047,51 +1078,57 @@ void EditorWindow::createMenus() {
         {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kStudioAttenuationSettings, L"Attenuazione e fade..."}};
 
-    const MenuEntry regionEntries[] = {
-        {MF_STRING, EditorCommand::kRegionsInTimeSelection, L"Seleziona eventi nell'intervallo temporale"},
-        {MF_STRING, EditorCommand::kClicksDisable, L"Escludi tutti i click"},
-        {MF_STRING, EditorCommand::kClicksEnable, L"Reincludi tutti i click"},
-        {MF_STRING, EditorCommand::kRegionAddAtSelection, L"Aggiungi regione sulla selezione"},
+    // Menu "Regione" riorganizzato in sottogruppi chiari. Le voci di
+    // apprendimento (falso positivo, mancato) vivono solo nel menu
+    // "Apprendimento": ripeterle qui era ridondante. I preset di percentuale
+    // e margine sono raggruppati, non sparsi.
+    const MenuEntry regionSelectEntries[] = {
         {MF_STRING, EditorCommand::kRegionConfirm, L"Includi evento"},
         {MF_STRING, EditorCommand::kRegionReject, L"Escludi evento (resta nel progetto)"},
         {MF_STRING, EditorCommand::kRegionAudition, L"Ascolta l'evento selezionato"},
+        {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kRegionNext, L"Evento successivo"},
         {MF_STRING, EditorCommand::kRegionPrevious, L"Evento precedente"},
         {MF_STRING, EditorCommand::kRegionSelectAll, L"Seleziona tutti gli eventi"},
         {MF_STRING, EditorCommand::kRegionClearSelection, L"Deseleziona eventi"},
+        {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kRegionApproveAll, L"Includi tutti gli eventi"},
         {MF_STRING, EditorCommand::kRegionRejectAll, L"Escludi tutti gli eventi"},
+        {MF_STRING, EditorCommand::kRegionsInTimeSelection, L"Seleziona eventi nell'intervallo temporale"},
+        {MF_STRING, EditorCommand::kRegionAddAtSelection, L"Aggiungi regione sulla selezione"},
+        {MF_STRING, EditorCommand::kClicksDisable, L"Escludi tutti i click"},
+        {MF_STRING, EditorCommand::kClicksEnable, L"Reincludi tutti i click"}};
+
+    const MenuEntry regionModeEntries[] = {
+        {MF_STRING, EditorCommand::kRegionModeAttenuate, L"Attenua"},
+        {MF_STRING, EditorCommand::kRegionModeCut, L"Taglia"},
+        {MF_STRING, EditorCommand::kRegionModeHalve, L"Dimezza"},
         {MF_SEPARATOR, 0, nullptr},
-        {MF_STRING, EditorCommand::kRegionModeAttenuate, L"Modalita': Attenua"},
-        {MF_STRING, EditorCommand::kRegionModeCut, L"Modalita': Taglia"},
-        {MF_STRING, EditorCommand::kRegionModeHalve, L"Modalita': Dimezza"},
-        {MF_SEPARATOR, 0, nullptr},
-        {MF_STRING, EditorCommand::kRegionGlobalAttenuate, L"Modalita' globale: Attenua tutti gli inclusi"},
-        {MF_STRING, EditorCommand::kRegionGlobalCut, L"Modalita' globale: Taglia tutti gli inclusi"},
-        {MF_STRING, EditorCommand::kRegionGlobalHalve, L"Modalita' globale: Dimezza tutti gli inclusi"},
         {MF_STRING, EditorCommand::kRegionKeepFraction, L"Percentuale conservata (Dimezza)..."},
-        {MF_STRING, EditorCommand::kRegionKeep25, L"Dimezza: conserva 25%"},
-        {MF_STRING, EditorCommand::kRegionKeep50, L"Dimezza: conserva 50%"},
-        {MF_STRING, EditorCommand::kRegionKeep75, L"Dimezza: conserva 75%"},
+        {MF_STRING, EditorCommand::kRegionKeep25, L"Conserva 25%"},
+        {MF_STRING, EditorCommand::kRegionKeep50, L"Conserva 50%"},
+        {MF_STRING, EditorCommand::kRegionKeep75, L"Conserva 75%"},
+        {MF_SEPARATOR, 0, nullptr},
         {MF_STRING, EditorCommand::kRegionMargin0, L"Margine sicurezza: 0 ms"},
         {MF_STRING, EditorCommand::kRegionMargin10, L"Margine sicurezza: 10 ms"},
-        {MF_STRING, EditorCommand::kRegionMargin20, L"Margine sicurezza: 20 ms"},
-        {MF_SEPARATOR, 0, nullptr},
-        {MF_STRING, EditorCommand::kRegionDelete, L"Elimina definitivamente la regione"},
-        {MF_STRING, EditorCommand::kRegionToggleEnabled, L"Includi / escludi regione"},
-        {MF_SEPARATOR, 0, nullptr},
-        {MF_STRING, EditorCommand::kRegionSetBreath, L"Tipo: respiro"},
-        {MF_STRING, EditorCommand::kRegionSetClick, L"Tipo: click"},
+        {MF_STRING, EditorCommand::kRegionMargin20, L"Margine sicurezza: 20 ms"}};
+
+    const MenuEntry regionGlobalEntries[] = {
+        {MF_STRING, EditorCommand::kRegionGlobalAttenuate, L"Attenua tutti gli inclusi"},
+        {MF_STRING, EditorCommand::kRegionGlobalCut, L"Taglia tutti gli inclusi"},
+        {MF_STRING, EditorCommand::kRegionGlobalHalve, L"Dimezza tutti gli inclusi"}};
+
+    const MenuEntry regionRepairEntries[] = {
         {MF_STRING, EditorCommand::kRegionRepairToggle, L"Ripara click / attenua"},
-        {MF_STRING, EditorCommand::kClickRepairAuto, L"De-click: automatico"},
-        {MF_STRING, EditorCommand::kClickRepairLinear, L"De-click: interpolazione lineare"},
-        {MF_STRING, EditorCommand::kClickRepairPredictive, L"De-click: ricostruzione predittiva"},
-        {MF_STRING, EditorCommand::kClickRepairNone, L"De-click: nessuna riparazione"},
-        {MF_STRING, EditorCommand::kLearningFalsePositive, L"Falso positivo (respiro)"},
-        {MF_STRING, EditorCommand::kLearningClickFalsePositive, L"Falso positivo (click)"},
-        {MF_STRING, EditorCommand::kRepairUnsatisfactory, L"Riparazione insoddisfacente"},
-        {MF_STRING, EditorCommand::kRepairFeedbackClear, L"Cancella giudizio sulla riparazione"},
+        {MF_STRING, EditorCommand::kClickRepairAuto, L"Automatico"},
+        {MF_STRING, EditorCommand::kClickRepairLinear, L"Interpolazione lineare"},
+        {MF_STRING, EditorCommand::kClickRepairPredictive, L"Ricostruzione predittiva"},
+        {MF_STRING, EditorCommand::kClickRepairNone, L"Nessuna riparazione"},
         {MF_SEPARATOR, 0, nullptr},
+        {MF_STRING, EditorCommand::kRepairUnsatisfactory, L"Riparazione insoddisfacente"},
+        {MF_STRING, EditorCommand::kRepairFeedbackClear, L"Cancella giudizio sulla riparazione"}};
+
+    const MenuEntry regionAdjustEntries[] = {
         {MF_STRING, EditorCommand::kRegionGainDown, L"Attenua di piu' (3 dB)"},
         {MF_STRING, EditorCommand::kRegionGainUp, L"Attenua di meno (3 dB)"},
         {MF_STRING, EditorCommand::kRegionGainReset, L"Riporta a -18 dB"},
@@ -1099,6 +1136,18 @@ void EditorWindow::createMenus() {
         {MF_STRING, EditorCommand::kRegionShortenHalf, L"Dimezza i fiati (taglia e richiudi)"},
         {MF_STRING, EditorCommand::kRegionShortenThird, L"Riduci i fiati a un terzo"},
         {MF_STRING, EditorCommand::kRegionShortenQuarter, L"Riduci i fiati a un quarto"}};
+
+    const MenuEntry regionEntries[] = {
+        {MF_STRING, EditorCommand::kRegionSetBreath, L"Tipo: respiro"},
+        {MF_STRING, EditorCommand::kRegionSetClick, L"Tipo: click"},
+        {MF_STRING, EditorCommand::kRegionDelete, L"Elimina definitivamente la regione"},
+        {MF_STRING, EditorCommand::kRegionToggleEnabled, L"Includi / escludi regione"},
+        {MF_SEPARATOR, 0, nullptr},
+        {MF_POPUP, 0, L"Selezione eventi"},
+        {MF_POPUP, 0, L"Modalita' di intervento"},
+        {MF_POPUP, 0, L"Applica a tutti gli inclusi"},
+        {MF_POPUP, 0, L"Riparazione click"},
+        {MF_POPUP, 0, L"Regola gain e durata"}};
 
     const MenuEntry viewEntries[] = {
         {MF_STRING, EditorCommand::kViewZoomIn, L"Ingrandisci\t+"},
@@ -1186,8 +1235,13 @@ void EditorWindow::createMenus() {
                                                      std::size(detectEntries))),
                 L"Rilevamento");
     AppendMenuW(mainMenu_, MF_POPUP,
-                reinterpret_cast<UINT_PTR>(buildMenu(regionEntries,
-                                                     std::size(regionEntries))),
+                reinterpret_cast<UINT_PTR>(buildRegionMenu(
+                    regionEntries, std::size(regionEntries),
+                    regionSelectEntries, std::size(regionSelectEntries),
+                    regionModeEntries, std::size(regionModeEntries),
+                    regionGlobalEntries, std::size(regionGlobalEntries),
+                    regionRepairEntries, std::size(regionRepairEntries),
+                    regionAdjustEntries, std::size(regionAdjustEntries))),
                 L"Regione");
     AppendMenuW(mainMenu_, MF_POPUP,
                 reinterpret_cast<UINT_PTR>(buildMenu(learningEntries,
@@ -1210,7 +1264,13 @@ void EditorWindow::createMenus() {
     // destro sulla forma d'onda. Si costruisce una volta sola e si riusa:
     // le voci sono identiche, e duplicarle significherebbe doverle
     // aggiornare in due posti.
-    regionMenu_ = buildMenu(regionEntries, std::size(regionEntries));
+    regionMenu_ = buildRegionMenu(
+        regionEntries, std::size(regionEntries),
+        regionSelectEntries, std::size(regionSelectEntries),
+        regionModeEntries, std::size(regionModeEntries),
+        regionGlobalEntries, std::size(regionGlobalEntries),
+        regionRepairEntries, std::size(regionRepairEntries),
+        regionAdjustEntries, std::size(regionAdjustEntries));
 
     // Il menu delle tracce si riempie a runtime: il numero di voci dipende da
     // quanti file sono aperti, quindi non puo' stare in un array statico.
@@ -1386,6 +1446,8 @@ LRESULT EditorWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
             return index<document_.regions().size()?static_cast<LRESULT>(document_.regions()[index].kind):-1;
         }
         case WM_APP + 324: return static_cast<LRESULT>(std::llround(player_.sampleAt(static_cast<int64_t>(wParam)) * 1000000.));
+        case WM_APP + 326: return player_.isPlaying() ? 1 : 0;
+        case WM_APP + 327: return static_cast<LRESULT>(player_.position());
         default: break;
     }
     // The progress window pumps messages while the worker owns an immutable
@@ -1481,16 +1543,38 @@ LRESULT EditorWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
             }
             return 0;
 
+        case WM_VSCROLL:
+            if (reinterpret_cast<HWND>(lParam) == regionPanel_) {
+                scrollRegionPanel(LOWORD(wParam), HIWORD(wParam)); return 0;
+            }
+            break;
+        case WM_MOUSEWHEEL:
+            if (reinterpret_cast<HWND>(lParam) == regionPanel_) {
+                scrollRegionPanel(SB_THUMBPOSITION, regionPanelScroll_ - GET_WHEEL_DELTA_WPARAM(wParam) / 3);
+                return 0;
+            }
+            break;
         case WM_TIMER:
             if (wParam == kTimerPlayhead) {
+                const int playbackError = player_.takePlaybackError();
+                if (playbackError) {
+                    regionAudition_ = false;
+                    setStatusMessage("Riproduzione interrotta dall'uscita audio (codice " +
+                        std::to_string(playbackError) + "). Il lavoro e' conservato.");
+                    updateCommandState();
+                }
                 if (player_.isPlaying()) {
                     const int64_t position = playerPositionInDocument();
                     view_.setPlayhead(position);
-                    if (followPlayhead_) {
+                    if (followPlayhead_ && !regionAudition_) {
                         followAutoScroll_ = true;
                         view_.ensureFrameVisible(position);
                         followAutoScroll_ = false;
                     }
+                } else if (regionAudition_) {
+                    view_.setPlayhead(playerPositionInDocument());
+                    regionAudition_ = false;
+                    updateCommandState();
                 }
                 return 0;
             }
@@ -1648,7 +1732,8 @@ void EditorWindow::updateStatusBar() {
         if (applicati > 0) {
             testo += "  |  applicati: " + std::to_string(applicati);
         }
-        if (engineApplied_ >= 0) testo += "  |  motore applicati: " + std::to_string(engineApplied_) + ", rifiutati: " + std::to_string(engineRejected_);
+        if (engineApplied_ >= 0) testo += "  |  applicati: " + std::to_string(engineApplied_) +
+            ", intatti per sicurezza: " + std::to_string(engineDeclined_) + ", non validi: " + std::to_string(engineRejected_);
         const int index = view_.selectedRegion();
         if (index >= 0 && index < static_cast<int>(document_.regions().size())) {
             const EditRegion& regione = document_.regions()[static_cast<size_t>(index)];
@@ -1704,8 +1789,12 @@ void EditorWindow::refreshDeviceStatus() {
 }
 
 void EditorWindow::markDocumentChanged(bool rebuildPeaks) {
-    engineApplied_ = engineRejected_ = -1;
-    if (playerUsesPreview_) { player_.stop(); playerUsesPreview_ = false; }
+    engineApplied_ = engineRejected_ = engineDeclined_ = -1;
+    if (playerUsesPreview_) {
+        view_.setPlayhead(playerPositionInDocument());
+        player_.stop(); playerUsesPreview_ = false; regionAudition_ = false;
+    }
+    if (rebuildPeaks) regionAudition_ = false;
     hasPreview_ = false;
     documentDirty_ = true;
     projectDirty_ = true;
@@ -1820,6 +1909,7 @@ void EditorWindow::updateCommandState() {
     abilita(EditorCommand::kEditCut, selezione);
     abilita(EditorCommand::kEditSilenceSelection, selezione);
     abilita(EditorCommand::kEditCropToSelection, selezione);
+    abilita(EditorCommand::kEditInsertSilence, caricato && !studioMode_);
 
     const int regione = view_.selectedRegion();
     const bool c_e_regione = caricato && regione >= 0 &&
@@ -1896,6 +1986,29 @@ void EditorWindow::onCommand(int commandId) {
         case EditorCommand::kRegionFilter:
             view_.setRegionFilter(static_cast<int>(SendMessageW(regionFilter_, CB_GETCURSEL, 0, 0)));
             break;
+        case EditorCommand::kAuditionProcessed: commandAuditionRegion(1); break;
+        case EditorCommand::kAuditionRemoved: commandAuditionRegion(2); break;
+        case EditorCommand::kReviewReport: {
+            const int selected = view_.selectedRegion();
+            const bool click = selected >= 0 && selected < static_cast<int>(document_.regions().size()) &&
+                document_.regions()[selected].kind == DetectionKind::Click;
+            HMENU menu = CreatePopupMenu();
+            AppendMenuW(menu, MF_STRING, EditorCommand::kReportMissedBreath, L"Respiro non rilevato (selezione temporale)");
+            AppendMenuW(menu, MF_STRING, EditorCommand::kReportMissedClick, L"Click non rilevato (selezione temporale)");
+            AppendMenuW(menu, selected < 0 ? MF_GRAYED : MF_STRING,
+                click ? EditorCommand::kLearningClickConfirmed : EditorCommand::kLearningConfirmBreath,
+                click ? L"Conferma click selezionato" : L"Conferma respiro selezionato");
+            AppendMenuW(menu, selected < 0 ? MF_GRAYED : MF_STRING,
+                click ? EditorCommand::kLearningClickFalsePositive : EditorCommand::kLearningFalsePositive,
+                L"Falso positivo selezionato");
+            AppendMenuW(menu, selected < 0 ? MF_GRAYED : MF_STRING, EditorCommand::kRepairUnsatisfactory, L"Riparazione insoddisfacente");
+            AppendMenuW(menu, selected < 0 ? MF_GRAYED : MF_STRING, EditorCommand::kRepairFeedbackClear, L"Cancella giudizio sulla riparazione");
+            RECT button{}; GetWindowRect(GetDlgItem(regionPanel_, EditorCommand::kReviewReport), &button);
+            const int command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, button.left, button.bottom, 0, window_, nullptr);
+            DestroyMenu(menu);
+            if (command) onCommand(command);
+            break;
+        }
         // --- file ---------------------------------------------------------
         case EditorCommand::kFileOpen: commandOpen(); break;
         case EditorCommand::kFileOpenInTrack: addTrackAndLoad(askOpenPath()); break;
@@ -2057,7 +2170,7 @@ void EditorWindow::onCommand(int commandId) {
             commandStop();if(!ensurePlayerOpen())break;
             auto samples=std::make_shared<std::vector<float>>(std::move(residual.samples));
             player_.setAudio(samples,document_.frameCount());playerUsesPreview_=false;abOriginal_=true;
-            player_.play(view_.hasSelection()?view_.selectionStart():view_.playhead());
+            player_.play(view_.hasSelection()?view_.selectionStart():view_.playhead(), view_.hasSelection()?view_.selectionEnd():-1);
             setStatusMessage("SOLO RIMOSSO: differenza allineata ai campioni originali");break;
         }
         case EditorCommand::kStudioPreview: commandPreview(); break;
@@ -2462,8 +2575,9 @@ void EditorWindow::rebuildTrackMenu() {
 }
 
 void EditorWindow::refreshActiveTrack() {
+    regionAudition_ = false;
     hasPreview_ = false;
-    engineApplied_ = engineRejected_ = -1;
+    engineApplied_ = engineRejected_ = engineDeclined_ = -1;
     if (!document_.isLoaded()) {
         view_.clearSelection();
         updateTitle();
@@ -2855,9 +2969,9 @@ bool EditorWindow::buildEditPlan(studio::EditPlan* plan, std::string* error) {
     plan->events.clear();
     plan->markers.clear();
     for (const EditRegion& region : document_.regions()) {
-        // L'inclusione e' il flag di piano; non richiede una conferma
-        // individuale. Un evento escluso resta nel documento ma non entra qui.
-        if (!region.enabled || !region.approved) continue;
+        // Carry the whole review into exported plans/reports and other hosts.
+        // The engine applies only enabled+approved events; dropping the others
+        // here would discard false positives, pending clicks and their feedback.
         studio::Event event = studio::eventFromRegion(region);
         plan->events.push_back(event);
     }
@@ -3000,35 +3114,58 @@ void EditorWindow::commandRegionMarginPreset(double marginMs) {
     markDocumentChanged(false);
 }
 
-void EditorWindow::commandAuditionRegion() {
+void EditorWindow::commandAuditionRegion(int signal) {
     const int index = view_.selectedRegion();
     if (index < 0 || index >= static_cast<int>(document_.regions().size())) {
-        setStatusMessage("selezionare un respiro");
+        setStatusMessage("selezionare un evento");
         return;
     }
     const EditRegion& region = document_.regions()[static_cast<size_t>(index)];
-    view_.setSelection(region.startSample, region.endSample);
-    abOriginal_ = true;
-    commandPlayMode(true);
-    setStatusMessage("ascolto dell'evento selezionato (originale)");
+    const int64_t padding = static_cast<int64_t>(document_.sampleRate() * .2);
+    view_.setSelection(std::max<int64_t>(0, region.startSample - padding),
+                       std::min(document_.frameCount(), region.endSample + padding));
+    commandStop();
+    if (signal == 2) onCommand(EditorCommand::kPreviewResidual);
+    else commandPlayMode(signal == 0);
+    regionAudition_ = player_.isPlaying();
+    regionAuditionSignal_ = signal;
 }
 
 void EditorWindow::commandRegionStep(int delta) {
-    const int count = static_cast<int>(document_.regions().size());
-    if (count == 0) {
-        setStatusMessage("nessun evento");
-        return;
+    const auto& regions = document_.regions();
+    std::vector<int> order;
+    for (int i = 0; i < static_cast<int>(regions.size()); ++i) if (view_.regionVisible(i)) order.push_back(i);
+    if (order.empty()) { setStatusMessage("nessun evento nel filtro corrente"); return; }
+    auto less = [&](int a, int b) {
+        if (regions[a].startSample != regions[b].startSample) return regions[a].startSample < regions[b].startSample;
+        if (regions[a].endSample != regions[b].endSample) return regions[a].endSample < regions[b].endSample;
+        return a < b;
+    };
+    std::sort(order.begin(), order.end(), less);
+    const int current = view_.selectedRegion();
+    int index = delta > 0 ? order.front() : order.back();
+    if (current >= 0 && current < static_cast<int>(regions.size())) {
+        if (delta > 0) {
+            auto next = std::upper_bound(order.begin(), order.end(), current, less);
+            index = next == order.end() ? order.front() : *next;
+        } else {
+            auto next = std::lower_bound(order.begin(), order.end(), current, less);
+            index = next == order.begin() ? order.back() : *std::prev(next);
+        }
     }
-    int index = view_.selectedRegion();
-    index = index < 0 ? (delta > 0 ? 0 : count - 1) : (index + delta + count) % count;
-    int attempts = 0;
-    while (!view_.regionVisible(index) && attempts++ < count) index = (index + delta + count) % count;
-    if (!view_.regionVisible(index)) { setStatusMessage("nessun evento nel filtro corrente"); return; }
     view_.setSelectedRegion(index);
     const EditRegion& region = document_.regions()[static_cast<size_t>(index)];
+    const bool resume = regionAudition_ && player_.isPlaying();
+    const int signal = regionAuditionSignal_;
+    commandStop();
+    view_.clearSelection();
     view_.setPlayhead(region.startSample);
+    const int64_t padding = static_cast<int64_t>(document_.sampleRate() * (region.kind == DetectionKind::Click ? .03 : .25));
+    view_.zoomToRange(region.startSample - padding, region.endSample + padding);
+    refreshRegionPanel(true);
     updateStatusBar();
     updateCommandState();
+    if (resume) commandAuditionRegion(signal);
 }
 
 bool EditorWindow::ensurePreviewCurrent() {
@@ -3062,6 +3199,7 @@ void EditorWindow::commandPreview() {
     previewAudioRevision_ = document_.audioRevision();
     hasPreview_ = true;
     engineApplied_ = preview_.appliedEvents; engineRejected_ = preview_.rejectedEvents;
+    engineDeclined_ = preview_.declinedEvents;
     refreshRegionPanel(true);
     player_.stop();
     char message[256] = {};
@@ -4121,7 +4259,7 @@ void EditorWindow::commandPlay() {
     renderIfNeeded(true);
     if (!ensurePlayerOpen()) return;
 
-    player_.play(view_.hasSelection() ? view_.selectionStart() : view_.playhead());
+    player_.play(view_.hasSelection() ? view_.selectionStart() : view_.playhead(), view_.hasSelection() ? view_.selectionEnd() : -1);
     updateCommandState();
 }
 
@@ -4140,7 +4278,7 @@ void EditorWindow::commandPlaySelection() {
     if (!ensurePlayerOpen()) return;
 
     view_.setPlayhead(view_.selectionStart());
-    player_.play(view_.selectionStart());
+    player_.play(view_.selectionStart(), view_.selectionEnd());
     updateCommandState();
 }
 
@@ -4176,10 +4314,12 @@ void EditorWindow::commandPlayMode(bool original) {
     }
     int64_t startFrame = wasPlaying ? heardFrame :
         (view_.hasSelection() ? view_.selectionStart() : view_.playhead());
+    int64_t endFrame = view_.hasSelection() ? view_.selectionEnd() : -1;
     if (!original && studioMode_ && hasPreview_) {
         startFrame = preview_.map.mapOriginal(startFrame);
+        if (endFrame >= 0) endFrame = preview_.map.mapOriginal(endFrame);
     }
-    player_.play(startFrame);
+    player_.play(startFrame, endFrame);
     updateCommandState();
 }
 
@@ -4191,6 +4331,7 @@ int64_t EditorWindow::playerPositionInDocument() const {
 void EditorWindow::commandStop() {
     if (player_.isPlaying()) view_.setPlayhead(playerPositionInDocument());
     player_.stop();
+    regionAudition_ = false;
     updateCommandState();
 }
 

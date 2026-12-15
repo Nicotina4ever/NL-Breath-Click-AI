@@ -9,6 +9,7 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#include "theme.h"
 #endif
 
 namespace bc {
@@ -183,12 +184,12 @@ void drawDetectionPreview(HDC dc, const RECT& client,
                           const std::vector<Detection>& after,
                           const std::wstring& title,
                           const std::wstring& counts) {
-    HBRUSH background = CreateSolidBrush(RGB(26, 30, 36));
+    HBRUSH background = CreateSolidBrush(theme::kBackground);
     FillRect(dc, &client, background);
     DeleteObject(background);
     RECT titleArea = {8, 4, client.right - 8, 24};
     SetBkMode(dc, TRANSPARENT);
-    SetTextColor(dc, RGB(225, 232, 240));
+    SetTextColor(dc, theme::kTextBright);
     DrawTextW(dc, title.c_str(), -1, &titleArea, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
 
     RECT wave = {8, 26, client.right - 8, client.bottom - 22};
@@ -198,7 +199,7 @@ void drawDetectionPreview(HDC dc, const RECT& client,
     const int width = std::max(1, static_cast<int>(wave.right - wave.left));
     const int mid = (wave.top + wave.bottom) / 2;
     const int height = std::max(1, static_cast<int>(wave.bottom - wave.top) / 2);
-    HPEN pen = CreatePen(PS_SOLID, 1, RGB(85, 140, 170));
+    HPEN pen = CreatePen(PS_SOLID, 1, theme::kPreviewWave);
     HPEN oldPen = static_cast<HPEN>(SelectObject(dc, pen));
     for (int x = 0; x < width; ++x) {
         const int64_t begin = window.startFrame + span * x / width;
@@ -225,12 +226,12 @@ void drawDetectionPreview(HDC dc, const RECT& client,
     // Giallo = mantenuto, rosso = rimosso (sopra), verde = mantenuto,
     // azzurro = aggiunto (sotto). E' un confronto visivo immediato.
     drawRegions(dc, wave, window, before, delta.beforeKept,
-                RGB(214, 176, 64), RGB(190, 72, 72), true);
+                theme::kPreviewKept, theme::kPreviewRemoved, true);
     drawRegions(dc, wave, window, after, delta.afterKept,
-                RGB(64, 170, 108), RGB(70, 158, 214), false);
+                theme::kPreviewAfterKept, theme::kPreviewAdded, false);
 
     RECT countsArea = {8, client.bottom - 20, client.right - 8, client.bottom - 2};
-    SetTextColor(dc, RGB(180, 190, 202));
+    SetTextColor(dc, theme::kTextDim);
     DrawTextW(dc, counts.c_str(), -1, &countsArea, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
 }
 
