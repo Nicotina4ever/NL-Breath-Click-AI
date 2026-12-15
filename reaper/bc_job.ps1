@@ -4,6 +4,8 @@
 param([Parameter(Mandatory=$true)][string]$Request)
 $ErrorActionPreference='Stop'
 $jobRoot=Split-Path -Parent ([IO.Path]::GetFullPath($Request))
+$lease=[IO.File]::Open((Join-Path $jobRoot '.worker.lock'),[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+[IO.File]::WriteAllText((Join-Path $jobRoot 'started'),[string]$PID)
 $result=[ordered]@{status='failed';error='Worker did not complete'}
 function Quote-Argument([string]$Value) {
     $out='"'; $slashes=0
@@ -41,6 +43,8 @@ function Run-Engine([string[]]$Arguments,[switch]$ReturnOutput) {
 }
 try {
     $job=Get-Content -LiteralPath $Request -Raw -Encoding UTF8 | ConvertFrom-Json
+    $mediaRoot=if($job.media_dir){[IO.Path]::GetFullPath([string]$job.media_dir)}else{$jobRoot}
+    if(-not(Test-Path -LiteralPath $mediaRoot -PathType Container)){throw 'Media directory missing'}
     if($null -ne $job.schema -and ($job.schema -ne 1 -or ($job.schema -isnot [int] -and $job.schema -isnot [long]))){throw 'Unsupported job schema'}
     if((Split-Path $job.exe -Leaf) -ne 'bc_studio_cli.exe' -or -not (Test-Path -LiteralPath $job.exe -PathType Leaf)) { throw 'Select bc_studio_cli.exe from a verified build' }
     try {
@@ -52,7 +56,7 @@ try {
         throw 'Motore non compatibile con questa integrazione: seleziona la CLI della build corrente con supporto editing diretto, non la precedente RC2/preview.'
     }
     if($job.mode -eq 'analyze') {
-        $segment=Join-Path $jobRoot 'input.wav'; $plan=Join-Path $jobRoot 'analysis.json'
+        $segment=Join-Path $mediaRoot 'input.wav'; $plan=Join-Path $mediaRoot 'analysis.json'
         if($job.prepared) {
             $segment=[string]$job.prepared
             Run-Engine @('verify-source',$job.source,'--sha256',$job.source_sha256)
@@ -65,12 +69,12 @@ try {
         if($null -ne $job.click_sensitivity) { $planArgs+=@('--click-sensitivity',[string]$job.click_sensitivity) }
         Run-Engine -Arguments $planArgs
         if($job.profile) {
-            $filtered=Join-Path $jobRoot 'personal.json'
+            $filtered=Join-Path $mediaRoot 'personal.json'
             Run-Engine @('profile-filter','--kind','breath','--plan',$plan,'--profile',[string]$job.profile,'--out',$filtered)
             $plan=$filtered
         }
         if($job.click_profile) {
-            $filtered=Join-Path $jobRoot 'personal_click.json'
+            $filtered=Join-Path $mediaRoot 'personal_click.json'
             Run-Engine @('profile-filter','--kind','click','--plan',$plan,'--profile',[string]$job.click_profile,'--out',$filtered)
             $plan=$filtered
         }
@@ -79,9 +83,9 @@ try {
         $result=[ordered]@{status='complete';plan=$plan;prepared=$segment;source_sha256=$meta.source_sha256;frames=$meta.frames}
     } elseif($job.mode -eq 'render' -or $job.mode -eq 'difference') {
         Run-Engine @('verify-source',$job.source,'--sha256',$job.source_sha256)
-        Run-Engine @($(if($job.mode -eq 'difference'){'difference'}else{'edit'}),$job.prepared,'--plan',$job.plan,'--out-dir',$jobRoot)
+        Run-Engine @($(if($job.mode -eq 'difference'){'difference'}else{'edit'}),$job.prepared,'--plan',$job.plan,'--out-dir',$mediaRoot)
         Run-Engine @('verify-source',$job.source,'--sha256',$job.source_sha256)
-        $output=Join-Path $jobRoot (([IO.Path]::GetFileNameWithoutExtension($job.prepared))+$(if($job.mode -eq 'difference'){'_difference.wav'}else{'_edit.wav'}))
+        $output=Join-Path $mediaRoot (([IO.Path]::GetFileNameWithoutExtension($job.prepared))+$(if($job.mode -eq 'difference'){'_difference.wav'}else{'_edit.wav'}))
         if(-not(Test-Path -LiteralPath ($output+'.edit.json'))) { throw 'Render report missing' }
         $result=[ordered]@{status='complete';output=$output;report=($output+'.edit.json')}
     } elseif($job.mode -eq 'profile-train' -or $job.mode -eq 'labels-export') {
@@ -97,3 +101,15 @@ try {
 $pending=Join-Path $jobRoot 'result.pending'
 [IO.File]::WriteAllText($pending,($result|ConvertTo-Json -Depth 5),[Text.UTF8Encoding]::new($false))
 [IO.File]::Move($pending,(Join-Path $jobRoot 'result.json'))
+
+$lease.Dispose()
+Remove-Item -LiteralPath (Join-Path $jobRoot '.worker.lock') -Force
+
+if($job.media_dir) {
+    $cleanupClock=[Diagnostics.Stopwatch]::StartNew()
+    while($cleanupClock.Elapsed.TotalSeconds -lt 15 -and (Test-Path -LiteralPath (Join-Path $jobRoot 'result.json'))) {Start-Sleep -Milliseconds 100}
+    if(-not(Test-Path -LiteralPath (Join-Path $jobRoot 'result.json'))) {
+        # Non-recursive: unrelated or still active files prevent removal.
+        try {[IO.Directory]::Delete($jobRoot,$false)} catch {}
+    }
+}

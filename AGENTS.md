@@ -13,6 +13,12 @@
   avvii serializzati; non interferire con un'istanza aperta o distribuire REAPER.
 - Output rigenerabili in build; nessun archivio automatico o copia massiva.
   Pulizie distruttive richiedono autorizzazione e percorsi verificati.
+- Test abituali in build/test_work/managed, slot nominativi con proprietario
+  e lock (scripts/test_workspace.ps1): riuso, pulizia al successo, evidenze
+  dell'ultimo errore fino al retry. Niente cartelle GUID permanenti per run.
+  REAPER conserva le schede altrui; WorkRoot/KeepOpen sono opt-in diagnostici.
+- build/rc3 contiene anche feedback d'ascolto, chiavi cieche, sessioni umane
+  e profili validi: non e' tutto sacrificabile. Mai pulizie globali di build.
 - Test pertinenti durante il lavoro, suite Release prima dei checkpoint.
   Distinguere test eseguiti, simulazioni e collaudo umano ancora necessario.
 - Esclusione editoriale, label esplicita e dati harness rimangono distinti;
@@ -22,3 +28,7 @@
   Push e pubblicazioni richiedono autorizzazione esplicita.
 - Stato sintetico: checkpoint, test, problemi e prossima azione. File nuovi
   nel sottosistema appropriato; niente documenti ripetuti o audio privato.
+
+- Consolidamento 2026-11-15: dati/strumenti AI_Fiati ora in AI_BreathClick/AI_Fiati
+  (ignorato Git); un solo runtime Python esterno. Non duplicare o riaddestrare
+  i dati per il solo riordino. Archivio locale da_eliminare escluso da Git.

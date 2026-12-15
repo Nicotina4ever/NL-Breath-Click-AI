@@ -117,3 +117,6 @@ riordino_baseline/
 !/third_party/**/.gitignore
 !/third_party/**/*.md
 !/third_party/**/*.def
+
+# Local consolidation/archive; contains personal training data
+da_eliminare/

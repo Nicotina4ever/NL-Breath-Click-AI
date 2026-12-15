@@ -28,6 +28,17 @@ function Wait-BcsPortableHost([int]$OwnedProcessId,[string]$Report) {
     & $python (Join-Path $script:BcsPortableHostSource 'host_ready.py') --pid $OwnedProcessId --timeout 90 --report $Report
     if($LASTEXITCODE -ne 0){throw 'Initialization: portable main window/evaluation gate failed; no script dispatched'}
 }
+function Get-BcsWorkspaceInventory([int]$OwnedProcessId,[string]$Sandbox) {
+    $report=Join-Path $Sandbox 'workspace_inventory.json'
+    # Removing this one generated report prevents accepting a previous snapshot
+    # while the native dispatcher is still executing the new request.
+    if(Test-Path -LiteralPath $report) {Remove-Item -LiteralPath $report -Force}
+    Send-BcsHostScript -OwnedProcessId $OwnedProcessId -Sandbox $Sandbox -Script (Join-Path $script:BcsPortableHostSource 'workspace_inventory.lua')
+    $clock=[Diagnostics.Stopwatch]::StartNew()
+    while(-not(Test-Path -LiteralPath $report) -and $clock.Elapsed.TotalSeconds -lt 5) {Start-Sleep -Milliseconds 50}
+    if(-not(Test-Path -LiteralPath $report)) {throw 'No fresh portable workspace inventory; no cleanup allowed'}
+    return Get-Content -LiteralPath $report -Raw -Encoding UTF8|ConvertFrom-Json
+}
 function Send-BcsHostScript([int]$OwnedProcessId,[string]$Sandbox,[string]$Script) {
     $record=Join-Path $Sandbox 'host.json'
     $clock=[Diagnostics.Stopwatch]::StartNew();$hostInfo=$null
@@ -47,7 +58,14 @@ function Send-BcsHostScript([int]$OwnedProcessId,[string]$Sandbox,[string]$Scrip
     if(-not $hostInfo){throw 'Initialization: no dispatcher bound to this portable PID; no script sent. Restart only the isolated host normally'}
     $resolved=(Resolve-Path -LiteralPath $Script).Path
     $repo=Split-Path -Parent (Split-Path -Parent $script:BcsPortableHostSource)
-    if(-not($resolved.StartsWith($Sandbox+'\',[StringComparison]::OrdinalIgnoreCase) -or $resolved.StartsWith((Join-Path $repo 'reaper')+'\',[StringComparison]::OrdinalIgnoreCase))) {
+    $managedBootstrap=$false
+    $managedRoot=Join-Path $repo 'build\test_work\managed'
+    if($resolved.StartsWith($managedRoot+'\reaper_',[StringComparison]::OrdinalIgnoreCase) -and [IO.Path]::GetFileName($resolved) -eq 'bootstrap.lua' -and (Get-Command Assert-BcWorkspacePath -ErrorAction SilentlyContinue)) {
+        $parent=Assert-BcWorkspacePath (Split-Path -Parent $resolved)
+        $marker=Join-Path $parent '.nlbc-test-workspace.json'
+        $managedBootstrap=(Test-Path -LiteralPath $marker) -and (Get-Content -LiteralPath $marker -Raw|ConvertFrom-Json).owner -eq 'nlbc-synthetic-tests-v1'
+    }
+    if(-not($managedBootstrap -or $resolved.StartsWith($Sandbox+'\',[StringComparison]::OrdinalIgnoreCase) -or $resolved.StartsWith((Join-Path $repo 'reaper')+'\',[StringComparison]::OrdinalIgnoreCase))) {
         throw 'Initialization: script outside the test/source perimeter'
     }
     $id=[guid]::NewGuid().ToString('N');$request=Join-Path $Sandbox ('host_requests\'+$id+'.request.json')
@@ -64,4 +82,9 @@ function Send-BcsHostScript([int]$OwnedProcessId,[string]$Sandbox,[string]$Scrip
     if(-not(Test-Path -LiteralPath $ack)){throw 'Initialization: portable dispatcher did not acknowledge the request; no fallback process started'}
     $answer=Get-Content -LiteralPath $ack -Raw -Encoding UTF8|ConvertFrom-Json
     if($answer.status -ne 'dispatched' -or $answer.main_window -ne $hostInfo.main_window){throw ('Initialization: '+$answer.error)}
+    # The action already owns the decoded request. Do not retain two UUID files
+    # forever for each successful dispatch; failure evidence remains available.
+    foreach($consumed in @(($request+'.received'),$ack)) {
+        if(Test-Path -LiteralPath $consumed) {Remove-Item -LiteralPath $consumed -Force}
+    }
 }

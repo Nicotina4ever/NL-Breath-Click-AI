@@ -32,6 +32,8 @@ def execute(request):
         result={'status':'failed','error':'Worker did not complete'}
         try:
             job=read(request)
+            media=Path(job.get('media_dir',root)).resolve()
+            if not media.is_dir():raise ValueError('Media directory missing')
             schema=job.get('schema',1)
             if type(schema) is not int or schema!=1:raise ValueError('Unsupported job schema')
             exe=Path(job['exe']).resolve()
@@ -57,25 +59,25 @@ def execute(request):
             if caps.get('reaper_bridge')!=1 or (job.get('direct') and caps.get('direct_editing')!=2):raise ValueError('Incompatible engine protocol')
             mode=job['mode']
             if mode=='analyze':
-                segment=Path(job['prepared']) if job.get('prepared') else root/'input.wav'
+                segment=Path(job['prepared']) if job.get('prepared') else media/'input.wav'
                 if job.get('prepared'):run('verify-source',job['source'],'--sha256',job['source_sha256'])
                 else:run('slice',job['source'],'--out',segment,'--start',job['offset'],'--duration',job['duration'])
-                plan=root/'analysis.json'
+                plan=media/'analysis.json'
                 args=['plan',segment,'--out',plan,'--detector',job['detector'],'--reduction-db',job['reduction_db'],'--fade-ms',job['fade_ms']]
                 args.extend(('--breaths','1' if job.get('detect_breath',True) else '0','--clicks','1' if job.get('detect_clicks',False) else '0','--click-sensitivity',job.get('click_sensitivity',.5)))
                 run(*args)
                 if job.get('profile'):
-                    filtered=root/'personal.json';run('profile-filter','--kind','breath','--plan',plan,'--profile',job['profile'],'--out',filtered);plan=filtered
+                    filtered=media/'personal.json';run('profile-filter','--kind','breath','--plan',plan,'--profile',job['profile'],'--out',filtered);plan=filtered
                 if job.get('click_profile'):
-                    filtered=root/'personal_click.json';run('profile-filter','--kind','click','--plan',plan,'--profile',job['click_profile'],'--out',filtered);plan=filtered
+                    filtered=media/'personal_click.json';run('profile-filter','--kind','click','--plan',plan,'--profile',job['click_profile'],'--out',filtered);plan=filtered
                 meta=read(Path(str(segment)+'.source.json'))
                 run('verify-source',job['source'],'--sha256',meta['source_sha256'])
                 result=dict(status='complete',plan=str(plan),prepared=str(segment),source_sha256=meta['source_sha256'],frames=meta['frames'])
             elif mode in ('render','difference'):
                 run('verify-source',job['source'],'--sha256',job['source_sha256'])
-                run('difference' if mode=='difference' else 'edit',job['prepared'],'--plan',job['plan'],'--out-dir',root)
+                run('difference' if mode=='difference' else 'edit',job['prepared'],'--plan',job['plan'],'--out-dir',media)
                 run('verify-source',job['source'],'--sha256',job['source_sha256'])
-                output=root/(Path(job['prepared']).stem+('_difference.wav' if mode=='difference' else '_edit.wav'));report=Path(str(output)+'.edit.json')
+                output=media/(Path(job['prepared']).stem+('_difference.wav' if mode=='difference' else '_edit.wav'));report=Path(str(output)+'.edit.json')
                 if not report.is_file():raise RuntimeError('Render report missing')
                 result=dict(status='complete',output=str(output),report=str(report))
             elif mode in ('profile-train','labels-export'):

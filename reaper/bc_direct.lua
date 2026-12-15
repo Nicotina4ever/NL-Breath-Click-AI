@@ -155,7 +155,8 @@ local function write_markers(ctx)
         end
     end
     for _,e in ipairs(st.plan.events) do
-        if not e.bcs_review_conflict and (e.approved or e.bcs_applied or e.decision_source~='user') then
+        e.bcs_markers_hidden=e.bcs_applied==true
+        if not e.bcs_markers_hidden and not e.bcs_review_conflict and (e.approved or e.decision_source~='user') then
             local a,b=e.start,e['end']
             if ctx.processed then a=forward(map,a); b=forward(map,b) end
             local base=ctx.processed and 0 or st.offset
@@ -220,6 +221,9 @@ function X.sync_markers(ctx,allow)
                     if e.bcs_applied then e.bcs_render_stale=true end
                 end
             end
+        elseif not pair and e.bcs_applied and e.bcs_markers_hidden then
+            -- Applied borders remain in the plan and editable in our waveform;
+            -- their intentional absence is not a deleted-marker conflict.
         elseif pair or e.approved or e.bcs_applied or (st.markers_version==2 and e.decision_source~='user') then
             e.bcs_review_conflict='Bordo mancante: usa selezione o Bordi'
         end
@@ -270,6 +274,7 @@ function X.apply_selected(indices,mode)
         check(e.kind~=1 or (mode~='cut' and mode~='halve'),'I click non accorciano la durata: usa Ripara click')
         if mode=='repair' then check(e.kind==1,'Seleziona un click');e.repair=true;e.manual_operation=false end
         if e.kind==1 and mode~='repair' then e.repair=false end
+        if mode=='halve' then e.keep_fraction=X.settings.keep_fraction or .5 end
         e.mode=mode=='repair' and 'attenuate' or mode; e.approved=true; e.enabled=true; e.bcs_applied=true; e.bcs_edited=true
         e.bcs_declined=nil;e.bcs_bypassed=nil;e.bcs_repaired=nil
         e.event_reduction_db=X.settings.reduction_db; e.fade_ms=X.settings.fade_ms
@@ -390,14 +395,18 @@ local function state_for(s,entry,plan)
     short_ids(st); return st
 end
 local function commit_analysis(entries)
-    local contexts={}
+    local contexts={};local breaths,clicks=0,0
     for _,entry in ipairs(entries) do
         local plan,err=J.read(entry.result.plan); check(plan,err)
         entry.ctx.state=state_for(entry.snapshot,entry,plan); contexts[#contexts+1]=entry.ctx
+        for _,e in ipairs(entry.ctx.state.plan.events) do
+            if e.kind==1 then clicks=clicks+1 else breaths=breaths+1 end
+        end
     end
     H.transaction('analisi e marcatori',contexts,function()
         for _,ctx in ipairs(contexts) do write_markers(ctx) end
     end)
+    X.completion_status=string.format('Analisi: %d item, %d respiri, %d click. Originali intatti.',#contexts,breaths,clicks)
 end
 local function validate_chunk(entry)
     local ok,chunk=reaper.GetItemStateChunk(entry.snapshot.item,'',false)
@@ -435,6 +444,7 @@ local function install_source(ctx,sourcepath,processed,first,last,rate)
     check(reaper.SetMediaItemInfo_Value(ctx.item,'D_LENGTH',(b-a)/(sr*rate)))
     st.view={first=first,last=last,offset=off,count=b-a}
     write_markers(ctx)
+    X.watch_waveform(ctx.item)
     reaper.UpdateItemInProject(ctx.item)
 end
 local function commit_render(entries)
@@ -525,6 +535,45 @@ function X.begin(mode,items)
         end
     end
     if mode=='render' then start_render(contexts,states,'applica batch',true) else queue(entries,mode,commit_analysis) end
+end
+-- Native track enumeration, with the same source/FX preflight as single items.
+-- Unsupported items are reported, never consolidated or rendered from a mix.
+function X.track_items()
+    check(not X.busy,'Attendi il lavoro in corso')
+    local items,skipped={},{}
+    for t=0,reaper.CountSelectedTracks(0)-1 do
+        local track=reaper.GetSelectedTrack(0,t)
+        for n=0,reaper.CountTrackMediaItems(track)-1 do
+            local item=reaper.GetTrackMediaItem(track,n)
+            local ok,reason=pcall(H.snapshot,item)
+            if ok then items[#items+1]=item
+            else skipped[#skipped+1]=string.format('Traccia %d, item %d: %s',t+1,n+1,tostring(reason)) end
+        end
+    end
+    check(#items>0,'Nessun item audio supportato sulle tracce selezionate. '..table.concat(skipped,'; '))
+    return items,skipped
+end
+function X.include_many(groups,included)
+    check(not X.busy,'Attendi il lavoro in corso')
+    local contexts,states={},{};local render=false
+    for _,group in ipairs(groups) do
+        local ctx=X.context(group.item);check(ctx and ctx.state,'Analizza prima gli item')
+        X.view(ctx);X.sync_markers(ctx,true)
+        local st=clone(ctx.state)
+        selected_events(st,group.indices,function(e)
+            e.approved=included;e.enabled=included;e.bcs_edited=true;e.decision_source='user'
+            if not included then
+                e.bcs_review_conflict=nil;e.bcs_render_stale=nil
+                if e.bcs_applied then e.bcs_applied=false;render=true end
+            end
+        end)
+        contexts[#contexts+1]=ctx;states[#states+1]=st
+    end
+    check(#contexts>0,'Seleziona gli eventi nella lista')
+    if render then start_render(contexts,states,'esclusione multipla',true)
+    else H.transaction('revisione multipla',contexts,function()
+        for i,ctx in ipairs(contexts) do ctx.state=states[i];write_markers(ctx) end
+    end) end
 end
 function X.set_timing(mode)
     check(mode=='compact' or mode=='sync','Modalita\' temporale non valida')
@@ -626,6 +675,70 @@ function X.choose_profile(kind)
     local active=kind=='click' and 'click_profile_active' or 'profile_active'
     local ok,p=reaper.GetUserFileNameForRead(X.settings[path] or '',kind=='click' and 'Apri profilo click (.ini)' or 'Apri profilo respiri (.ini)','ini')
     if ok then X.settings[path]=p; X.settings[active]=true; X.save_settings() end
+end
+-- Replacing a PCM source invalidates REAPER's arrange peaks. UpdateArrange
+-- alone does not build the new cache. Build only these sources, incrementally;
+-- also watch native Undo/Redo, without rebuilding other tracks or changing prefs.
+local wave_items,wave_jobs={},{}
+function X.watch_waveform(item)
+    wave_items[item]=false
+end
+function X.ensure_waveform(item)
+    if wave_items[item]==nil then wave_items[item]=false end
+end
+function X.peaks_pending()
+    if next(wave_jobs) then return true end
+    for _,source in pairs(wave_items) do if not source then return true end end
+    return false
+end
+function X.close_waveforms()
+    for _,job in pairs(wave_jobs) do
+        if job.started and reaper.ValidatePtr(job.source,'PCM_source*') then
+            reaper.PCM_Source_BuildPeaks(job.source,2)
+        end
+    end
+    wave_items={};wave_jobs={}
+end
+local function tick_peaks()
+    -- Invalidating items during a worker changes the snapshot being validated.
+    if X.busy or not reaper.PCM_Source_BuildPeaks then return end
+    for item,last in pairs(wave_items) do
+        if not reaper.ValidatePtr(item,'MediaItem*') then wave_items[item]=nil;wave_jobs[item]=nil
+        else
+            local take=reaper.GetActiveTake(item)
+            local source=take and reaper.GetMediaItemTake_Source(take)
+            local filename=source and reaper.GetMediaSourceFileName(source,'')
+            if source and (not last or source~=last.source or filename~=last.path) then
+                wave_items[item]={source=source,path=filename};wave_jobs[item]={source=source,path=filename,started=false}
+                if reaper.MarkTrackItemsDirty then reaper.MarkTrackItemsDirty(reaper.GetMediaItemTrack(item),item) end
+            end
+        end
+    end
+    local deadline=reaper.time_precise()+.008
+    for item,job in pairs(wave_jobs) do
+        -- Undo or A/B can destroy the previous source: never touch its pointer.
+        if not wave_items[item] or wave_items[item].source~=job.source or wave_items[item].path~=job.path then wave_jobs[item]=nil
+        else
+            local was_started=job.started
+            local more=reaper.PCM_Source_BuildPeaks(job.source,was_started and 1 or 0)
+            job.started=true
+            if more==0 then
+                if was_started then reaper.PCM_Source_BuildPeaks(job.source,2) end
+                wave_jobs[item]=nil
+                if reaper.MarkTrackItemsDirty then reaper.MarkTrackItemsDirty(reaper.GetMediaItemTrack(item),item) end
+                reaper.UpdateItemInProject(item);reaper.UpdateArrange()
+            end
+        end
+        if reaper.time_precise()>=deadline then break end
+    end
+end
+local worker_tick=X.tick
+function X.tick() worker_tick();tick_peaks() end
+local native_undo=X.undo
+function X.undo(redo)
+    native_undo(redo)
+    for item in pairs(wave_items) do wave_items[item]=false end
+    tick_peaks()
 end
 X.direct=true
 end

@@ -839,6 +839,7 @@ bool EditorWindow::analyzeActiveTrack(bool interactive, std::string* error) {
     }
     player_.stop();
     const studio::Settings settings = makeStudioSettings();
+    regionAudition_ = false;
 
     studio::Analysis analysis;
     std::string analysisError;
@@ -961,6 +962,7 @@ bool EditorWindow::exportActiveTrackTo(const std::string& outputPath, std::strin
     }
     view_.refreshDocument(false);
     engineApplied_ = result.appliedEvents; engineRejected_ = result.rejectedEvents;
+    engineDeclined_ = result.declinedEvents;
     // Reuse the exact exported render for outcome display and subsequent A/B.
     // Exporting must never turn a safety refusal into an "applied" label.
     player_.stop();

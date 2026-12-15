@@ -14,6 +14,7 @@ import subprocess
 import wave
 import zipfile
 import sys
+import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from distribution import VERSION, verify_archive
 
@@ -22,15 +23,30 @@ def main():
     parser.add_argument('--standalone',type=Path,required=True)
     parser.add_argument('--reaper',type=Path,required=True)
     parser.add_argument('--commit',required=True)
-    parser.add_argument('--work',type=Path,required=True)
+    parser.add_argument('--work',type=Path,help='Optional retained evidence directory; omit for automatically cleaned scratch')
     parser.add_argument('--report',type=Path,required=True)
-    args=parser.parse_args();work=args.work.resolve()
+    args=parser.parse_args()
+    if args.work is not None:
+        return verify(args)
+    repository=Path(__file__).resolve().parents[1]
+    scratch=(repository/'build/test_work').resolve()
+    if not scratch.is_relative_to(repository/'build'):
+        raise SystemExit('Verification scratch must stay inside the repository build directory')
+    scratch.mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='distributions_',dir=scratch) as directory:
+        args.work=Path(directory)
+        return verify(args)
+
+def verify(args):
+    work=args.work.resolve()
     if work.exists() and any(work.iterdir()):raise SystemExit('Use an empty verification directory')
     work.mkdir(parents=True,exist_ok=True)
     windows=ctypes.create_unicode_buffer(32768)
     if not ctypes.windll.kernel32.GetWindowsDirectoryW(windows,len(windows)):raise OSError('Cannot resolve Windows directory')
     env=os.environ.copy();env['SystemRoot']=windows.value;env['WINDIR']=windows.value;env['PATH']=os.path.join(windows.value,'System32')
     env['APPDATA']=str(work/'profile');env['LOCALAPPDATA']=str(work/'local');env['PYTHONDONTWRITEBYTECODE']='1'
+    (work/'temp').mkdir()
+    env['TEMP']=env['TMP']=str(work/'temp')
     for key in list(env):
         if key.startswith(('BC_','NL_AUDIO_')):env.pop(key)
     results=[]

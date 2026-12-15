@@ -4,8 +4,8 @@ $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'test_window.ps1')
 $repo=Split-Path -Parent $PSScriptRoot
 $bin=if($env:BC_TEST_BIN){$env:BC_TEST_BIN}else{Join-Path $repo 'build/bin/Release'}
-$work=Join-Path $repo ('build/test_work/analysis_worker_'+[guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Path $work -Force|Out-Null
+. (Join-Path $repo 'scripts/test_workspace.ps1')
+$workspace=New-BcTestWorkspace 'analysis_worker';$work=$workspace.Path;$passed=$false
 $env:APPDATA=Join-Path $work 'profile'
 Add-Type @'
 using System;using System.Text;using System.IO;using System.Runtime.InteropServices;
@@ -100,4 +100,8 @@ try {
  Check ($process.ExitCode -eq 0) 'normal exit after cancellation'
  Check ((Hash $wav) -eq $hash) 'source PCM remains unchanged'
  Write-Host 'ANALYSIS WORKER GUI PASS: responsive UI, cancellation, preserved edits/history, retry and close'
-}finally{if($process -and -not $process.HasExited){Stop-Process -Id $process.Id -Force}}
+ $passed=$true
+}finally{
+ if($process -and -not $process.HasExited){Stop-Process -Id $process.Id -Force;[void]$process.WaitForExit(5000)}
+ Close-BcTestWorkspace $workspace $passed
+}

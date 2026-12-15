@@ -16,7 +16,30 @@ local function near(a,b,eps) return math.abs(a-b)<(eps or 1e-8) end
 local function wait()
     while X.busy do X.tick(); heartbeat=heartbeat+1; coroutine.yield() end
     assert(not X.last_error,X.last_error)
+    local deadline=reaper.time_precise()+15
+    while X.peaks_pending() do
+        assert(reaper.time_precise()<deadline,'Source peak build timed out')
+        X.tick();coroutine.yield()
+    end
 end
+local function visible_peaks(item,label)
+    -- Array-based ReaScript APIs must run on REAPER's main Lua callback,
+    -- not on this harness coroutine (which can return nil/empty buffers).
+    local ready,readable=false,false
+    local deadline=reaper.time_precise()+3
+    local function probe()
+        local source=reaper.GetMediaItemTake_Source(reaper.GetActiveTake(item))
+        local channels=reaper.GetMediaSourceNumChannels(source)
+        local buffer=reaper.new_array(512*channels*2)
+        reaper.PCM_Source_GetPeaks(source,1000,0,channels,512,0,buffer)
+        for i=1,512*channels*2 do if math.abs(buffer[i])>1e-7 then readable=true;break end end
+        if not readable and reaper.time_precise()<deadline then reaper.defer(probe) else ready=true end
+    end
+    reaper.defer(probe)
+    while not ready do X.tick();coroutine.yield() end
+    test(readable,label..': native arrange source has readable nonzero peaks')
+end
+
 local function selected(items)
     reaper.SelectAllMediaItems(0,false)
     for _,item in ipairs(items) do reaper.SetMediaItemSelected(item,true) end
@@ -97,6 +120,7 @@ local function run()
     end
     for k,index in ipairs(indices) do
         X.apply_selected({[index]=true},'halve'); wait()
+        visible_peaks(a,'Halve '..k)
         st=X.state(a)
         test(near(reaper.GetMediaItemInfo_Value(a,'D_LENGTH'),8-k*.25),'Successive halve '..k..' has cumulative sample-exact duration')
         local count=0;for _,e in ipairs(st.plan.events) do if e.bcs_applied then count=count+1 end end
@@ -112,7 +136,9 @@ local function run()
     end
     test(not pcall(X.apply_selected,{[indices[3]]=true},'halve'),'Identical application is refused instead of halving twice')
     X.undo(false);test(near(reaper.GetMediaItemInfo_Value(a,'D_LENGTH'),7.5),'Undo restores second cumulative render')
+    wait();visible_peaks(a,'Undo')
     X.undo(true);test(near(reaper.GetMediaItemInfo_Value(a,'D_LENGTH'),7.25),'Redo restores third cumulative render')
+    wait();visible_peaks(a,'Redo')
     X.apply_selected({[indices[2]]=true},'cut');wait();st=X.state(a)
     test(near(reaper.GetMediaItemInfo_Value(a,'D_LENGTH'),7),'Changing halve to cut replaces the original operation, no double edit')
     outputs[#outputs+1]={mode='replace_cut',path=st.result.path,report=st.result.map}

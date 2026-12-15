@@ -49,6 +49,21 @@ with tempfile.TemporaryDirectory(prefix='nlbc_mouth_') as tmp:
         untouched,rate=sf.read(output/(source_soft.stem+'_breathclick.wav'),dtype='float32')
         assert rate==sample_rate and np.array_equal(untouched,softer),'new review candidate automatically edited'
     assert any(e['start']<=digital<e['end'] for e in clicks['events']),'digital impulse missed'
+    # A quiet broader-band click can be too small for the one-sample floor,
+    # while both wider predictors independently isolate it above the context.
+    broad=clean[:sr].copy()*0
+    at=sr//2;size=round(sr*.004)
+    broad[at:at+size]=(.00045*np.hanning(size)*np.sin(2*np.pi*5000*np.arange(size)/sr)).astype(np.float32)
+    src_broad=root/'broad_quiet.wav';sf.write(src_broad,broad,sr,subtype='FLOAT')
+    quiet=plan(src_broad,'broad_quiet',False,True)
+    assert any(e['classification']=='isolated_click_review' and e['start']<at+size and e['end']>at for e in quiet['events'])
+    assert all(not e['approved'] and not e['training_eligible'] for e in quiet['events'])
+    # A release after a much stronger syllable must not enter this quiet-gap pass.
+    phonetic=broad.copy();vowel=slice(at-round(sr*.12),at-round(sr*.05))
+    phonetic[vowel]=(.02*np.sin(2*np.pi*170*np.arange(vowel.stop-vowel.start)/sr)).astype(np.float32)
+    src_release=root/'phonetic_release.wav';sf.write(src_release,phonetic,sr,subtype='FLOAT')
+    release=plan(src_release,'phonetic_release',False,True)
+    assert not any(e['classification']=='isolated_click_review' and e['start']<at+size and e['end']>at for e in release['events'])
     assert any(e['start']<last and e['end']>first for e in clicks['events']),'saliva proxy missed'
     breath=plan(source,'breaths',True,False);assert all(e['kind']==0 for e in breath['events'])
     mixed=plan(source,'both',True,True)

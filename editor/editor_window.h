@@ -106,6 +106,7 @@ private:
     // Pannello contestuale della regione, legenda e zoom verticale.
     void createRegionPanel();
     void layoutRegionPanel();
+    void scrollRegionPanel(int code, int position = 0);
     void refreshRegionPanel(bool force = false);
     void commandRegionEditBounds();
     void commandVerticalZoom(int step);
@@ -157,7 +158,7 @@ private:
     void commandRegionKeepFraction();
     void commandRegionKeepPreset(double fraction);
     void commandRegionMarginPreset(double marginMs);
-    void commandAuditionRegion();
+    void commandAuditionRegion(int signal = 0);
     void commandRegionStep(int delta);
     void commandRegionSelectAll();
     void commandRegionClearSelection();
@@ -320,6 +321,10 @@ private:
     HWND regionApprove_ = nullptr;
     HWND regionReject_ = nullptr;
     HWND regionModeButtons_[3] = {};
+    HWND regionRepairButtons_[4] = {};
+    struct RegionPanelControl { HWND window; int x, y, width, height; };
+    std::vector<RegionPanelControl> regionPanelControls_;
+    int regionPanelScroll_ = 0;
     HWND verticalZoomSlider_ = nullptr;
     HWND verticalZoomValue_ = nullptr;
     HWND legend_ = nullptr;
@@ -330,6 +335,8 @@ private:
     bool regionPanelUpdating_ = false;
     bool followPlayhead_ = true;
     bool followAutoScroll_ = false;
+    bool regionAudition_ = false;
+    int regionAuditionSignal_ = 0;
     PersonalProfile personalProfile_;
     bool personalProfileActive_ = false;
     PersonalProfile clickProfile_;
@@ -369,7 +376,7 @@ private:
     studio::EditResult preview_;
     std::shared_ptr<const std::vector<float>> previewAudio_;
     bool hasPreview_ = false;
-    int engineApplied_ = -1, engineRejected_ = -1;
+    int engineApplied_ = -1, engineRejected_ = -1, engineDeclined_ = -1;
     std::string previewSignature_;
     uint64_t previewAudioRevision_ = 0;
     bool buildEditPlan(studio::EditPlan* plan, std::string* error);

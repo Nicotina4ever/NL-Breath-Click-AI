@@ -7,13 +7,16 @@ param([string]$ReaperExecutable='',
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'portable_host.ps1')
 $repo=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-if(-not $WorkRoot) { $WorkRoot=Join-Path $repo ('build\reaper_sandbox\runs\run_'+[guid]::NewGuid().ToString('N')) }
+. (Join-Path $repo 'scripts/test_workspace.ps1')
+if(-not $Script) { $Script=Join-Path $PSScriptRoot 'probe.lua' }
+$Script=(Resolve-Path -LiteralPath $Script).Path
+$managedRun=-not $WorkRoot
+$retainProject=$KeepOpen.IsPresent
+if($managedRun) { $WorkRoot=Join-Path $repo ('build/test_work/managed/reaper_'+[IO.Path]::GetFileNameWithoutExtension($Script).ToLowerInvariant()) }
 $WorkRoot=[IO.Path]::GetFullPath($WorkRoot)
 $buildRoot=[IO.Path]::GetFullPath((Join-Path $repo 'build'))+'\'
 if(-not $WorkRoot.StartsWith($buildRoot,[StringComparison]::OrdinalIgnoreCase)) { throw 'REAPER sandbox must be under this repository build directory' }
-if((Test-Path -LiteralPath $WorkRoot) -and @(Get-ChildItem -LiteralPath $WorkRoot -Force).Count) { throw 'Use a new evidence directory; existing test data will not be overwritten' }
-if(-not $Script) { $Script=Join-Path $PSScriptRoot 'probe.lua' }
-$Script=(Resolve-Path -LiteralPath $Script).Path
+if(-not $managedRun -and (Test-Path -LiteralPath $WorkRoot) -and @(Get-ChildItem -LiteralPath $WorkRoot -Force).Count) { throw 'Use an empty explicit evidence directory, or omit WorkRoot for reusable scratch' }
 $portable=Join-Path $repo 'build\reaper_sandbox\portable'
 $gate=New-Object Threading.Mutex($false,'Local\BreathClickReaperSandbox')
 if(-not $gate.WaitOne(0)) { $gate.Dispose(); throw 'Un altro test usa gia la portable REAPER condivisa' }
@@ -22,6 +25,16 @@ $running=@(Get-Process reaper -ErrorAction SilentlyContinue | Where-Object { $_.
 $reusing=$running.Count -eq 1
 if($running.Count -gt 1) { throw 'Initialization: more than one test portable instance' }
 if($reusing) { $KeepOpen=[switch]$true }
+$workspace=$null;$workspacePassed=$false;$workspaceSafe=$false
+if($managedRun) {
+    if($reusing) {
+        $inventory=Get-BcsWorkspaceInventory -OwnedProcessId $running[0].Id -Sandbox (Split-Path -Parent $portable)
+        foreach($live in $inventory.paths) {
+            if($live -and [IO.Path]::GetFullPath($live).StartsWith($WorkRoot+'\',[StringComparison]::OrdinalIgnoreCase)) {throw 'Reusable test workspace is still open in REAPER; close its test tab or use explicit WorkRoot. No files removed'}
+        }
+    }
+    $workspace=New-BcTestWorkspace ('reaper_'+[IO.Path]::GetFileNameWithoutExtension($Script).ToLowerInvariant())
+}
 New-Item -ItemType Directory -Path $WorkRoot -Force | Out-Null
 New-Item -ItemType Directory -Path (Join-Path $portable 'Plugins') -Force | Out-Null
 if(-not $ReaperExecutable) {
@@ -132,10 +145,13 @@ if(-not $PackageDirectory) {
     $code+="reaper.SetExtState('BreathClickStudio','engine',$(ConvertTo-LuaLiteral $testEngine),false)"+[char]10
 }
 $codec=ConvertTo-LuaLiteral (Join-Path $PSScriptRoot '..\bc_json.lua')
+if($managedRun) { $code+="assert(dofile($codec).write(BCS_TEST_ROOT..'/managed_project.json',{owned=tostring(BCS_MANAGED_PROJECT),previous=tostring(BCS_TEST_PREVIOUS_PROJECT)}))`n" }
 $code+="local J=dofile($codec); assert(J.write(BCS_TEST_ROOT..'/startup_probe.json',{status='event_loop_available',resource=reaper.GetResourcePath()}))`n"
 $code+="local started=reaper.time_precise(); local function launch_when_ready()`n"
 $code+="if not reaper.file_exists(BCS_TEST_ROOT..'/host_ready') then if reaper.time_precise()-started<100 then reaper.defer(launch_when_ready) else J.write(BCS_TEST_ROOT..'/result.json',{status='initialization_failed',error='Host readiness gate did not open'}) end; return end`n"
+if($managedRun) { $code+="BCS_TEST_PREVIOUS_PROJECT=reaper.EnumProjects(-1,'')`n" }
 if($reusing) { $code+="reaper.Main_OnCommand(40859,0)`n" }
+if($managedRun) { $code+="BCS_MANAGED_PROJECT=reaper.EnumProjects(-1,'')`n" }
 $code+="local ok,err=xpcall(function() dofile($(ConvertTo-LuaLiteral $Script)) end,debug.traceback)`n"
 $code+="if not ok then local J=dofile($codec); local status=(BCS_TEST_IS_GUI and not reaper.file_exists(BCS_TEST_ROOT..'/ui_ready.json')) and 'initialization_failed' or 'failed'; assert(J.write(BCS_TEST_ROOT..'/result.json',{status=status,error=tostring(err)})); if not BCS_KEEP_OPEN then reaper.defer(function()reaper.Main_OnCommand(40004,0)end) end end`n"
 $code+="end; reaper.defer(launch_when_ready)`n"
@@ -246,4 +262,36 @@ $result|ConvertTo-Json -Depth 5
 Write-Host "SANDBOX: $WorkRoot; PID $($child.Id)"
 if($result.status -ne 'passed') { if(-not $KeepOpen){[void]$child.WaitForExit(10000)};throw 'REAPER integration test failed (see sandbox report)' }
 if(-not $KeepOpen) { if(-not $child.WaitForExit(10000)) { throw "Owned test instance did not exit; PID $($child.Id) retained" } }
-} finally { $gate.ReleaseMutex(); $gate.Dispose() }
+if($managedRun) {
+    if($result.source -and $result.outputs) {
+        # Validate actual attached audio BEFORE closing/removing the test media.
+        & $python (Join-Path $PSScriptRoot 'verify_audio.py') $report
+        if($LASTEXITCODE -ne 0) {throw 'Native test passed but audio verification failed; project and media retained'}
+        foreach($audioReport in @('audio_validation.json','click_audio_validation.json','professional_audio_validation.json')) {
+            $audioPath=Join-Path $WorkRoot $audioReport
+            if(Test-Path -LiteralPath $audioPath) {
+                $result|Add-Member -NotePropertyName audio_validation -NotePropertyValue (Get-Content -LiteralPath $audioPath -Raw -Encoding UTF8|ConvertFrom-Json) -Force
+            }
+        }
+    }
+    if(-not $child.HasExited -and -not $retainProject) {
+        [IO.File]::WriteAllText((Join-Path (Split-Path -Parent $portable) 'workspace_finish_request.json'),(@{workspace=$WorkRoot}|ConvertTo-Json),[Text.UTF8Encoding]::new($false))
+        Send-BcsHostScript -OwnedProcessId $child.Id -Sandbox (Split-Path -Parent $portable) -Script (Join-Path $PSScriptRoot 'workspace_finish.lua')
+        $finishClock=[Diagnostics.Stopwatch]::StartNew()
+        while(-not(Test-Path -LiteralPath (Join-Path $WorkRoot 'workspace_finished.json')) -and $finishClock.Elapsed.TotalSeconds -lt 5) {Start-Sleep -Milliseconds 50}
+        if(-not(Test-Path -LiteralPath (Join-Path $WorkRoot 'workspace_finished.json'))) {throw 'Test passed but scratch closure was not confirmed; evidence retained'}
+        $inventory=Get-Content -LiteralPath (Join-Path (Split-Path -Parent $portable) 'workspace_inventory.json') -Raw -Encoding UTF8|ConvertFrom-Json
+        $workspaceSafe=$true
+        foreach($live in $inventory.paths) {
+            if($live -and [IO.Path]::GetFullPath($live).StartsWith($WorkRoot+'\',[StringComparison]::OrdinalIgnoreCase)) {$workspaceSafe=$false}
+        }
+    } elseif($child.HasExited) {$workspaceSafe=$true}
+    $workspacePassed=$true
+    # One small report survives successful scratch cleanup; explicit WorkRoot
+    # and KeepOpen remain opt-in retained evidence for listening/debugging.
+    $result|ConvertTo-Json -Depth 100|Set-Content -LiteralPath (Join-Path (Split-Path -Parent $WorkRoot) ('last_'+[IO.Path]::GetFileName($WorkRoot)+'.json')) -Encoding UTF8
+}
+} finally {
+    if($workspace) {Close-BcTestWorkspace $workspace $workspacePassed -Retain:($retainProject -or -not $workspaceSafe)}
+    $gate.ReleaseMutex(); $gate.Dispose()
+}

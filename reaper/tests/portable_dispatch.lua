@@ -16,8 +16,12 @@ assert(os.rename(path,path..'.received'))
 local action
 local ok,err=xpcall(function()
     local script=assert(request.script):gsub('\\','/')
+    local managed=script:match('^(.*)/bootstrap%.lua$')
+    managed=managed and managed:lower():match('^'..(repo..'/build/test_work/managed/reaper_'):lower():gsub('([^%w])','%%%1')..'[a-z0-9_]+$') and
+        J.read(script:match('^(.*)/bootstrap%.lua$')..'/.nlbc-test-workspace.json')
+    managed=managed and managed.owner=='nlbc-synthetic-tests-v1'
     assert(not script:find('/%.%./') and (script:sub(1,#root+1):lower()==(root..'/'):lower() or
-        script:sub(1,#repo+8):lower()==(repo..'/reaper/'):lower()),'Request outside test/source perimeter')
+        script:sub(1,#repo+8):lower()==(repo..'/reaper/'):lower() or managed),'Request outside test/source perimeter')
     action=reaper.AddRemoveReaScript(true,0,script,true);assert(action~=0,'Cannot register requested script')
 end,debug.traceback)
 assert(J.write(root..'/host_requests/'..pointer.name:gsub('%.request%.json$','.result.json'),

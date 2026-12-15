@@ -14,7 +14,11 @@ if((Test-Path -LiteralPath $work) -and @(Get-ChildItem -LiteralPath $work -Force
 New-Item -ItemType Directory -Path $work,(Join-Path $work 'profile') -Force|Out-Null
 $env:APPDATA=Join-Path $work 'profile'
 $bin=if($env:BC_TEST_BIN){$env:BC_TEST_BIN}else{Join-Path $repo 'build/bin/Release'}
-$hash=(Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
+function RecordingHash($path) {
+ $sha=[Security.Cryptography.SHA256]::Create();$stream=[IO.File]::OpenRead($path)
+ try { return [BitConverter]::ToString($sha.ComputeHash($stream)) } finally { $stream.Dispose();$sha.Dispose() }
+}
+$hash=RecordingHash $source
 Add-Type -ReferencedAssemblies System.Drawing @'
 using System;using System.Drawing;using System.Runtime.InteropServices;
 public static class RecordingGui {
@@ -57,7 +61,7 @@ try {
   $rows+=@{mode=$mode[0];candidates=$count;all_boundaries_and_categories_match_cli=$true;preview_duration_preserved=$true}
  }
  [RecordingGui]::Capture($window,(Join-Path $work 'studio.png'))
- if((Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash -ne $hash){throw 'Source changed'}
+ if((RecordingHash $source) -ne $hash){throw 'Source changed'}
  @{status='passed';modes=$rows;source_unchanged=$true}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'result.json') -Encoding UTF8
  Write-Host 'FULL RECORDING GUI PASS: three modes, all proposed bounds match the shared engine, preview duration and original preserved'
 } finally {if($process -and -not $process.HasExited){Stop-Process -Id $process.Id -Force}}

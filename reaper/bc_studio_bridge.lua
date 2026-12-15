@@ -243,22 +243,30 @@ local function quote(value)
 end
 local function relative(path,root)
     path=path:gsub('\\','/'); root=root:gsub('\\','/'):gsub('/+$','')
-    check(path:sub(1,#root+1):lower()==root:lower()..'/','Percorso cache non valido')
+    if path:sub(1,#root+1):lower()~=root:lower()..'/' then return path end
     return path:sub(#root+2)
 end
 local function new_job(root)
-    local folder=root..'/BreathClick Media/'..guid()
+    local configured=''
+    if reaper.GetSetProjectInfo_String then local ok,value=reaper.GetSetProjectInfo_String(0,'RECORD_PATH','',false);if ok then configured=value end end
+    configured=configured:gsub('\\','/')
+    local media=configured=='' and root or configured
+    if not media:match('^%a:/') and media:sub(1,1)~='/' then media=root..'/'..media end
+    local folder=media..'/BreathClick Media/'..guid()
     reaper.RecursiveCreateDirectory(folder,0) -- request write below verifies the directory
     return folder
 end
 local function launch(entry)
     entry.request.schema=1
-    check(J.write(entry.folder..'/request.json',entry.request))
+    entry.control=X.project_path()..'/.nl-breathclick/jobs/'..guid()
+    reaper.RecursiveCreateDirectory(entry.control,0)
+    entry.request.media_dir=entry.folder
+    check(J.write(entry.control..'/request.json',entry.request))
     local command
     if WINDOWS then
-        command='powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File '..quote(here..'/bc_job.ps1')..' -Request '..quote(entry.folder..'/request.json')
+        command='powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File '..quote(here..'/bc_job.ps1')..' -Request '..quote(entry.control..'/request.json')
     else
-        command='python3 '..quote(here..'/bc_job.py')..' --request '..quote(entry.folder..'/request.json')
+        command='python3 '..quote(here..'/bc_job.py')..' --request '..quote(entry.control..'/request.json')
     end
     local started=reaper.ExecProcess(command,-2)
     check(started~=nil,'Avvio worker fallito')
@@ -427,7 +435,7 @@ function X.cancel()
     if not X.busy then return end
     X.cancelled=true
     local entry=X.entries[X.index]
-    local f=io.open(entry.folder..'/cancel','wb'); if f then f:write('cancel'); f:close() end
+    local f=io.open((entry.control or entry.folder)..'/cancel','wb'); if f then f:write('cancel'); f:close() end
     X.status='Annullamento in corso...'
 end
 function X.tick()
@@ -439,12 +447,38 @@ function X.tick()
     local ok,err=xpcall(function()
         if current_project()~=X.project then X.cancel() end
         local entry=X.entries[X.index]
+        if WINDOWS and entry.control and reaper.time_precise()-entry.started>20 and not reaper.file_exists(entry.control..'/started') and not reaper.file_exists(entry.control..'/result.json') then error('Worker non avviato entro 20 secondi: nessuna modifica applicata. Verifica il messaggio di Windows o la policy PowerShell.',0) end
         if reaper.time_precise()-entry.started>930 then X.cancel(); error('Worker non risponde: progetto non modificato') end
-        if not reaper.file_exists(entry.folder..'/result.json') then return end
-        local result,msg=J.read(entry.folder..'/result.json'); check(result,msg)
+        local result_path=(entry.control or entry.folder)..'/result.json'
+        if not reaper.file_exists(result_path) then return end
+        local result,msg=J.read(result_path)
+        if not result then
+            -- Windows may expose the destination name before an AV/indexer or
+            -- the finishing worker releases the file handle. Never relaunch
+            -- the job here and never discard the whole analysis on one frame.
+            local message=tostring(msg or 'errore lettura sconosciuto'):lower()
+            local locked=message:find('permission denied',1,true) or
+                message:find('access is denied',1,true) or
+                message:find('sharing violation',1,true) or
+                message:find('accesso negato',1,true)
+            if locked then
+                entry.read_blocked_since=entry.read_blocked_since or reaper.time_precise()
+                if reaper.time_precise()-entry.read_blocked_since<8 then
+                    X.status=string.format('Attendo lo sblocco del risultato: item %d/%d...',X.index,#X.entries)
+                    return
+                end
+            end
+            error('Impossibile leggere '..result_path..': '..tostring(msg)..
+                '\nVerifica accesso alla cartella del progetto, OneDrive/antivirus o file in uso.',0)
+        end
+        entry.read_blocked_since=nil
         if X.cancelled or result.status=='cancelled' then X.busy=false; X.status='Annullato. Take e audio originali intatti.'; return end
         check(result.status=='complete',result.error or 'Worker fallito')
         validate(entry.snapshot); entry.result=result
+        if entry.control then
+            for _,name in ipairs{'request.json','result.json','engine.log','cancel','started'} do os.remove(entry.control..'/'..name) end
+            os.remove(entry.control) -- empty directory only; never media or Undo files
+        end
         if X.index<#X.entries then
             X.index=X.index+1; launch(X.entries[X.index]); X.status=string.format('%s %d/%d...',X.mode=='analyze' and 'Analisi' or 'Elaborazione',X.index,#X.entries)
         else

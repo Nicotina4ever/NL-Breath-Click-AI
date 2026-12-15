@@ -327,15 +327,39 @@ std::vector<Detection> detectMouthClicks(const float* x,size_t count,double rate
             while(last<blocks && bands[0][last]>edge)++last;
             if((last-first)*step<rate*.002 || (last-first)*step>rate*std::min(20,settings.maxClickMs)/1000.)continue;
             const size_t a=first*step,b=last*step;
-            // This pass complements the broad-band detector above, whose
-            // low-band guard rejects d1 power < 3.5% of signal power. Do not
-            // reopen its voiced/broad-band rejects with a weaker ratio test.
+            // The two-scale evidence also finds quiet broad-band impulses
+            // which never crossed the one-sample detector's absolute/local
+            // threshold. Keep these distinct from soft band-limited clicks;
+            // both are review proposals, never automatic repair permission.
             double d1Power=0,signalPower=0;
             for(size_t i=std::max<size_t>(1,a);i<std::min(count-1,b);++i) {
                 const double d=x[i]-.5*(x[i-1]+x[i+1]);
                 d1Power+=d*d;signalPower+=double(x[i])*x[i];
             }
-            if(signalPower<1e-15 || d1Power>=signalPower*.035)continue;
+            if(signalPower<1e-15)continue;
+            const bool bandLimited = d1Power < signalPower*.035;
+            if (!bandLimited) {
+                // A quiet release after a vowel can look isolated over 50 ms
+                // (notably /k/). This complementary pass is for quiet gaps,
+                // not for reopening the original detector's phonetic rejects.
+                // A much stronger neighbouring syllable keeps that case out;
+                // the original broadband detector still handles voiced clicks.
+                const size_t window = std::max<size_t>(1, static_cast<size_t>(rate*.02/hop));
+                const size_t reach = std::max<size_t>(window, static_cast<size_t>(rate*.12/hop));
+                double surrounding = 0;
+                const size_t center = (a+b)/2/hop;
+                for (int side : {-1, 1}) {
+                    for (size_t offset = window; offset + window <= reach; offset += window/2+1) {
+                        if (side < 0 && center < offset+window) continue;
+                        const size_t from = side < 0 ? center-offset-window : center+offset;
+                        if (from+window > level.size()) continue;
+                        double power = 0;
+                        for (size_t j=from; j<from+window; ++j) power += double(level[j])*level[j];
+                        surrounding = std::max(surrounding, power/window);
+                    }
+                }
+                if (surrounding > signalPower/(b-a)*16) continue;
+            }
             const size_t gap=static_cast<size_t>(rate*.001);
             if(std::any_of(out.begin(),out.end(),[&](const Detection& d){
                 return static_cast<int64_t>(a)<=d.endSample+static_cast<int64_t>(gap) &&
@@ -365,8 +389,10 @@ std::vector<Detection> detectMouthClicks(const float* x,size_t count,double rate
             Detection d;d.kind=DetectionKind::Click;d.startSample=a;d.endSample=b;
             d.peakScore=d.meanScore=d.dspScore=std::clamp(1.f-std::exp(-ratio/12.f),0.f,1.f);
             if(d.peakScore<settings.clickThreshold)continue;
-            d.classification="band_limited_click";
-            d.reason="Schiocco a banda limitata: evidenza a due scale e contesto bilaterale; rivedere con A/B";
+            d.classification=bandLimited?"band_limited_click":"isolated_click_review";
+            d.reason=bandLimited?
+                "Schiocco a banda limitata: evidenza a due scale e contesto bilaterale; rivedere con A/B":
+                "Impulso isolato: evidenza a due scale e contesto bilaterale; rivedere con A/B";
             out.push_back(std::move(d));
         }
     }

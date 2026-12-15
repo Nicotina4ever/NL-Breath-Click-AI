@@ -110,8 +110,8 @@ public class Rc2Gui {
 "@
 $root=Split-Path -Parent $PSScriptRoot
 $bin=if($env:BC_TEST_BIN){$env:BC_TEST_BIN}else{Join-Path $root 'build\bin\Release'}
-$work=Join-Path $env:TEMP ('bc_rc2_gui_'+[guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Path $work | Out-Null
+. (Join-Path $root 'scripts/test_workspace.ps1')
+$workspace=New-BcTestWorkspace 'rc2_gui';$work=$workspace.Path;$passed=$false
 $env:APPDATA=Join-Path $work 'profile'
 New-Item -ItemType Directory -Path $env:APPDATA | Out-Null
 $wav=Join-Path $work 'fixture.wav'
@@ -187,7 +187,7 @@ try {
  $filterRect=New-Object Rc2Gui+Rect;$toolsRect=New-Object Rc2Gui+Rect
  [void][Rc2Gui]::GetWindowRect([Rc2Gui]::GetDlgItem($panel,2511),[ref]$filterRect)
  [void][Rc2Gui]::GetWindowRect([Rc2Gui]::GetDlgItem($panel,2501),[ref]$toolsRect)
- Check ($filterRect.t -ge $toolsRect.b) 'event filter does not cover Region and Time Selection tools'
+ Check ($filterRect.t -ge $toolsRect.b -or $filterRect.b -le $toolsRect.t) 'event filter does not cover Region and Time Selection tools'
  $breaths=[Rc2Gui]::GetDlgItem($h,2557);$clicks=[Rc2Gui]::GetDlgItem($h,2558);$detector=[Rc2Gui]::GetDlgItem($h,2559)
  Check ($breaths -ne [IntPtr]::Zero -and $clicks -ne [IntPtr]::Zero -and $detector -ne [IntPtr]::Zero) 'independent detector controls are visible without opening settings'
  $b=Msg $breaths 0xf0;$c=Msg $clicks 0xf0;$method=Msg $detector 0x147
@@ -510,6 +510,8 @@ try {
   $script:h=$primaryHandle;$script:view=$primaryView
  }
  Write-Host "RC2 GUI PASSED; DPI=$([Rc2Gui]::GetDpiForWindow($view)); artifacts=$work"
+$passed=$true
 } finally {
  if(-not $proc.HasExited){[void][Rc2Gui]::PostMessageW($script:h,0x10,[IntPtr]0,[IntPtr]0); if(-not $proc.WaitForExit(2000)){Stop-Process -Id $proc.Id -Force}}
+ Close-BcTestWorkspace $workspace $passed
 }
