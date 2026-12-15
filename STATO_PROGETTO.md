@@ -1,3 +1,188 @@
+# Promozione a versione stabile 1.0.0 — 2026-12-15
+
+Branch codex/breath-mouth-rc3. Da RC3 a **1.0.0 stabile**: rimosso il suffisso
+`-rc.3` da BC_STUDIO_VERSION; action REAPER, pannello, packaging e docs
+aggiornati. Nuovo docs/RELEASE_1.0.0.md.
+
+Restyling editor: nuovo editor/theme.h come unica fonte dei colori NL
+(viola/magenta su fondo scuro); EditorColors resta alias storico. Menu
+"Regione" riorganizzato in sottogruppi (selezione, modalita, applica a tutti,
+riparazione, gain/durata), rimosse le voci di apprendimento duplicite e i
+preset sparsi. DSP invariato.
+
+Test: **42/42 CTest Release PASS** (nessuno saltato) dopo theme/menu e dopo il
+version bump, inclusa l'identita Lua 1.0.0. Test GUI PowerShell: functional
+21 controlli, gui_interaction 47 OK, review_workflow PASS. Collaudo su audio
+reale (copie da materiale_flat, originali intatti con hash verificato): 3
+respiri attenuati -12 dB, "fuori intervalli 0.000 dB" (audio esterno
+bit-identico). REAPER portable: 4/4 test CTest reaper PASS (harness isolato).
+Nessun asset ReaPack modificato (index.xml resta sulla RC2 pubblicata).
+
+Commit locali: baseline NL/Studio, restyling, promozione 1.0.0. Push e tag
+v1.0.0 da eseguire dopo il gate contenuti. Restano ascolto professionale
+umano, Windows pulito/DPI.
+
+# Ripresa operativa e identita NL — 2026-11-15
+
+REAPER: singolo item e lista unificata delle tracce selezionate operativi.
+Test nativo track_workflow: 224 controlli PASS, tre item sovrapposti/trim/rate,
+FX e cue preservati, batch, Undo/Redo, feedback manuale; percentuale 30%:
+13.440 campioni rimossi in compatta, durata invariata in sync. PCM esterno
+agli interventi identico su tutti e tre gli output. Test pannello completo
+81,4265 s PASS (Originale/Elaborato/Solo rimosso). Ascolto fisico NON eseguito:
+dispositivo della portable indisponibile; chiamata trasporto verificata con stub.
+CTests mirati reaper_lua/bridge/startup_state 3/3 PASS. Build bc_studio Release PASS.
+Worker: rimosso launcher WSH non funzionante; avvio diretto, lease esclusiva,
+ack avvio entro 20 s, retry lettura 8 s senza rilancio. Media nella RECORD_PATH
+configurata (relativa o assoluta), fallback progetto; controllo job separato
+in .nl-breathclick/jobs e ripulito dopo consumo, zero cartelle residue nell'ultimo
+collaudo. Media preparati/render/Undo conservati: non sono temporanei sacrificabili.
+Harness chiusura corretto (IsProjectDirty restituisce intero 0, non booleano),
+chiusura della propria tab confermata dopo test. Nessuna automazione professionale.
+AI_Fiati consolidato fisicamente in AI_BreathClick/AI_Fiati, ignorato Git:
+134 file mossi senza copie, hash identici; aggiornati solo percorsi degli strumenti,
+valuta --help PASS. Dataset/pesi/annotazioni non riscritti, nessun training.
+Asset NL forniti copiati in assets/nl-logo.svg/png, icona ICO convertita e build
+aggiornata, palette viola/magenta e testi Approva/Ignora/Applica approvate.
+Due file hotfix superati in da_eliminare con manifesto; nessuna pulizia massiva.
+Avvio: reaper/NL_Breath_Click_Studio_RC3.lua dalla Action List; standalone
+build/bin/Release/bc_studio.exe. Nessun commit, pacchetto o pubblicazione.
+Restano da collaudare ascolto professionale e catene/sessioni reali; section/reverse,
+stretch marker e take envelope ancora rifiutati senza appiattire gli effetti.
+
+# Correzione urgente REAPER — 2026-10-30
+
+Sorgente sostituita: costruzione incrementale dei picchi, invalidazione item e
+refresh arrange anche su cambio sorgente Undo/Redo e riapertura pannello.
+UI essenziale, Altri comandi per le funzioni avanzate; frecce, Spazio, A/R,
+Invio; etichette Respiri/Click ON/OFF. Marker degli eventi applicati nascosti,
+confini conservati/editabili senza creare falsi conflitti. Attenua dB e Durata
+50% distinti. Nessun intervento automatico sul REAPER professionale.
+Portable unica: integrazione 107 controlli PASS (picchi dopo tre dimezzamenti,
+Undo/Redo, FX/cue/trim/rate e PCM); pannello 28 controlli + audio PASS. API
+array/peaks verificate dal callback Lua principale, non dalla coroutine harness.
+Dimezza sync reale: 39.042 campioni di pausa, 1.392 campioni raccordati,
+durata complessiva e PCM esterno esatti. Test Lua e shortcut PASS.
+Nessuna build, ZIP, commit o pubblicazione. Stessa azione RC3 pronta al riavvio.
+Lista unificata di tutti gli item della traccia NON implementata in questa
+correzione urgente: resta la revisione per item, batch sugli item selezionati.
+
+# Uso immediato nel REAPER professionale — 2026-10-29
+
+Azione pronta da caricare manualmente dalla Action List:
+reaper/NL_Breath_Click_Studio_RC3.lua. Usa il pannello esistente, forza il
+motore RC3 locale (senza configurazioni globali), Fusion + respiri/click ON,
+attenuazione iniziale -12 dB. Nessun accesso/esecuzione sul progetto professionale.
+Analizza -> Mantieni sync -> Applica incluse; per i dubbi Filtro Da decidere,
+Tutte/Includi e poi Applica incluse. Take con envelope/section/reverse e
+stretch marker restano bloccate, senza appiattire FX o automazioni.
+Test mirato su copia intera 81,4265 s con la regola automatica REAPER reale:
+33 operazioni applicate, 3.908.471 campioni conservati, PCM esterno identico;
+output in build/test_work/immediate_workflow/sicuri/original_edit.wav.
+Il plan CLI grezzo ha tutti gli eventi non approvati: non va confuso con il
+piano incluso dalla GUI/REAPER. Entry point controllato con stub isolato;
+nessun nuovo collaudo automatizzato sul REAPER professionale, build, ZIP o push.
+
+# Sorgenti aggiornati su GitHub — 2026-10-27
+
+Push autorizzato e verificato via API: main pubblico **13a3b0da71dc94a7d3f0d3f188e230b2201cf04d**,
+parent a8db874, snapshot corrente di sorgenti RC3 e riordino, 353 file.
+Gate sull'intera storia pubblicabile: 11 commit / 7.468.566 byte blob,
+zero problemi; escluse storia privata, note interne, dati, pesi e output.
+**42/42 CTest Release PASS, 132,42 s, nessuno saltato** prima del commit.
+CI remota: https://github.com/Nicotina4ever/NL-Breath-Click-AI/actions/runs/40571072044
+avviata, esito da controllare. README IT/EN distingue sorgenti sperimentali
+RC3 dai download RC2. Nessun tag, asset, indice ReaPack o release modificato;
+RC2 confermata draft=false/prerelease=true, sette asset. public/main e'
+il checkpoint pubblico recuperabile; codex/breath-mouth-rc3 resta attivo con
+tutte le modifiche locali, senza reset o riscrittura della sua storia.
+
+# Riordino operativo del progetto — 2026-10-27
+
+Rimossi **1.045.282.218 byte / 5.246 file** rigenerabili: quattro vecchie
+installazioni di verifica, fixture GUI ripetute e run REAPER conclusi non
+aperti. Mantenuti tutti i progetti aperti, direct_10 del launcher, l'ultima
+installazione verificata, build/toolchain, ZIP RC2/RC3, profili e feedback.
+Hash identici su 721 file protetti prima/dopo la pulizia. Solo questo repo;
+nessuna modifica ai dati esterni o alla storia Git. Dettaglio locale in
+build/maintenance/cleanup_result.json; vecchi report nativi consolidati in
+legacy_reaper_results.json nella stessa cartella, media rigenerabili rimossi.
+
+Prevenzione: GUI worker/review/RC2 in slot marcati e bloccati sotto
+build/test_work/managed, pulizia al successo, ultimo errore fino al retry.
+REAPER senza WorkRoot riusa uno slot per script, verifica PCM/residuo prima
+di liberare media, chiude solo le proprie schede e controlla le sorgenti
+ancora aperte; KeepOpen/WorkRoot restano espliciti per il collaudo d'ascolto.
+Dispatcher non accumula piu' i due file di ogni richiesta riuscita. Verifica
+ZIP senza --work usa scratch auto-rimosso, TEMP/profili compresi. Preferenze,
+chiavi cieche e sessioni umane in build/rc3 non rientrano nella pulizia.
+
+Release build PASS; quattro CTest pertinenti PASS (42,03 s), incluso test
+retention/concorrenza/percorso; controlli retention estesi ripassati. Native
+REAPER 28 controlli PASS, stessa portable PID 18984; audio 3.908.471 campioni,
+PCM esterno identico, residuo errore massimo 0. Entrambi gli ZIP a11b811
+verificati con installazione isolata auto-rimossa; selftest CLI PASS.
+All'inizio il nuovo harness ha avuto errori propri di inventario/inizializzazione,
+poi corretti e riprovati: non erano difetti del motore. Nessun test fisico di
+mouse/tastiera o Windows pulito aggiunto. Suite completa 41/41 precedente non
+ripetuta; nessun cambio DSP/Auto in questo riordino. Conservate tutte le modifiche
+in corso, nessun commit formale, nuovo ZIP o pubblicazione. Avvio con gli stessi
+editor/Prova_RC3.cmd e reaper/Prova_RC3.cmd; proseguire il lavoro qui sotto.
+
+# Sviluppo in corso da a11b811 — revisione delle take complete
+
+Branch codex/breath-mouth-rc3; modifiche di questa sessione conservate nel
+working tree, nessun nuovo checkpoint, ZIP o pubblicazione. Usare la build
+di sviluppo con editor/Prova_RC3.cmd e reaper/Prova_RC3.cmd; gli ZIP restano
+quelli del commit a11b811.
+
+- Copertura: esteso il passaggio a due scale agli impulsi deboli a banda piu'
+  larga, classe isolated_click_review solo in revisione. Contesto della
+  sillaba protegge le release (una /k/ aveva mostrato una nuova falsa proposta
+  prima della correzione). Tredici take: 14 nuove proposte, tutte le precedenti
+  identiche; marker click espliciti entro 50 ms **5 -> 6/7**, un punto aggiunto
+  a distanza 40,72 ms. Negativi verificati ancora **2/8** proposti, controlli
+  p/t/k senza nuovi eventi. Non e' precisione/recall esaustiva ne' verita' per
+  le nuove proposte. Restano click 22,294005 sul 2209 e tre marker respiro.
+- Studio: pannello scorrevole, metodi click visibili, ascolto contestuale dei
+  tre segnali con stop al confine (TimeMap per Elaborato), navigazione in
+  ordine temporale dopo gli edit, zoom automatico degli eventi e viewport
+  fermo sull'evento durante il contesto. Filtri Da decidere, impulsi/schiocchi,
+  feedback riparazione; Segnala accessibile senza cercare nel menu generale.
+  Contatori distinguono proposte non decise, esclusioni e rinunce di sicurezza.
+  Export piano/report
+  conserva anche negativi, eventi non inclusi e giudizi; il motore non li applica.
+- WaveOut: limite di fine ascolto, completamento alla posizione corretta,
+  generazioni di trasporto e refill serializzato con Stop. Non reinserire piu'
+  un header DONE nella coda prima di riempirlo: poteva ciclare se tutti i
+  buffer finivano insieme. Errori di scrittura fermano la coda e sono visibili.
+- REAPER: stessi nuovi filtri, P/N e pulsanti, ordinamento aggiornato e maniglie
+  distinte anche per click stretti; contesto arrotondato a campioni interi per
+  evitare string.format su mezzi campioni. Una sola portable, PID 18984.
+- Esperimenti scartati: matching dei cicli non separa i casi reali; YAMNet ONNX
+  pubblico (audiomagic/yamnet-onnx, rev f25b741c2f0bdc6d7e6db24b5fddda23347dbafd,
+  SHA d3835ffbbd4a1bb3e777f0ca217b5007907f5171dd5d17c4236b95b2af8f908e),
+  provato con runtime Python gia' presente, non recupera i tre respiri mancati.
+  Rimane solo sotto build/rc3/adaptive/yamnet, fuori Git e dalla distribuzione.
+  Respiro su finestre 2/4/8 s aumenta alcuni score ma non recupera quei tre
+  punti: non adottato. Nessun cambio a pesi, Auto, preferenze o training.
+- **41/41 CTest PASS, 128,70 s**, zero saltati; regressioni mirate durante il
+  lavoro. GUI Win32 copre navigazione, metodi, Undo, range dei tre segnali,
+  scroll, etichette/feedback fino all'export; test WaveOut silenzioso con
+  range di un campione e restart rapidi. GUI su take reale: tre modalita',
+  tutti i confini uguali alla CLI e durata preview invariata. Evidenze in
+  build/rc3/adaptive (detection_validation.json, ctest_final.log,
+  standalone_recording_final/result.json, native*_final.log); test nativo
+  nella portable: **28 controlli** su filtri, bordi, Undo, A/B/residuo e durata.
+  Dopo il solo riepilogo delle rinunce, test GUI review ripassato (overview_test.log).
+  Nessun nuovo test con input fisico o Windows pulito. Controllo audio anche
+  del run finale: 3.908.471 campioni invariati, residuo esatto (rinuncia sicura).
+
+Prossimo lavoro concreto: annotazioni di intervallo sui mancati e raccolta
+di positivi/negativi vocali indipendenti per migliorare la separazione click/
+transienti; non abbassare indiscriminatamente le soglie e non trattare i nuovi
+eventi come conferme umane. Restano ascolto professionale, Windows pulito/DPI.
+
 # NL Breath Click Studio — analisi completa interrompibile
 
 Continuazione di **8034654**, branch codex/breath-mouth-rc3. Nuovo intervento:

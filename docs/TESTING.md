@@ -9,10 +9,25 @@ di inizializzazione/controlli. Il riconoscimento non dipende dal titolo o
 dalla prima finestra visibile. La verifica del pacchetto usa lo stesso criterio.
 
 `ctest --test-dir build -C Release --output-on-failure`: 33 test sul tag RC2;
-37 sul ramo sperimentale RC3 con GUI Windows completa. La CI headless registra
+il numero RC3 dipende dalla configurazione (`ctest --test-dir build -N`). La CI headless registra
 24 su Windows e 23 su Linux/macOS (il worker POSIX sostituisce PowerShell).
 Nessun test registrato viene saltato; GUI e REAPER nativo non fanno parte
 della matrice headless.
+
+I test GUI di revisione, worker e RC2 riusano slot sotto
+`build/test_work/managed`: eliminano i sintetici al successo e conservano
+l'ultimo errore fino al retry. `BC_KEEP_TEST_OUTPUT=1` conserva gli output
+per debug. Slot privi del marcatore di proprieta', link e slot occupati
+sono rifiutati. Non mettere qui dati umani o preferenze d'ascolto.
+REAPER senza `-WorkRoot` riusa uno slot per script e chiude solo le proprie
+schede a successo; verifica tutte le sorgenti aperte prima della pulizia.
+Quando il report contiene media, esegue anche `verify_audio.py` prima di
+rimuoverli e conserva i numeri in `managed/last_reaper_<script>.json`.
+`-KeepOpen` oppure `-WorkRoot` esplicito conservano progetto/media per ascolto.
+`verify_distributions.py` senza `--work` usa un'area temporanea auto-rimossa,
+inclusi TEMP e profili; `--work` richiede una cartella vuota da conservare.
+Feedback, chiavi cieche e sessioni umane gia' in `build/rc3` restano esclusi
+da questa politica, cosi' come portable, modelli e build di sviluppo.
 Sono mantenuti controlli su PCM/durata/TimeMap, overlap, selezione e Undo,
 preview/export, persistenza atomica, sessioni/progetti, prestazioni, Unicode,
 WAV/MP3/FLAC, codec opzionale, Fusion e separazione training/validazione.
@@ -20,8 +35,9 @@ Le fixture sono sintetiche; non misurano accuratezza o qualita' percettiva.
 Il test feature verifica anche il rifiuto dei pesi legacy privati assenti e
 il caricamento esplicito dei coefficienti da un profilo.
 
-REAPER reale: runner serializzato in `reaper/tests/run_isolated.ps1`, poi
-`verify_audio.py`. Tre dimezzamenti consecutivi, durata cumulativa, A/B
+REAPER reale: runner serializzato in `reaper/tests/run_isolated.ps1` con
+`verify_audio.py` automatico negli slot gestiti (manuale con WorkRoot esplicito).
+Tre dimezzamenti consecutivi, durata cumulativa, A/B
 sulla stessa take, Undo/Redo, cue, altre tracce, offset, trim/split, rate,
 FX JS reali, batch, cancel, rollback, labels e salvataggio/riapertura.
 `ui_harness.lua` e `ui_driver.ps1` verificano mouse/tastiera e catture della

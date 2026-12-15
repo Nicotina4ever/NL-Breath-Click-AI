@@ -8,13 +8,18 @@ L'integrazione permette di rivedere e trattare i respiri direttamente nel
 progetto REAPER. Ogni intervento si applica alla stessa take, senza creare
 tracce duplicate permanenti. I file audio originali sul disco restano intatti.
 
-**Build locale RC3:** respiri e click sono indipendenti. **Filtro** sceglie
+**Build locale:** respiri e click sono indipendenti. **Filtro** sceglie
 gli eventi da mostrare e **Tutte** seleziona soltanto quelli visibili, per
 includerli, escluderli o trattarli insieme. Una selezione temporale stretta
 privilegia l'evento con i confini piu' vicini, anche quando un click si
 sovrappone a un respiro. **Crea profilo**, **Profilo** e **Carica profilo**
 permettono di gestire separatamente respiri e click; richiedono correzioni
 esplicite su registrazioni indipendenti. L'esclusione editoriale non addestra.
+Nella build di sviluppo **Precedente / Successivo** e P/N nel pannello seguono
+l'ordine temporale corrente e il filtro, anche dopo una modifica ai bordi.
+**Filtro** comprende anche eventi da decidere, impulsi/schiocchi e riparazioni
+insoddisfacenti. La forma d'onda ingrandisce i click brevi per separare le
+maniglie di inizio e fine; ogni trascinamento resta annullabile.
 
 Serve **Windows 10/11 x64 e REAPER 7.x x64**. REAPER non è incluso;
 la standalone e Python non sono necessari. Scegli una delle due installazioni seguenti.
@@ -94,7 +99,7 @@ al progetto**: contiene i media generati necessari per riaprire il lavoro.
 Gli originali non vengono riscritti; la cartella dei media elaborati non è
 una copia da eliminare durante il montaggio.
 
-Nella RC3 locale anche le proposte in revisione hanno bordi visibili sulla
+anche le proposte in revisione hanno bordi visibili sulla
 take. Puoi muovere i marker direttamente in REAPER: Elaborato e Solo rimosso
 rileggono i confini attuali. Se manca un bordo, compare **BORDI DA RIVEDERE**;
 correggi quell'evento con Bordi o Usa selezione. Una proposta ambigua non

@@ -1,7 +1,13 @@
 # Pubblicazione GitHub — registro locale
 
 Repository https://github.com/Nicotina4ever/NL-Breath-Click-AI
-Main pubblico: **86a0f256e695b8c5740f3ffd60e6914d3432f9c5**.
+Main pubblico: **13a3b0da71dc94a7d3f0d3f188e230b2201cf04d**.
+
+Aggiornamento sorgenti RC3 e workspace del 2026-10-27: 353 file, storia
+pubblica di 11 commit verificata senza problemi; 42/42 CTest Windows Release.
+CI corrente: https://github.com/Nicotina4ever/NL-Breath-Click-AI/actions/runs/40571072044
+(avviata, esito da controllare). Nessun cambiamento alla release RC2 o ai suoi
+asset. Le verifiche di pubblicazione RC2 riportate sotto restano storiche.
 Release https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/tag/v1.0.0-rc.2
 Tag annotato: **2a4bd436af2b8e9ccf4b66883e53b75289afb389**.
 MPL-2.0; due ZIP indipendenti, sette asset con digest GitHub/locali identici.

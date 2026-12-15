@@ -24,6 +24,7 @@ enum Id : int {
     kPreviewResidual = 2548, kClickRepairNone = 2549,
     kRepairUnsatisfactory = 2550, kRepairFeedbackClear = 2551,
     kReportMissedBreath = 2552, kReportMissedClick = 2553,
+    kReviewReport = 2560, kAuditionProcessed = 2561, kAuditionRemoved = 2562,
     // Aiuto.
     //
     // 1701 e non 1400: 1400 era gia' occupato da kViewZoomIn, quindi F1 e lo
