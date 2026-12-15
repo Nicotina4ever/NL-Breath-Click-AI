@@ -108,6 +108,10 @@ About) in the standalone, or **Informazioni** in the REAPER panel.
 
 ## For developers
 
+The source on `main` includes independent breath and click analysis, protected
+repair and review, contextual audition and test tools. These features are part
+of the stable 1.0.0 release.
+
 [Developer documentation](docs/DEVELOPING.md): builds, architecture, SDK/CLI,
 tests and distribution. Standalone, REAPER and the future NL Audio Suite
 share the engine; the full suite is not part of this release.

@@ -1,4 +1,4 @@
-NL Breath Click Studio - REAPER Windows Beta 1.0.0-rc.3 (local experimental trial)
+NL Breath Click Studio - REAPER Windows 1.0.0 (stable)
 Nicola Lanci Voice Over - info@nicolalanci.com - https://www.nicolalanci.com
 
 Windows 10/11 x64, REAPER 7.x x64. REAPER itself is NOT included.
@@ -16,9 +16,8 @@ ZIP INSTALLATION (offline)
    Scripts/NL Breath Click Studio/BreathClickStudio.lua. Run the action.
 
 REAPACK
-The public ReaPack index still supplies RC2, not this experimental RC3.
-For this listening trial use this complete ZIP in an isolated REAPER profile.
-No new public release or ReaPack update has been published.
+The public ReaPack index may still supply an older release. Use this complete
+ZIP in an isolated REAPER profile for the current 1.0.0 features.
 
 FIRST USE
 Save a test project, select voice items and Analyze. Select a breath in the
@@ -32,7 +31,7 @@ BREATHS AND CLICKS
 Rileva respiri and Rileva click are independent. For a selected click use
 Ripara click, then Originale / Elaborato / Solo rimosso to compare.
 Auto preserves the audio if reconstruction is uncertain; forced alternatives
-need careful listening. See PROVA_RC3.md (Italian and English quick start).
+need careful listening. See PROVA.md (Italian and English quick start).
 
 OPTIONAL SHARING
 Motore can explicitly select an existing compatible bc_studio_cli.exe, including
@@ -41,17 +40,15 @@ ZIP-installed local backend takes precedence. ReaPack users may configure a
 shared engine before first run; automatic backend installation is then skipped.
 
 LIMITS
-Release candidate/beta, Windows x64 CPU only. No native macOS/Linux/GPU package.
+Windows x64 CPU only. No native macOS/Linux/GPU package.
 No take envelopes, stretch markers, section/reverse sources or active recording;
 use a consolidated copy for unsupported take processing. Complex FX chains,
 clean Windows and professional listening still need validation. Try a copy of
-your project first. Saliva-click repair in RC3 is experimental and has not yet
-been validated by professional listening. This is not the stable 1.0.0.
+your project first. Saliva-click repair needs professional listening validation.
 
 LICENSES / SOURCE
 Project MPL-2.0, third parties retain their terms. See LICENSE, LICENSES and
 THIRD_PARTY_NOTICES.md. Exact LAME source accompanies this ZIP in sources/lame.
 BUILD_INFO.json identifies the public source commit; PACKAGE_MANIFEST.json
 identifies every file. SHA-256 is supplied alongside the ZIP in GitHub Releases.
-Public RC2 remains unchanged:
-https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/tag/v1.0.0-rc.2
+https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/tag/v1.0.0

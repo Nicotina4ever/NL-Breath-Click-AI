@@ -1,6 +1,6 @@
 ﻿-- SPDX-License-Identifier: MPL-2.0
 -- @description NL Breath Click Studio - editing diretto, TimeMap e apprendimento
--- @version 1.0.0-rc.3
+-- @version 1.0.0
 -- @author Nicola Lanci Voice Over
 -- @link https://www.nicolalanci.com
 -- @about Independent Windows x64 beta. ReaPack installs scripts; verified backend installs on first use.
@@ -9,6 +9,7 @@
 --   [nomain] bc_studio_bridge.lua
 --   [nomain] bc_direct.lua
 --   [nomain] bc_direct_view.lua
+--   [nomain] bc_track_review.lua
 --   [nomain] bcnext_core.lua
 --   [nomain] BreathClickNext_config.lua
 --   [nomain] bc_json.lua
@@ -17,15 +18,42 @@
 --   [nomain] bc_runtime.ps1
 local here=debug.getinfo(1,'S').source:sub(2):match('^(.*)[/\\]')
 local X=dofile(here..'/bc_studio_bridge.lua')
-local UI={identity={name='NL Breath Click Studio',version='1.0.0-rc.3',adapter_version='1.0.0-rc.3-beta',author='Nicola Lanci Voice Over',email='info@nicolalanci.com',website='www.nicolalanci.com'},bridge=X,selected={},scroll=0,anchor=1,buttons={},last_mouse=0,refresh=-1}
+local UI={identity={name='NL Breath Click Studio',version='1.0.0',adapter_version='1.0.0',author='Nicola Lanci Voice Over',email='info@nicolalanci.com',website='www.nicolalanci.com'},bridge=X,selected={},scroll=0,anchor=1,buttons={},last_mouse=0,refresh=-1}
 function UI.event_visible(e)
     local f=UI.filter or 0
     if f==0 then return true end
     if f==1 then return e.kind==0 end
     if f==2 then return e.kind==1 end
+    if f==4 then return e.enabled~=false and not e.approved and e.decision_source~='user' end
+    if f==5 then return e.kind==1 and e.classification~='speech_overlap' and e.classification~='vocal_transient' end
+    if f==6 then return e.repair_feedback and e.repair_feedback~='' end
     return e.classification=='ai_short_review' or e.classification=='dsp_fragment_review' or
         e.classification=='speech_overlap' or e.classification=='mouth_click' or
-        e.classification=='vocal_transient' or e.classification=='low_level_impulse' or e.classification=='band_limited_click'
+        e.classification=='vocal_transient' or e.classification=='low_level_impulse' or e.classification=='band_limited_click' or e.classification=='isolated_click_review'
+end
+function UI.step(delta)
+    assert(not X.busy,'Attendi il lavoro in corso')
+    local ctx=X.context();local events=ctx and ctx.state and ctx.state.plan.events or {};local order={}
+    local function less(a,b)
+        if events[a].start~=events[b].start then return events[a].start<events[b].start end
+        if events[a]['end']~=events[b]['end'] then return events[a]['end']<events[b]['end'] end
+        return a<b
+    end
+    for i,e in ipairs(events) do if UI.event_visible(e) then order[#order+1]=i end end
+    table.sort(order,less)
+    if #order==0 then X.status='Nessun evento nel filtro corrente';return end
+    local current=UI.selected[UI.anchor] and UI.anchor or nil
+    if not current then for i in pairs(UI.selected) do if events[i] and (not current or less(i,current)) then current=i end end end
+    local index=delta>0 and order[1] or order[#order]
+    if current and events[current] then
+        if delta>0 then for _,i in ipairs(order) do if less(current,i) then index=i;break end end
+        else for n=#order,1,-1 do local i=order[n];if less(i,current) then index=i;break end end end
+    end
+    if X.preview_end then X.stop_preview() end
+    UI.selected={[index]=true};UI.anchor=index;UI.reveal_index=index
+    X.select_event(index,false)
+    UI.cursor=reaper.GetCursorPosition()
+    UI.time_a,UI.time_b=reaper.GetSet_LoopTimeRange2(0,false,false,0,0,false)
 end
 local function invoke(fn)
     local previous=X.status; X.last_error=nil
@@ -33,9 +61,15 @@ local function invoke(fn)
     if not ok then X.status=tostring(err); X.last_error=tostring(err) end
     if ok and X.status==previous then X.status='Pronto. Revisione e stato aggiornati.' end
     UI.refresh=-1
+    UI.order_events=nil
 end
 function UI.action(name)
-    if name=='Installa motore' then X.runtime.install(here)
+    if name=='Analizza tracce' then
+        local items,skipped=X.track_items()
+        X.begin('analyze',items)
+        UI.track_review.start(items,skipped)
+    elseif name=='Lista tracce' then UI.track_review.active=true
+    elseif name=='Installa motore' then X.runtime.install(here)
     elseif name=='Informazioni' then UI.about_open=true
     elseif name=='Chiudi info' then UI.about_open=false
     elseif name=='Sito web' or name=='Email' then
@@ -46,13 +80,16 @@ function UI.action(name)
         else reaper.ExecProcess('xdg-open "'..target..'"',-2) end
     elseif name=='Rileva respiri' then X.settings.detect_breath=X.settings.detect_breath==false;X.save_settings()
     elseif name=='Rileva click' then X.settings.detect_clicks=not X.settings.detect_clicks;X.save_settings()
-    elseif name=='Filtro' then UI.filter=((UI.filter or 0)+1)%4;UI.order_events=nil;UI.scroll=0;UI.selected={}
+    elseif name=='Filtro' then UI.filter=((UI.filter or 0)+1)%7;UI.order_events=nil;UI.scroll=0;UI.selected={}
+    elseif name=='Precedente' then UI.step(-1)
+    elseif name=='Successivo' then UI.step(1)
     elseif name=='Ripara click' then X.apply_selected(UI.selected,'repair')
     elseif name=='Click confermato' then X.label(UI.selected,'click_confirmed')
     elseif name=='Falso click' then X.label(UI.selected,'click_false_positive')
     elseif name=='Schiocco' then X.label(UI.selected,'mouth_click_confirmed')
     elseif name=='Preserva voce' then X.label(UI.selected,'vocal_transient')
-    elseif name=='Click mancato' then UI.reveal_id=X.add_manual('missed_click',1)
+    elseif name=='Click mancato' or name=='Aggiungi click' then UI.reveal_id=X.add_manual('missed_click',1)
+    elseif name=='Aggiungi fiato' then UI.reveal_id=X.add_manual('missed_breath',0)
     elseif name=='Segnala' then
         local choice=gfx.showmenu('Respiro non rilevato|Click non rilevato|Falso positivo|Riparazione insoddisfacente|Cancella giudizio riparazione')
         if choice==1 then UI.reveal_id=X.add_manual('missed_breath')
@@ -65,6 +102,10 @@ function UI.action(name)
     elseif name=='Algoritmo' then
         local choice=gfx.showmenu('Auto|Lineare|Predittiva (Burg)|Nessuna riparazione')
         if choice>0 then X.repair_method(UI.selected,({'auto','linear','predictive','none'})[choice]) end
+    elseif name=='Durata %' then
+        local ok,value=reaper.GetUserInputs('Spazio del respiro da conservare',1,'Percentuale 1-99',tostring((X.settings.keep_fraction or .5)*100))
+        if ok then local n=tonumber(value);assert(n and n>0 and n<100,'Usa una percentuale tra 1 e 99');X.settings.keep_fraction=n/100;X.save_settings() end
+    elseif name=='Altri comandi' then UI.advanced=not UI.advanced
     elseif name=='Analizza' then X.begin('analyze',X.selected_items())
     elseif name=='Applica incluse' then X.begin('render',X.selected_items())
     elseif name=='Annulla lavoro' then X.cancel()
@@ -144,23 +185,45 @@ local function inside(x,y,w,h) return gfx.mouse_x>=x and gfx.mouse_x<x+w and gfx
 local function button(name,x,y,w,clicked)
     local hover=inside(x,y,w,29)
     color(hover and .24 or .16,hover and .34 or .23,hover and .43 or .29)
-    gfx.rect(x,y,w,29,1); text(x+8,y+6,name)
+    gfx.rect(x,y,w,29,1); local captions={Analizza='Analizza item',['Applica incluse']='Applica approvate',Includi='Approva',Escludi='Ignora',Tutte='Seleziona', ['Altri comandi']='Altri comandi'}; local caption=name=='Rileva respiri' and ('Respiri '..(X.settings.detect_breath~=false and 'ON' or 'OFF')) or name=='Rileva click' and ('Click '..(X.settings.detect_clicks and 'ON' or 'OFF')) or name=='Dimezza' and string.format('Conserva %.0f%%',(X.settings.keep_fraction or .5)*100) or name=='Attenua' and 'Attenua dB' or captions[name] or name; text(x+8,y+6,caption)
     UI.buttons[name]={x=x,y=y,w=w,h=29}
-    if clicked and hover then invoke(function() UI.action(name) end) end
+    if clicked and hover and (not X.busy or name=='Annulla lavoro') then invoke(function() UI.action(name) end) end
 end
 UI.wave=dofile(here..'/bc_direct_view.lua')(UI,X,invoke,text,color,inside)
+UI.track_review=dofile(here..'/bc_track_review.lua')(UI,X,invoke,text,color,inside)
+function UI.handle_key(key)
+    if X.busy then return end
+    if key==30064 then invoke(function() UI.step(-1) end)
+    elseif key==1685026670 then invoke(function() UI.step(1) end)
+    elseif key==13 then invoke(function() UI.action('Applica incluse') end)
+    elseif key==97 or key==65 then invoke(function() UI.action('Includi') end)
+    elseif key==114 or key==82 then invoke(function() UI.action('Escludi') end)
+    elseif key==32 then invoke(function() UI.action('Ascolta') end)
+    elseif key==110 or key==78 then invoke(function() UI.step(1) end)
+    elseif key==112 or key==80 then invoke(function() UI.step(-1) end)
+    elseif key==6579564 or key==127 then invoke(function() UI.action('Escludi') end)
+    elseif key==26 then invoke(function() UI.action('Undo') end)
+    elseif key==25 then invoke(function() UI.action('Redo') end) end
+end
 function UI.draw()
     local key=gfx.getchar() -- update native mouse/key events before reading their state
+    if key<0 then return false end -- a closed panel must not dirty a project one frame later
     local runtime_status=X.runtime.tick(here)
     if runtime_status then X.status=runtime_status end
     X.tick()
+    if X.last_error and UI.reported_error~=X.last_error then
+        UI.reported_error=X.last_error
+        local message=(X.last_error:match('^[^\r\n]*') or X.last_error):gsub('^.-%.lua:%d+: ','')
+        reaper.ShowMessageBox('Operazione non completata. Lavoro precedente conservato.\n\n'..message,'NL Breath Click Studio',0)
+    elseif not X.last_error then UI.reported_error=nil end
+    if UI.track_review.active then return UI.track_review.draw(key) end
     if UI.about_open then
         if key==27 then UI.about_open=false; return true end
         local clicked=(gfx.mouse_cap&1)==1 and (UI.last_mouse&1)==0
         UI.last_mouse=gfx.mouse_cap
-        color(.075,.095,.12); gfx.rect(0,0,gfx.w,gfx.h,1)
+        color(.055,.035,.09); gfx.rect(0,0,gfx.w,gfx.h,1)
         gfx.setfont(1,'Segoe UI',20)
-        text(30,35,UI.identity.name,.55,.87,.95)
+        text(30,35,UI.identity.name,.77,.58,1)
         gfx.setfont(1,'Segoe UI',17)
         text(30,78,'Versione '..UI.identity.version..' · REAPER adapter '..UI.identity.adapter_version)
         text(30,112,UI.identity.author)
@@ -185,6 +248,7 @@ function UI.draw()
         local ok,ctx=pcall(X.context,item); UI.ctx=ok and ctx or nil
         if not ok then X.status='Revisione non leggibile: '..tostring(ctx); X.last_error=X.status end
         if UI.ctx and UI.ctx.state then
+            X.ensure_waveform(UI.ctx.item)
             if X.status=='Seleziona una take audio.' then X.status='Seleziona un respiro e scegli il trattamento; trascina i bordi gialli per correggerlo.' end
             UI.selected={}; for i,e in ipairs(UI.ctx.state.plan.events) do if selected_ids[e.bcs_id] then UI.selected[i]=true end end
         end
@@ -215,17 +279,26 @@ function UI.draw()
     end
     local clicked=(gfx.mouse_cap&1)==1 and (UI.last_mouse&1)==0
     UI.last_mouse=gfx.mouse_cap
-    color(.075,.095,.12); gfx.rect(0,0,gfx.w,gfx.h,1)
+    color(.055,.035,.09); gfx.rect(0,0,gfx.w,gfx.h,1)
     gfx.setfont(1,'Segoe UI',17)
-    text(14,10,'NL Breath Click Studio · editing diretto',.55,.87,.95)
-    text(14,34,string.format('%s  |  %.1f dB · fade %.0f ms',X.settings.detector:upper(),X.settings.reduction_db,X.settings.fade_ms))
+    if UI.logo and UI.logo>=0 then local w,h=gfx.getimgdim(UI.logo);gfx.blit(UI.logo,1,0,0,0,w,h,10,3,46,46) end
+    text(64,10,'NL Breath Click Studio · editing diretto',.77,.58,1)
+    text(64,34,string.format('%s  |  %.1f dB · fade %.0f ms','Trattamento voce',X.settings.reduction_db,X.settings.fade_ms))
     local rows={
-        {{'Analizza',90},{'Applica incluse',125},{'Annulla lavoro',122},{'Da selezione',113},{'Usa selezione',122},{'Bordi...',76},{'Impostazioni',110}},
+        {{'Analizza',90},{'Analizza tracce',130},{'Applica incluse',125},{'Annulla lavoro',122},{'Da selezione',113},{'Usa selezione',122},{'Bordi...',76},{'Impostazioni',110}},
         {{'Attenua',85},{'Silenzia',85},{'Taglia',76},{'Dimezza',89},{'Compatta voce',137},{'Mantieni sync',137}},
         {{'Tutte',63},{'Includi',78},{'Escludi',78},{'Conferma respiro',153},{'Falso positivo',135},{'Mancato',87},{'Segnala',90}},
-        {{'Originale',98},{'Elaborato',98},{'Ascolta',90},{'Undo',73},{'Redo',73},{'Fusion / DSP',119},{'Motore',82},{'Aiuto',70}},
+        {{'Originale',98},{'Elaborato',98},{'Ascolta',90},{'Undo',73},{'Redo',73},{'Fusion / DSP',119},{'Motore',82},{'Aiuto',70},{'Precedente',100},{'Successivo',100}},
         {{'Esporta etichette',158},{'Crea profilo',120},{'Profilo',84},{'Carica profilo',139},{'Informazioni',125},{'Installa motore',139}},
     }
+    if not UI.advanced then rows={
+        {{'Analizza',90},{'Analizza tracce',130},{'Applica incluse',125},{'Annulla lavoro',122},{'Aggiungi fiato',114},{'Aggiungi click',116},{'Impostazioni',110}},
+        {{'Attenua',110},{'Silenzia',85},{'Dimezza',120},{'Durata %',90},{'Mantieni sync',137},{'Compatta voce',137}},
+        {{'Originale',98},{'Elaborato',98},{'Ascolta',90},{'Includi',78},{'Escludi',78},{'Tutte',63}},
+    } end
+    button('Altri comandi',gfx.w-143,12,129,clicked)
+    if UI.track_review.items then button('Lista tracce',gfx.w-265,12,116,clicked) end
+    local lift=UI.advanced and 0 or 70
     for row,buttons in ipairs(rows) do local x=14; for _,b in ipairs(buttons) do button(b[1],x,54+(row-1)*35,b[2],clicked); x=x+b[2]+6 end end
     -- A/B and Undo can replace the source while a button is being drawn.
     -- The waveform below must use the new source/view in this same frame.
@@ -248,18 +321,20 @@ function UI.draw()
     local name=ctx and reaper.GetTakeName(ctx.active) or 'Nessuna take selezionata'
     local included=0; for _,e in ipairs(events) do if e.approved then included=included+1 end end
     local timing=ctx and ctx.state and ctx.state.timing=='sync' and 'Mantieni sincronizzazione' or 'Compatta voce nell\'item'
-    text(14,235,name:sub(1,45)..' · '..timing..' · profili R:'..(X.settings.profile_active and 'on' or 'off')..' C:'..(X.settings.click_profile_active and 'on' or 'off'))
+    text(14,235-lift,name:sub(1,45)..' · '..timing..' · profili R:'..(X.settings.profile_active and 'on' or 'off')..' C:'..(X.settings.click_profile_active and 'on' or 'off'))
     local outside=ctx and ctx.state and #(ctx.state.outside_review or {}) or 0
     local applied=0; for _,e in ipairs(events) do if e.bcs_applied then applied=applied+1 end end
-    text(14,258,string.format('%d eventi · %d applicati · %d inclusi · %d esclusi%s',#events,applied,included,#events-included,
+    local undecided=0;for _,e in ipairs(events) do if e.enabled~=false and not e.approved and e.decision_source~='user' then undecided=undecided+1 end end
+    local filter_names={'Tutti','Respiri','Click','Incerti / voce','Da decidere','Impulsi e schiocchi','Riparazioni da rivedere'}
+    text(14,258-lift,string.format('%d eventi · %d applicati · %d inclusi · %d da decidere · filtro: %s%s',#events,applied,included,undecided,filter_names[(UI.filter or 0)+1],
         outside>0 and (' · '..outside..' correzioni fuori item conservate') or ''),.65,.75,.8)
     local tools={{'Rileva respiri',130},{'Rileva click',120},{'Filtro',65},{'Ripara click',105},{'Algoritmo',95}}
     local tx=14;for _,b in ipairs(tools) do button(b[1],tx,gfx.h-106,b[2],clicked);tx=tx+b[2]+6 end
     text(tx,gfx.h-102,(X.settings.detect_breath~=false and 'Respiri ON' or 'Respiri OFF')..' · '..(X.settings.detect_clicks and 'Click ON' or 'Click OFF'),.5,.9,.8)
     local labels_click={{'Click confermato',145},{'Falso click',105},{'Click mancato',125},{'Schiocco',95},{'Preserva voce',130},{'Solo rimosso',125}}
-    tx=14;for _,b in ipairs(labels_click) do button(b[1],tx,gfx.h-71,b[2],clicked);tx=tx+b[2]+6 end
-    UI.wave.draw(ctx,events,clicked,283)
-    local top,bottom,height=439,gfx.h-110,27
+    tx=14;if UI.advanced then for _,b in ipairs(labels_click) do button(b[1],tx,gfx.h-71,b[2],clicked);tx=tx+b[2]+6 end end
+    UI.wave.draw(ctx,events,clicked,283-lift)
+    local top,bottom,height=439-lift,gfx.h-(UI.advanced and 110 or 75),27
     UI.list_top=top
     local visible=math.max(1,math.floor((bottom-top)/height))
     if UI.reveal_index then
@@ -271,11 +346,11 @@ function UI.draw()
     if gfx.mouse_wheel~=0 then UI.scroll=UI.scroll-math.floor(gfx.mouse_wheel/120)*3; gfx.mouse_wheel=0 end
     UI.scroll=math.max(0,math.min(UI.scroll,math.max(0,#UI.order-visible)))
     local modes={attenuate='Attenua',silence='Silenzia',cut='Taglia',halve='Dimezza'}
-    local kinds={digital_click='Click digitale',saliva_click='Saliva breve',mouth_click='Schiocco',speech_overlap='Click/voce incerto',vocal_transient='Transiente vocale',low_level_impulse='Impulso debole: rivedere',band_limited_click='Schiocco morbido: rivedere'}
+    local kinds={digital_click='Click digitale',saliva_click='Saliva breve',mouth_click='Schiocco',speech_overlap='Click/voce incerto',vocal_transient='Transiente vocale',low_level_impulse='Impulso debole: rivedere',band_limited_click='Schiocco morbido: rivedere',isolated_click_review='Impulso isolato: rivedere'}
     for row=1,visible do
         local index=UI.order[row+UI.scroll]; local e=events[index]; if not e then break end
         local y=top+(row-1)*height
-        if UI.selected[index] then color(.12,.30,.41); gfx.rect(12,y,gfx.w-24,height-2,1) end
+        if UI.selected[index] then color(.29,.12,.46); gfx.rect(12,y,gfx.w-24,height-2,1) end
         local sr=ctx.state.plan.sample_rate
         local a,b=X.event_interval(ctx,e)
         local labels={breath_confirmed='confermato',false_positive='falso positivo',missed_breath='mancato confermato',editorial_exclusion='escluso editoriale',click_confirmed='click confermato',click_false_positive='falso click',missed_click='click mancato',mouth_click_confirmed='schiocco confermato',vocal_transient='voce preservata'}
@@ -297,11 +372,8 @@ function UI.draw()
     end
     local status=X.status:match('^[^\r\n]*') or X.status
     text(14,gfx.h-37,status:sub(1,125),X.last_error and 1 or .6,X.last_error and .55 or .84,.63)
-    text(14,gfx.h-17,'Ctrl/Shift: selezione multipla · Spazio: ascolta · Canc: escludi · Ctrl+Z/Y: Undo/Redo',.5,.6,.67)
-    if key==32 then invoke(function() UI.action('Ascolta') end)
-    elseif key==6579564 or key==127 then invoke(function() UI.action('Escludi') end)
-    elseif key==26 then invoke(function() UI.action('Undo') end)
-    elseif key==25 then invoke(function() UI.action('Redo') end) end
+    text(14,gfx.h-17,'Su/Giu: evento · Spazio: ascolta/stop · A/R: includi/escludi · Invio: applica incluse · Ctrl+Z/Y: Undo/Redo',.5,.6,.67)
+    UI.handle_key(key)
     gfx.update()
     return key>=0 and key~=27
 end
@@ -311,7 +383,8 @@ function UI.open(title,development)
     local engine_ready=pcall(X.engine)
     if not engine_ready and reaper.file_exists(here..'/runtime-release.json') then X.runtime.install(here) end
     gfx.init(title or 'NL Breath Click Studio - REAPER preview',1040,760,0)
-    reaper.atexit(function() X.cancel(); X.stop_preview(); UI.wave.close(); gfx.quit() end)
+    UI.logo=gfx.loadimg(31,here..'/../assets/nl-logo.png')
+    reaper.atexit(function() X.cancel(); X.stop_preview(); X.close_waveforms(); UI.wave.close(); gfx.quit() end)
     local function frame()
         local ok,keep=xpcall(UI.draw,debug.traceback)
         if ok and keep then reaper.defer(frame)

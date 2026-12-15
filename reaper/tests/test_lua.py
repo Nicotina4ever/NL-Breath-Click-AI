@@ -53,7 +53,7 @@ assert panel.identity.name == 'NL Breath Click Studio'
 assert panel.identity.author == 'Nicola Lanci Voice Over'
 assert panel.identity.email == 'info@nicolalanci.com'
 assert panel.identity.website == 'www.nicolalanci.com'
-assert panel.identity.version == '1.0.0-rc.3'
+assert panel.identity.version == '1.0.0'
 lua.globals()['panel'] = panel
 lua.execute("""
 local command
@@ -121,7 +121,7 @@ local helpers
 for i=1,40 do local name,value=debug.getupvalue(adapter.begin,i);if not name then break end;if name=='H' then helpers=value end end
 assert(helpers)
 assert(helpers.automatic_approval({kind=1,enabled=true,classification='saliva_click'}))
-for _,category in ipairs({'band_limited_click','speech_overlap','low_level_impulse','future_unknown_click'}) do
+for _,category in ipairs({'band_limited_click','isolated_click_review','speech_overlap','low_level_impulse','future_unknown_click'}) do
  assert(not helpers.automatic_approval({kind=1,enabled=true,classification=category}),category)
 end
 reaper.genGuid=function() return '{NEW-ID}' end
@@ -158,3 +158,19 @@ assert(calls==2)
 description='External editor operation'
 assert(not pcall(adapter.undo,false) and calls==2)
 """)
+
+# Review shortcuts call existing actions; no input is sent to any DAW session.
+lua.execute("""
+local step,action=panel.step,panel.action
+local received
+panel.step=function(d)received=d end
+panel.action=function(a)received=a end
+panel.handle_key(30064);assert(received==-1)
+panel.handle_key(1685026670);assert(received==1)
+panel.handle_key(32);assert(received=='Ascolta')
+panel.handle_key(97);assert(received=='Includi')
+panel.handle_key(114);assert(received=='Escludi')
+panel.handle_key(13);assert(received=='Applica incluse')
+panel.step,panel.action=step,action
+""")
+print('REVIEW KEYS OK: arrows, Space, A/R and Enter; no physical input injected')
