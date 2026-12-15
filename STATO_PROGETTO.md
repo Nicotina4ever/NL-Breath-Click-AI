@@ -1,3 +1,18 @@
+# Release 1.0.0 pubblicata — 2026-12-16
+
+GitHub Release v1.0.0 pubblicata su Nicotina4ever/NL-Breath-Click-AI con 5
+asset: standalone Windows zip + sha256, REAPER Windows Beta zip + sha256,
+runtime-release.json. Packaging con provenance verificata (SourceCommit
+c00cf4c, version 1.0.0 nel binario e nei manifest). Branch
+codex/breath-mouth-rc3 e tag v1.0.0 pushati. Marker spostati dall'utente:
+test automatizzato in standalone/tests/test_edit_engine.py (espansione e
+restringimento, taglio alle nuove posizioni, sorgente intatta) PASS; lato
+REAPER gia' coperto da X.sync_markers (posizioni correnti lette dai marker
+nativi). Collaudo CLI su 3 copie reali da materiale_flat (analyze + process,
+-12 dB sui respiri, fuori intervalli 0.000 dB). current_regions.lua resta
+opt-in e richiede un fixture con click reali: non in CTest, non un bug.
+Prossima azione: ascolto professionale umano e verifica su Windows pulito.
+
 # Promozione a versione stabile 1.0.0 — 2026-12-15
 
 Branch codex/breath-mouth-rc3. Da RC3 a **1.0.0 stabile**: rimosso il suffisso
