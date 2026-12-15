@@ -142,6 +142,51 @@ def main():
         assert sha(source) == original_hash
         print("OK cut multipli, durata, TimeMap, marker, sorgente invariata")
 
+        # Marker spostati dall'utente: il taglio deve seguire le NUOVE
+        # posizioni del piano, non quelle originali della detection.
+        # Espansione: il marker viene trascinato oltre i bordi originali.
+        moved_out = [dict(events[0])]
+        moved_out[0]["start"] = events[0]["start"] - 2000
+        moved_out[0]["end"] = events[0]["end"] + 2000
+        make_plan(source, sr, frames, moved_out)
+        outdir = os.path.join(temp, "moved_out")
+        run(CLI, "edit", source, "--out-dir", outdir, "--plan",
+            os.path.join(temp, "plan.json"))
+        report = report_for(outdir)
+        moved_removed = moved_out[0]["end"] - moved_out[0]["start"]
+        assert report["removed_samples"] == moved_removed, report
+        out, _ = sf.read(output_wav(outdir), dtype="int16")
+        expected = np.concatenate([original[:moved_out[0]["start"]],
+                                   original[moved_out[0]["end"]:]])
+        assert len(out) == len(expected), (len(out), len(expected))
+        assert np.max(np.abs(out.astype(np.int32)
+                             - expected.astype(np.int32))) <= 1
+        assert report["operations"][0]["start"] == moved_out[0]["start"], report
+        assert report["operations"][0]["end"] == moved_out[0]["end"], report
+        assert sha(source) == original_hash
+        print("OK marker spostati (espansione): taglio alle nuove posizioni")
+
+        # Restringimento: il marker viene trascinato dentro l'evento originale;
+        # i bordi originali non toccati devono restare nel file di uscita.
+        moved_in = [dict(events[0])]
+        moved_in[0]["start"] = events[0]["start"] + 2000
+        moved_in[0]["end"] = events[0]["end"] - 2000
+        make_plan(source, sr, frames, moved_in)
+        outdir = os.path.join(temp, "moved_in")
+        run(CLI, "edit", source, "--out-dir", outdir, "--plan",
+            os.path.join(temp, "plan.json"))
+        report = report_for(outdir)
+        assert report["removed_samples"] == moved_in[0]["end"] - moved_in[0]["start"], report
+        out, _ = sf.read(output_wav(outdir), dtype="int16")
+        # Ricostruzione completa: tutto tranne il nucleo interno al marker
+        # spostato deve essere identico all'originale.
+        expected = np.concatenate([original[:moved_in[0]["start"]],
+                                   original[moved_in[0]["end"]:]])
+        assert len(out) == len(expected), (len(out), len(expected))
+        assert np.max(np.abs(out.astype(np.int32)
+                             - expected.astype(np.int32))) <= 1
+        print("OK marker spostati (restringimento): bordi originali preservati")
+
         # Dimezza al 50%: rimuove la parte centrale di ogni evento.
         half_events = []
         for e in events:
