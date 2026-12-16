@@ -29,6 +29,8 @@ REAPER, pannello e manifest: 1.0.0.
   3 item analizzati, marker nativi visibili, attenuazione renderizzata, copia
   `Test_BreathClick_edited.rpp` salvata solo nel sandbox, riapertura verificata.
   Ri-passato dopo il restyling GUI (c0ec00f): stesso esito **PASS** 17 check.
+  Ri-passato dopo l'ottimizzazione build/pip (2026-12-16): **PASS**, progetto
+  utente aperto dal percorso originale, mai copiato o modificato.
 - Restyling GUI con identita' NL neon (c0ec00f, pushato): palette viola/magenta/
   ciano dal logo in `reaper/BreathClickStudio.lua` (fondo, pulsanti, selezione,
   eventi: respiro ambra, click/schiocco magenta), logo NL nel pannello
@@ -51,6 +53,18 @@ REAPER, pannello e manifest: 1.0.0.
   canonico) con `INVENTARIO.tsv` e `README.md`. Vi sono consolidati: vecchio
   `da_eliminare` del repo, wav spaiati in radice, package RC2/RC3 in `dist/`,
   note release RC2/RC3 e progresso REAPER storico in `docs/`.
+- Ottimizzazione cartella `build/` (2026-12-16, riordino_build_2026-12-16):
+  spostati in archivio 3 staging `package_studio_1.0.0_*` obsoleti (~111 MB,
+  superseduti dagli zip in `dist/`), `host_requests` (148 file transitori),
+  `runs/current_regions_final`, `test_work` e `maintenance` (~9 MB). Build da
+  ~284 MB a ~174 MB. Conservati: `bin/Release` (binari + modelli),
+  `reaper_sandbox/portable`, `dist/`.
+- Ottimizzazione pip `python_win` (2026-12-16): rimossi ~29 pacchetti non
+  usati (librosa/numba/llvmlite, onnx/onnxruntime/onnxscript, requests,
+  fsspec, networkx, intervaltree, ml_dtypes, sortedcontainers, ecc.).
+  Conservati e verificati: numpy, soundfile, scikit-learn (+joblib, scipy,
+  cloudpickle, narwhals come dipendenze), lupa, pip/setuptools/wheel.
+  Import check OK dopo il riordino.
 - Cronologia completa dei stati precedenti: `docs/STORICO_STATO.md`.
 
 ## Prossima azione
