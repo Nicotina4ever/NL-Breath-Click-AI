@@ -13,7 +13,7 @@ end
 function V.draw(ctx,events,clicked,top)
     local index; for i in pairs(UI.selected) do if events[i] then index=index and math.min(index,i) or i end end
     local e=index and events[index]
-    color(.055,.075,.09); gfx.rect(14,top,gfx.w-28,145,1)
+    color(.094,.063,.145); gfx.rect(14,top,gfx.w-28,145,1)
     if not e then text(24,top+14,'Seleziona un respiro: trascina i bordi qui, oppure usa la selezione temporale di REAPER.'); return end
     local sr=ctx.state.plan.sample_rate
     local valid,first,last=pcall(X.view,ctx)
@@ -41,7 +41,7 @@ function V.draw(ctx,events,clicked,top)
         if count==0 then V.cache_key=nil end -- a not-yet-built source is retried next frame
     end
     if V.cache then
-        color(.32,.51,.59)
+        color(.24,.76,.84)
         for i=1,math.min(V.cache.count,V.cache.n) do
             local max,min=V.cache.buffer[i],V.cache.buffer[V.cache.n+i]
             gfx.line(left+i,y+height*.5-max*height*.45,left+i,y+height*.5-min*height*.45)

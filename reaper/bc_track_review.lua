@@ -85,7 +85,7 @@ function T.draw(key)
     if T.project~=reaper.EnumProjects(-1,'') then T.active=false;UI.refresh=-1;return true end
     rebuild()
     local clicked=(gfx.mouse_cap&1)==1 and (UI.last_mouse&1)==0;UI.last_mouse=gfx.mouse_cap
-    color(.055,.035,.09);gfx.rect(0,0,gfx.w,gfx.h,1);gfx.setfont(1,'Segoe UI',17)
+    color(.094,.063,.145);gfx.rect(0,0,gfx.w,gfx.h,1);gfx.setfont(1,'Segoe UI',17)
     text(14,12,'NL Breath Click Studio · revisione tracce',.77,.58,1)
     text(14,38,string.format('%d item · %d eventi nel filtro · %d item non supportati',#(T.items or {}),#T.rows,#(T.skipped or {})))
     if #(T.skipped or {})>0 then text(14,62,T.skipped[1]:sub(1,120),.95,.7,.4) end
@@ -94,7 +94,7 @@ function T.draw(key)
         local caption=({['Applica incluse']='Applica approvate',Includi='Approva',Escludi='Ignora',Dettaglio='Modifica evento',Tutte='Seleziona tutte'})[name] or name
         local w=math.max(64,#caption*9+18)
         if x+w>gfx.w-14 then x=14;y=y+34 end
-        color(.17,.10,.25);gfx.rect(x,y,w,29,1);text(x+8,y+6,caption)
+        color(.125,.086,.204);gfx.rect(x,y,w,29,1);text(x+8,y+6,caption)
         if clicked and inside(x,y,w,29) and (not X.busy or name=='Annulla lavoro' or name=='Singolo item') then invoke(function()T.action(name)end) end
         x=x+w+6
     end
@@ -109,7 +109,7 @@ function T.draw(key)
     for n=1,visible do
         local index=T.scroll+n;local row=T.rows[index];if not row then break end
         local ry=top+(n-1)*27
-        if T.selected[row.id] then color(.29,.12,.46);gfx.rect(12,ry,gfx.w-24,25,1) end
+        if T.selected[row.id] then color(.30,.16,.52);gfx.rect(12,ry,gfx.w-24,25,1) end
         text(18,ry+3,string.format('%s %8.3f–%8.3f  BC%02d  %s · %s · %s',row.e.approved and '[x]' or '[ ]',row.a,row.b,
             row.e.bcs_short or row.index,row.e.kind==1 and 'Click' or 'Respiro',X.event_status(row.e),row.name):sub(1,125))
         if clicked and inside(12,ry,gfx.w-24,27) then

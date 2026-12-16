@@ -177,6 +177,8 @@ function UI.action(name)
         reaper.ShowMessageBox('Seleziona un evento nella lista o con una selezione temporale in REAPER.\nTrascina le maniglie gialle per correggere i bordi, oppure premi Usa selezione.\nAttenua / Silenzia / Taglia / Dimezza applicano subito SOLO gli eventi selezionati, sulla stessa take e traccia. Applica incluse rimane il batch.\n\nCompatta voce accorcia l\'audio dentro l\'item. Mantieni sync riempie il tempo liberato con pausa e conserva la durata. Gli altri item e cue non si spostano.\nOriginale / Elaborato cambiano sorgente sulla stessa take; Ctrl+Z/Y annulla/ripete. Conserva BreathClick Media con il progetto.\n\nApprendimento facoltativo: Conferma respiro, Falso positivo, Mancato. Escludi e\' solo editoriale. Esporta etichette crea una sessione standalone. Crea profilo usa solo etichette esplicite degli item selezionati e richiede registrazioni indipendenti. Profilo attiva o carica lo stesso calibratore .ini della standalone.','NL Breath Click Studio - editing diretto',0)
     end
 end
+-- Palette NL (dal logo neon: viola, magenta, ciano) — stessa identita' del theme.h standalone.
+local NL={bg={.094,.063,.145},panel={.125,.086,.204},accent={.30,.16,.52},accent_hover={.40,.22,.66},cyan={.24,.76,.84},magenta={.91,.08,.46},amber={.94,.69,.24},text={.84,.86,.89},dim={.55,.58,.63}}
 local function color(r,g,b,a) gfx.set(r,g,b,a or 1) end
 local function text(x,y,value,r,g,b)
     color(r or .9,g or .91,b or .93); gfx.x=x; gfx.y=y; gfx.drawstr(value)
@@ -184,7 +186,7 @@ end
 local function inside(x,y,w,h) return gfx.mouse_x>=x and gfx.mouse_x<x+w and gfx.mouse_y>=y and gfx.mouse_y<y+h end
 local function button(name,x,y,w,clicked)
     local hover=inside(x,y,w,29)
-    color(hover and .24 or .16,hover and .34 or .23,hover and .43 or .29)
+    color(hover and NL.accent_hover[1] or NL.panel[1],hover and NL.accent_hover[2] or NL.panel[2],hover and NL.accent_hover[3] or NL.panel[3])
     gfx.rect(x,y,w,29,1); local captions={Analizza='Analizza item',['Applica incluse']='Applica approvate',Includi='Approva',Escludi='Ignora',Tutte='Seleziona', ['Altri comandi']='Altri comandi'}; local caption=name=='Rileva respiri' and ('Respiri '..(X.settings.detect_breath~=false and 'ON' or 'OFF')) or name=='Rileva click' and ('Click '..(X.settings.detect_clicks and 'ON' or 'OFF')) or name=='Dimezza' and string.format('Conserva %.0f%%',(X.settings.keep_fraction or .5)*100) or name=='Attenua' and 'Attenua dB' or captions[name] or name; text(x+8,y+6,caption)
     UI.buttons[name]={x=x,y=y,w=w,h=29}
     if clicked and hover and (not X.busy or name=='Annulla lavoro') then invoke(function() UI.action(name) end) end
@@ -221,7 +223,8 @@ function UI.draw()
         if key==27 then UI.about_open=false; return true end
         local clicked=(gfx.mouse_cap&1)==1 and (UI.last_mouse&1)==0
         UI.last_mouse=gfx.mouse_cap
-        color(.055,.035,.09); gfx.rect(0,0,gfx.w,gfx.h,1)
+        color(NL.bg[1],NL.bg[2],NL.bg[3]); gfx.rect(0,0,gfx.w,gfx.h,1)
+        if UI.logo and UI.logo>=0 then local w,h=gfx.getimgdim(UI.logo);gfx.blit(UI.logo,1,0,0,0,w,h,gfx.w-150,10,140,140) end
         gfx.setfont(1,'Segoe UI',20)
         text(30,35,UI.identity.name,.77,.58,1)
         gfx.setfont(1,'Segoe UI',17)
@@ -279,7 +282,7 @@ function UI.draw()
     end
     local clicked=(gfx.mouse_cap&1)==1 and (UI.last_mouse&1)==0
     UI.last_mouse=gfx.mouse_cap
-    color(.055,.035,.09); gfx.rect(0,0,gfx.w,gfx.h,1)
+    color(NL.bg[1],NL.bg[2],NL.bg[3]); gfx.rect(0,0,gfx.w,gfx.h,1)
     gfx.setfont(1,'Segoe UI',17)
     if UI.logo and UI.logo>=0 then local w,h=gfx.getimgdim(UI.logo);gfx.blit(UI.logo,1,0,0,0,w,h,10,3,46,46) end
     text(64,10,'NL Breath Click Studio · editing diretto',.77,.58,1)
@@ -350,11 +353,11 @@ function UI.draw()
     for row=1,visible do
         local index=UI.order[row+UI.scroll]; local e=events[index]; if not e then break end
         local y=top+(row-1)*height
-        if UI.selected[index] then color(.29,.12,.46); gfx.rect(12,y,gfx.w-24,height-2,1) end
+        if UI.selected[index] then color(NL.accent[1],NL.accent[2],NL.accent[3]); gfx.rect(12,y,gfx.w-24,height-2,1) end
         local sr=ctx.state.plan.sample_rate
         local a,b=X.event_interval(ctx,e)
         local labels={breath_confirmed='confermato',false_positive='falso positivo',missed_breath='mancato confermato',editorial_exclusion='escluso editoriale',click_confirmed='click confermato',click_false_positive='falso click',missed_click='click mancato',mouth_click_confirmed='schiocco confermato',vocal_transient='voce preservata'}
-        local cr,cg,cb=.91,.86,.65;if e.kind==1 then cr,cg,cb=.98,.57,.43 end;if not e.approved then cr,cg,cb=.48,.52,.56 end
+        local cr,cg,cb=NL.amber[1],NL.amber[2],NL.amber[3];if e.kind==1 then cr,cg,cb=NL.magenta[1],NL.magenta[2],NL.magenta[3] end;if not e.approved then cr,cg,cb=NL.dim[1],NL.dim[2],NL.dim[3] end
         text(19,y+3,(e.approved and '[x]' or '[ ]')..string.format(' BC%02d   %7.3f → %7.3f    %-8s  %s · %s%s',e.bcs_short or index,a,b,modes[e.mode] or e.mode,e.kind==1 and (kinds[e.classification] or 'Click') or 'Respiro',X.event_status(e),e.repair_feedback=='unsatisfactory' and ' · riparazione da rivedere' or labels[e.learning_label] and (' · '..labels[e.learning_label]) or ''),cr,cg,cb)
         if clicked and inside(12,y,gfx.w-24,height) then
             if (gfx.mouse_cap&4)~=0 then UI.selected[index]=not UI.selected[index] or nil
