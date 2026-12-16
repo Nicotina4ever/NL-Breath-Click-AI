@@ -869,6 +869,10 @@ bool EditorWindow::create(HINSTANCE instance) {
         return false;
     }
 
+    // I file trascinati sulla finestra vengono aperti come tracce, come se
+    // fossero stati passati da riga di comando.
+    DragAcceptFiles(window_, TRUE);
+
     ShowWindow(window_, SW_SHOW);
     UpdateWindow(window_);
     return true;
@@ -1610,6 +1614,23 @@ LRESULT EditorWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
             GetClientRect(window_, &client);
             FillRect(dc, &client, backgroundBrush_);
             return 1;
+        }
+
+        case WM_DROPFILES: {
+            // File trascinati sulla finestra: ogni file diventa una traccia.
+            HDROP drop = reinterpret_cast<HDROP>(wParam);
+            const UINT count = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
+            for (UINT i = 0; i < count; ++i) {
+                const UINT length = DragQueryFileW(drop, i, nullptr, 0);
+                if (length == 0) continue;
+                std::wstring buffer(length, L'\0');
+                DragQueryFileW(drop, i, buffer.data(), length + 1);
+                buffer.resize(length);
+                const std::string path = toUtf8(buffer);
+                if (!path.empty()) addTrackAndLoad(path);
+            }
+            DragFinish(drop);
+            return 0;
         }
 
         case WM_CLOSE:
