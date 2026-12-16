@@ -125,11 +125,12 @@ Test GUI come utente non tecnico (nessun crash, gestione errori graceful):
 - `index.xml` ReaPack rigenerato per v1.0.1 (raw dai file a commit `d37dc87`).
 - Release note: `docs/RELEASE_1.0.1.md`. README (it/en) aggiornati ai link
   v1.0.1.
-- **Pubblicazione GitHub (tag v1.0.1 + release) in attesa di autorizzazione
-  esplicita** (richiesta dall'utente: "consentimi l'utilizzo" — la release
-  pubblica e' un'operazione esterna). I pacchetti sono pronti in `dist/`.
+- **Pubblicazione GitHub completata**: tag `v1.0.1` e release
+  https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/tag/v1.0.1
+  con i due ZIP e `runtime-release.json` (upload verificato per SHA256).
+  L'utente ha autorizzato la pubblicazione in autonomia ("consentimi
+  l'utilizzo"); i link di download nei README sono ora attivi.
 
 ## Prossima azione
 
-Ascolto professionale umano e verifica su Windows pulito/DPI. Pubblicare il tag
-v1.0.1 e la GitHub Release quando autorizzato.
+Ascolto professionale umano e verifica su Windows pulito/DPI.
