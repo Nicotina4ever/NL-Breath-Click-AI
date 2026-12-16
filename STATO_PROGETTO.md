@@ -159,6 +159,6 @@ Test GUI come utente non tecnico (nessun crash, gestione errori graceful):
 
 ## Prossima azione
 
-Pubblicare release 1.0.2 (tag, ZIP standalone+REAPER, index.xml ReaPack) e
-aggiornare i link di download nei README. Ascolto professionale umano e
-verifica su Windows pulito/DPI.
+Release 1.0.2 pubblicata (tag v1.0.2, ZIP standalone+REAPER, index.xml ReaPack
+aggiornato su `main`). Resto: ascolto professionale umano e verifica su
+Windows pulito/DPI.
