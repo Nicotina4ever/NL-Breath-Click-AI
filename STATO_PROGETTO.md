@@ -1,9 +1,64 @@
-# Stato corrente — NL Breath Click Studio 1.0.5
+# Stato corrente — NL Breath Click Studio 1.0.6
 
-Release **1.0.5** (branch `codex/breath-mouth-rc3`). Versione nel binario,
-action REAPER, pannello e manifest: 1.0.5. Novita': UX dinamica con menu
-contestuali, automazione delle etichette di training, rilevamento clipping
-esposto in entrambe le versioni e profilo personale ricaricato da solo.
+Release **1.0.6** (branch `codex/breath-mouth-rc3`). Versione nel binario,
+action REAPER, pannello e manifest: 1.0.6. Novita': flusso base REAPER piu'
+pulito (niente trattamenti ridondanti nella modalita' base), collaudo GUI reale
+di standalone e pannello REAPER con mouse/tastiera nativi.
+
+## Collaudo GUI come utente reale — 16/12/2026
+
+Pilotate davvero le due GUI con un bridge (`build/gui_driver.py`: pywinauto +
+pyautogui + mss) e con l'harness nativo REAPER, come un operatore:
+
+- **Standalone** (`bc_studio.exe` su copia wav): finestra pulita, toolbar
+  (Importa/Analizza/Seleziona/Riproduci/Stop/Anteprima/Applica/Rileva respiri/
+  click/clipping/Profilo/?), analisi reale "12 respiri, 0 click, 0 clipping",
+  selezione evento sulla waveform, menu contestuale completo (Tipo/Seleziona/
+  Modalita'/Tutti/Ripara/Regola/Bordi/Escludi-Includi/Aggiungi), Applica apre il
+  salvataggio. `intervention_test` **35/35** (Taglia/Dimezza/Silenzia/Attenua
+  applicano e il pannello mostra "Intervento: X").
+- **REAPER** (harness nativo `ui_harness.lua`, mouse/tastiera reali): **16/16
+  check PASS** in modalita' avanzata — drag bordo, Silenzia, Ctrl+Z, Escludi ->
+  falso positivo (automazione), Spazio play/stop, Dimezza, Mantieni sync, A/B,
+  Analizza tracce. Screenshot reali della finestra del pannello.
+
+## Flusso base REAPER piu' pulito — 1.0.6
+
+- **Modalita' base lineare**: `Analizza -> gestisci eventi -> Applica incluse`.
+  I trattamenti (Attenua/Silenzia/Taglia/Dimezza/Compatta/Mantieni sync) escono
+  dal menu dopo **Applica incluse**, non da pulsanti sparpagliati. Riga base:
+  Analizza, Applica incluse, Annulla lavoro, Aggiungi fiato, Aggiungi click,
+  Impostazioni; poi Originale, Elaborato, Ascolta, Includi, Escludi, Approva tutti.
+- **Modalita' avanzata** ("Altri comandi"): set completo pulsanti per esperti.
+- Automazione invariata (rimuovi -> falso positivo, aggiungi -> mancato).
+
+## Test e verifiche 1.0.6
+
+- CTest Release seriale: 42/43 PASS. `bc_studio_rc2_gui` e' il **flake
+  preesistente** documentato (check drag/boundary timing-sensitive sul PostMessage
+  della waveform): fallisce ~2-4 volte indipendentemente dalle modifiche (il
+  standalone non e' stato toccato in questa release); `bc_studio_gui_interaction`
+  passa al rerun (47/47).
+- Test Lua PASS. Harness GUI REAPER nativo 16/16 PASS.
+- Audio originali `materiale_flat` e dataset di training intatti.
+
+## Pubblicazione 1.0.6 — 16/12/2026
+
+- Pacchetti 1.0.6 generati e **verificati** (`verify_distributions` passed):
+  - `dist/NL_Breath_Click_Studio_Windows_Standalone_1.0.6.zip`
+    SHA256 `6839586227ca8f53a9a212a421276cd5689bccb27a2d288d416ab90e8ae4bc9a`
+  - `dist/NL_Breath_Click_Studio_REAPER_Windows_Beta_1.0.6.zip`
+    SHA256 `ca5133d6821e20468808f45f545c1c8d33171ea3813b0b91965c582a512ef2bd`
+- Binari ricostruiti con `BC_SOURCE_COMMIT=1c29c9c...` (provenienza verificata).
+- `index.xml` ReaPack rigenerato e puntato al commit `1c29c9c`.
+- SHA256SUMS.txt rigenerato per 1.0.6; ZIP 1.0.5 archiviate in `da_eliminare/`.
+- **Pubblicazione GitHub**: tag `v1.0.6` e release con i due ZIP (upload
+  verificato per SHA256). Branch `codex/breath-mouth-rc3` pushato.
+
+## Prossima azione
+
+Release 1.0.6 pubblicata (flusso base REAPER pulito, collaudo GUI reale). Resto:
+ascolto professionale umano e verifica su Windows pulito/DPI.
 
 ## UX dinamica, automazione e clipping — 1.0.5
 
@@ -244,23 +299,3 @@ Test GUI come utente non tecnico (nessun crash, gestione errori graceful):
   con i due ZIP e `runtime-release.json` (upload verificato per SHA256).
   L'utente ha autorizzato la pubblicazione in autonomia ("consentimi
   l'utilizzo"); i link di download nei README sono ora attivi.
-
-## Pubblicazione 1.0.5 — 16/12/2026
-
-- Pacchetti 1.0.5 generati e **verificati** (`verify_distributions` passed):
-  - `dist/NL_Breath_Click_Studio_Windows_Standalone_1.0.5.zip`
-    SHA256 `fcc24156fd04a9574d970873b6bbf635da47d92312dce1433d2956caf073a6f3`
-  - `dist/NL_Breath_Click_Studio_REAPER_Windows_Beta_1.0.5.zip`
-    SHA256 `fc31d3c784334f23e3afe9343915b78747a1f3b7c55800402856c1c612c2386e`
-- Binari ricostruiti con `BC_SOURCE_COMMIT=9560dca...` (provenienza verificata).
-- `index.xml` ReaPack rigenerato e puntato al commit `9560dca` (commit `ea64180`).
-- SHA256SUMS.txt rigenerato per 1.0.5; ZIP 1.0.4 archiviate in `da_eliminare/`.
-- **Pubblicazione GitHub completata**: tag `v1.0.5` e release
-  https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/tag/v1.0.5
-  con i due ZIP (upload verificato per SHA256). Branch `codex/breath-mouth-rc3`
-  pushato (tip `ea64180`).
-
-## Prossima azione
-
-Release 1.0.5 pubblicata (UX dinamica, automazione etichette, clipping, profilo
-auto). Resto: ascolto professionale umano e verifica su Windows pulito/DPI.
