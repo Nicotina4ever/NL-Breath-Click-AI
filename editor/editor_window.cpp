@@ -4192,23 +4192,32 @@ void EditorWindow::commandTrainPersonalProfile(DetectionKind kind) {
         return;
     }
     selectedProfile = trained;
-    selectedActive = false;
+    // Automazione: il profilo appena creato si attiva subito e viene persistito,
+    // cosi' ogni analisi successiva lo ricarica da sola senza passi manuali
+    // (stessa logica del profilo in REAPER).
+    selectedActive = true;
+    {
+        const std::string value = kind == DetectionKind::Click ? "click" : "breath";
+        writeTextAtomic(detectorSettingsDirectory() + "\\personal_profile_active.txt", value, &error);
+    }
     wchar_t message[768] = {};
     swprintf(message, 768,
-             L"Profilo personale creato e validato.\n\n"
+             L"Profilo personale creato, validato e attivato.\n\n"
              L"Positivi: %d, negativi: %d, esempi di validazione: %d\n"
              L"Accuratezza bilanciata sul file separato: %.2f (proposte generali %.2f)\n\n"
              L"Mancati: %d (generale %d), falsi positivi: %d (generale %d).\n"
              L"Il calibratore filtra le proposte; gli eventi mancati restano da aggiungere.\n\n"
-             L"Il profilo NON modifica i pesi Respiro-en. Attivalo dal menu "
-             L"Apprendimento per applicarlo alle prossime analisi.",
+             L"Il profilo NON modifica i pesi Respiro-en. E' gia' attivo: verra' ricaricato\n"
+             L"automaticamente alle prossime analisi. Puoi disattivarlo dal menu Apprendimento.",
              trained.positives, trained.negatives, trained.validationExamples,
              trained.validationBalancedAccuracy, trained.baselineBalancedAccuracy,
              trained.validationMisses, trained.baselineMisses,
              trained.validationFalsePositives, trained.baselineFalsePositives);
     MessageBoxW(window_, message, kind==DetectionKind::Click?L"Profilo click creato":L"Profilo respiri creato",
                 MB_OK | MB_ICONINFORMATION);
-    setStatusMessage("profilo personale creato; attivalo dal menu Apprendimento");
+    setStatusMessage("profilo personale creato e attivato; ricaricato automaticamente");
+    updateCommandState();
+    updateStatusBar();
 }
 
 void EditorWindow::commandActivatePersonalProfile(bool activate, DetectionKind kind) {
