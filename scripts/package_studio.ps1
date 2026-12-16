@@ -2,7 +2,7 @@
 # Build a version-checked portable candidate from an explicitly selected build.
 [CmdletBinding()]
 param(
-    [string]$Version = '1.0.5',
+    [string]$Version = '1.0.6',
     [string]$BuildDirectory = '',
     [string]$DependencyRoot = '',
     [string]$ModelDirectory = '',
@@ -57,8 +57,8 @@ if ($Version -eq '1.0.1') {
 if ($Version -eq '1.0.2') {
     $files['PROVA.md'] = Join-Path $root 'docs\RELEASE_1.0.2.md'
 }
-if ($Version -eq '1.0.5') {
-    $files['PROVA.md'] = Join-Path $root 'docs\RELEASE_1.0.5.md'
+if ($Version -eq '1.0.6') {
+    $files['PROVA.md'] = Join-Path $root 'docs\RELEASE_1.0.6.md'
 }
 $files['TESTING.md'] = Join-Path $root 'docs\TESTING.md'
 $files['LICENSE'] = Join-Path $root 'LICENSE'
