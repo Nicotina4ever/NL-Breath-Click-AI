@@ -28,6 +28,13 @@ REAPER, pannello e manifest: 1.0.0.
   in sola lettura dal percorso originale (mai copiato/modificato/eliminato);
   3 item analizzati, marker nativi visibili, attenuazione renderizzata, copia
   `Test_BreathClick_edited.rpp` salvata solo nel sandbox, riapertura verificata.
+  Ri-passato dopo il restyling GUI (c0ec00f): stesso esito **PASS** 17 check.
+- Restyling GUI con identita' NL neon (c0ec00f, pushato): palette viola/magenta/
+  ciano dal logo in `reaper/BreathClickStudio.lua` (fondo, pulsanti, selezione,
+  eventi: respiro ambra, click/schiocco magenta), logo NL nel pannello
+  Informazioni, waveform editor in ciano neon, fondali allineati a `editor/theme.h`.
+  Info autore verificate: Nicola Lanci Voice Over, info@nicolalanci.com,
+  www.nicolalanci.com, MPL-2.0.
 - Collaudo CLI su 3 copie reali da `materiale_flat` (originali intatti):
   analyze + process, -12 dB sui respiri, fuori intervalli 0.000 dB.
 
