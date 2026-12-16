@@ -825,6 +825,17 @@ bool EditorWindow::create(HINSTANCE instance) {
         if(personalProfile_.kind!=DetectionKind::Breath)personalProfile_=PersonalProfile{};
         loadPersonalProfile(detectorSettingsDirectory()+"\\personal_click_profile.ini",clickProfile_,&profileError);
         if(clickProfile_.kind!=DetectionKind::Click)clickProfile_=PersonalProfile{};
+        // Ricarica in autonomia lo stato del profilo personale: se era attivo,
+        // resta attivo alle prossime analisi senza doverlo riattivare a mano.
+        std::string activeError;
+        std::ifstream activeFile(detectorSettingsDirectory() + "\\personal_profile_active.txt");
+        if (activeFile.is_open()) {
+            std::string value; std::getline(activeFile, value);
+            personalProfileActive_ = (value == "breath");
+            clickProfileActive_ = (value == "click");
+        }
+        if (personalProfileActive_ && !personalProfile_.valid) personalProfileActive_ = false;
+        if (clickProfileActive_ && !clickProfile_.valid) clickProfileActive_ = false;
     }
 
     INITCOMMONCONTROLSEX controls = {};
@@ -950,7 +961,10 @@ void EditorWindow::createChildren() {
         350,41,218,180,window_,reinterpret_cast<HMENU>(EditorCommand::kDetectorQuick),instance_,nullptr);
     for(auto text:{L"Analisi combinata (voce)",L"Modello vocale",L"Analisi acustica"})
         SendMessageW(detectorQuick_,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(text));
-    for(auto control:{detectBreathQuick_,detectClicksQuick_,detectorQuick_})
+    // Rilevamento clipping (RX 12 De-clip): regioni al full scale, opt-in.
+    detectClipsQuick_=CreateWindowExW(0,L"BUTTON",L"Rileva clipping",WS_CHILD|WS_VISIBLE|BS_AUTOCHECKBOX,
+        578,42,140,24,window_,reinterpret_cast<HMENU>(EditorCommand::kDetectClipsQuick),instance_,nullptr);
+    for(auto control:{detectBreathQuick_,detectClicksQuick_,detectorQuick_,detectClipsQuick_})
         SendMessageW(control,WM_SETFONT,reinterpret_cast<WPARAM>(uiFont_),TRUE);
 
     gainLabel_ = CreateWindowExW(0, L"STATIC", L"Guadagno generale", WS_CHILD | WS_VISIBLE,
@@ -1910,10 +1924,11 @@ void EditorWindow::updateCommandState() {
     EnableWindow(openButton_, TRUE);
     EnableWindow(saveButton_, modificabile ? TRUE : FALSE);
     EnableWindow(exportButton_, modificabile ? TRUE : FALSE);
-    const bool anyDetector=detectorSettings_.detectBreath || detectorSettings_.detectClicks;
+    const bool anyDetector=detectorSettings_.detectBreath || detectorSettings_.detectClicks || detectorSettings_.detectClips;
     EnableWindow(analyzeButton_, modificabile && anyDetector ? TRUE : FALSE);
     SendMessageW(detectBreathQuick_,BM_SETCHECK,detectorSettings_.detectBreath?BST_CHECKED:BST_UNCHECKED,0);
     SendMessageW(detectClicksQuick_,BM_SETCHECK,detectorSettings_.detectClicks?BST_CHECKED:BST_UNCHECKED,0);
+    SendMessageW(detectClipsQuick_,BM_SETCHECK,detectorSettings_.detectClips?BST_CHECKED:BST_UNCHECKED,0);
     SendMessageW(detectorQuick_,CB_SETCURSEL,studioDetector_=="fusion"?0:studioDetector_=="ai"?1:2,0);
     EnableWindow(detectorQuick_,studioMode_ && detectorSettings_.detectBreath);
     EnableWindow(settingsButton_, TRUE);
@@ -1986,11 +2001,13 @@ void EditorWindow::onCommand(int commandId) {
     // I comandi che la vista manda come WM_COMMAND hanno gia' il loro id.
     switch (commandId) {
         case EditorCommand::kDetectBreathsQuick:
-        case EditorCommand::kDetectClicksQuick: {
+        case EditorCommand::kDetectClicksQuick:
+        case EditorCommand::kDetectClipsQuick: {
             if(commandId==EditorCommand::kDetectBreathsQuick)detectorSettings_.detectBreath=!detectorSettings_.detectBreath;
-            else detectorSettings_.detectClicks=!detectorSettings_.detectClicks;
+            else if(commandId==EditorCommand::kDetectClicksQuick)detectorSettings_.detectClicks=!detectorSettings_.detectClicks;
+            else detectorSettings_.detectClips=!detectorSettings_.detectClips;
             std::string error;
-            if(detectorSettings_.detectBreath || detectorSettings_.detectClicks)saveDetectorSettings(detectorSettings_,&error);
+            if(detectorSettings_.detectBreath || detectorSettings_.detectClicks || detectorSettings_.detectClips)saveDetectorSettings(detectorSettings_,&error);
             markDocumentChanged(false);updateCommandState();
             setStatusMessage(error.empty()?"Rilevatori aggiornati; premi Analizza per aggiornare le proposte":error);
             break;
@@ -3946,6 +3963,14 @@ void EditorWindow::commandRegionDecision(bool confirm) {
         region.enabled = confirm;
         region.approved = confirm;
         region.decisionSource = "user";
+        // Automazione: rimuovere un evento rilevato significa che non era un
+        // respiro/click vero -> falso positivo automatico (etichetta di training).
+        // Un'eventuale label esplicita precedente non viene sovrascritta.
+        if (!confirm && region.fromDetection && region.learningLabel.empty()) {
+            region.learningLabel = region.kind == DetectionKind::Click
+                                       ? "click_false_positive" : "false_positive";
+            region.trainingEligible = true;
+        }
         document_.updateRegion(index, region);
         document_.recordCorrection(region.kind, region.startSample, region.endSample,
                                    confirm, confirm ? "inclusione utente" : "esclusione utente");
@@ -3956,7 +3981,7 @@ void EditorWindow::commandRegionDecision(bool confirm) {
     view_.refreshDocument(false);
     char message[96] = {};
     std::snprintf(message, sizeof(message), "%d eventi %s",
-                  changed, confirm ? "inclusi" : "esclusi (restano nel progetto)");
+                  changed, confirm ? "inclusi" : "esclusi (falsi positivi automatici)");
     setStatusMessage(message);
     markDocumentChanged(false);
 }
@@ -4199,6 +4224,14 @@ void EditorWindow::commandActivatePersonalProfile(bool activate, DetectionKind k
         }
     }
     selectedActive = activate && selectedProfile.valid;
+    // Persiste lo stato del profilo per ricaricarlo automaticamente alle
+    // prossime aperture (stessa logica del profilo in REAPER).
+    {
+        std::string error;
+        const std::string value = selectedActive
+            ? (kind == DetectionKind::Click ? "click" : "breath") : "off";
+        writeTextAtomic(detectorSettingsDirectory() + "\\personal_profile_active.txt", value, &error);
+    }
     setStatusMessage(selectedActive ? "profilo personale attivo"
                                             : "profilo generale attivo");
     updateCommandState();
@@ -4242,13 +4275,16 @@ void EditorWindow::commandRegionAddAtSelection() {
     regione.startSample = view_.selectionStart();
     regione.endSample = view_.selectionEnd();
     regione.reductionDb = editSettings_.breathReductionDb;
-    regione.fromDetection = false;   // aggiunta manuale, non label di training
+    regione.fromDetection = false;   // aggiunta manuale
     regione.approved = true;          // inclusa subito nel piano
     regione.enabled = true;
     regione.decisionSource = "user";
-    regione.trainingEligible = false;
     regione.editMode = defaultEditMode_;
     regione.fadeMs = editFadeMs_;
+    // Automazione: aggiungere un evento a mano significa che il rilevatore se
+    // lo era perso -> "respiro mancato" automatico (etichetta di training).
+    regione.learningLabel = "missed_breath";
+    regione.trainingEligible = true;
 
     const int indice = document_.addRegion(regione);
     if (indice < 0) return;
@@ -4256,7 +4292,7 @@ void EditorWindow::commandRegionAddAtSelection() {
     view_.setSelectedRegion(indice);
     view_.refreshDocument(false);
     markDocumentChanged(false);
-    setStatusMessage("regione aggiunta sulla selezione");
+    setStatusMessage("respiro mancato aggiunto sulla selezione");
 }
 
 // ===========================================================================

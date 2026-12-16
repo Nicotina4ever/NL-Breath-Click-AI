@@ -208,7 +208,11 @@ enum Id : int {
     kModelSwitchMax = 1999,
     kModelReload = 1901,
 
-    kHelpAbout = 1700
+    kHelpAbout = 1700,
+
+    // Nuovi comandi aggiunti in fondo (gli id esistenti non cambiano mai).
+    // Rilevamento clipping (regioni al full scale, ispirato a RX 12 De-clip).
+    kDetectClipsQuick = 2570
 };
 
 } // namespace EditorCommand

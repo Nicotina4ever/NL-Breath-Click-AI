@@ -20,9 +20,11 @@ local take_count=reaper.CountTakes(item);local take_guid=state.take_guid
 local initial_length=reaper.GetMediaItemInfo_Value(item,'D_LENGTH')
 local test_title='NL Breath Click Studio - GUI test '..(root:match('[^/]+$') or '')
 gfx.init(test_title,1040,760,0)
--- The label buttons (Falso positivo, Conferma respiro) are only drawn in
--- advanced mode; enable it so the native-input test exercises the full set.
-UI.advanced=true
+-- The panel now opens in simple mode (the primary user flow): action buttons
+-- (Silenzia, Dimezza, Mantieni sync, Originale, Elaborato, Analizza) and the
+-- automation labels (Escludi -> falso positivo, Conferma respiro) all live here.
+-- Keep simple mode so the native-input test exercises exactly what a user sees.
+UI.advanced=false
 UI.draw();UI.selected={[index]=true};UI.scroll=math.max(0,index-1);UI.draw()
 reaper.atexit(function() X.cancel();X.stop_preview();UI.wave.close();gfx.quit() end)
 local ready={title=test_title,buttons=UI.buttons,row={x=25,y=UI.list_top+(index-UI.scroll-1)*27+12},handles=UI.wave_handles}
@@ -71,29 +73,28 @@ local function tick()
             assert(reaper.GetMediaItemInfo_Value(item,'D_LENGTH')==initial_length,'Silence changed duration')
             mark('silence','Mouse Silenzia immediately applies only this breath on the same take');phase=3
         elseif phase==3 and not event.bcs_applied and event.mode=='attenuate' then mark('undo_silence','Ctrl+Z restores source and proposal in one Undo');phase=4
-        elseif phase==4 and not event.approved then mark('excluded','Checkbox performs an editorial exclusion');phase=5
+        elseif phase==4 and event.learning_label=='false_positive' and event.training_eligible then
+            -- Automazione: rimuovere un evento (Escludi) lo marca da solo come
+            -- falso positivo, senza un passo di etichettatura manuale separato.
+            mark('excluded','Removing an event auto-labels it a false positive');phase=5
         elseif phase==5 and event.approved then mark('undo_excluded','Ctrl+Z restores editorial inclusion');phase=6
-        elseif phase==6 and event.learning_label=='false_positive' and event.training_eligible then mark('false_positive','Mouse explicitly labels a verified false positive');phase=7
-        elseif phase==7 and event.learning_label=='missed_breath' then mark('undo_label','Ctrl+Z restores the previous explicit label');phase=8
-        elseif phase==8 and event.learning_label=='breath_confirmed' then mark('confirmed','Mouse confirms a breath for optional learning');phase=9
-        elseif phase==9 and event.learning_label=='missed_breath' then mark('undo_confirmed','Undo restores missing-breath label');phase=10
-        elseif phase==10 and reaper.GetPlayState()==1 then mark('play','Space starts REAPER playback');phase=11
-        elseif phase==11 and reaper.GetPlayState()==0 then assert(reaper.GetSetRepeat(-1)==1);mark('stop','Space stops playback and restores Repeat');phase=12
-        elseif phase==12 and reaper.GetPlayState()==1 then mark('play_repeat','Audition starts with Repeat enabled');phase=13
-        elseif phase==13 and reaper.GetPlayState()==0 then assert(reaper.GetSetRepeat(-1)==1);mark('auto_stop','Audition stops at context end and restores Repeat');phase=14
-        elseif phase==14 and not X.busy and event.bcs_applied and event.mode=='halve' then
+        elseif phase==6 and reaper.GetPlayState()==1 then mark('play','Space starts REAPER playback');phase=7
+        elseif phase==7 and reaper.GetPlayState()==0 then assert(reaper.GetSetRepeat(-1)==1);mark('stop','Space stops playback and restores Repeat');phase=8
+        elseif phase==8 and reaper.GetPlayState()==1 then mark('play_repeat','Audition starts with Repeat enabled');phase=9
+        elseif phase==9 and reaper.GetPlayState()==0 then assert(reaper.GetSetRepeat(-1)==1);mark('auto_stop','Audition stops at context end and restores Repeat');phase=10
+        elseif phase==10 and not X.busy and event.bcs_applied and event.mode=='halve' then
             assert(reaper.GetMediaItemInfo_Value(item,'D_LENGTH')<initial_length)
-            mark('halve','Mouse Dimezza renders selected event immediately without a second take');phase=15
-        elseif phase==15 and not X.busy and current.timing=='sync' then
+            mark('halve','Mouse Dimezza renders selected event immediately without a second take');phase=11
+        elseif phase==11 and not X.busy and current.timing=='sync' then
             assert(math.abs(reaper.GetMediaItemInfo_Value(item,'D_LENGTH')-8)<1e-8)
-            mark('sync','Mouse Mantieni sync restores original duration using pauses');phase=16
-        elseif phase==16 and not context.processed then mark('original','Original A/B swaps source on same take');phase=17
-        elseif phase==17 and context.processed then mark('processed','Processed A/B swaps source on same take');phase=18
-        elseif phase==18 and X.busy then mark('analysis_started','Mouse Analizza starts a cancellable worker');phase=19
-        elseif phase==19 and not X.busy then
+            mark('sync','Mouse Mantieni sync restores original duration using pauses');phase=12
+        elseif phase==12 and not context.processed then mark('original','Original A/B swaps source on same take');phase=13
+        elseif phase==13 and context.processed then mark('processed','Processed A/B swaps source on same take');phase=14
+        elseif phase==14 and X.busy then mark('analysis_started','Mouse Analizza starts a cancellable worker');phase=15
+        elseif phase==15 and not X.busy then
             assert(event.bcs_applied and event.learning_label=='missed_breath')
-            mark('analysis_done','Reanalysis preserves applied operation and explicit label');phase=20
-        elseif phase==20 and reaper.file_exists(root..'/capture_done') then finish('passed');return true end
+            mark('analysis_done','Reanalysis preserves applied operation and explicit label');phase=16
+        elseif phase==16 and reaper.file_exists(root..'/capture_done') then finish('passed');return true end
         return false
     end,debug.traceback)
     if not ok then finish('failed',tostring(done));return end

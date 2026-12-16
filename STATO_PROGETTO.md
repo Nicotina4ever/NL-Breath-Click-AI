@@ -1,11 +1,26 @@
-# Stato corrente — NL Breath Click Studio 1.0.4
+# Stato corrente — NL Breath Click Studio 1.0.5
 
-Release **1.0.4** (branch `codex/breath-mouth-rc3`). Versione nel binario,
-action REAPER, pannello e manifest: 1.0.4. Novita': gli interventi di
-timeline sovrapposti vengono uniti e rimossi una sola volta invece di far
-fallire l'intera anteprima ("due interventi di timeline si sovrappongono"
-rimosso). Release pubblicata su GitHub (Nicotina4ever/NL-Breath-Click-AI),
-tag v1.0.4; branch `main` e `codex/breath-mouth-rc3` aggiornate.
+Release **1.0.5** (branch `codex/breath-mouth-rc3`). Versione nel binario,
+action REAPER, pannello e manifest: 1.0.5. Novita': UX dinamica con menu
+contestuali, automazione delle etichette di training, rilevamento clipping
+esposto in entrambe le versioni e profilo personale ricaricato da solo.
+
+## UX dinamica, automazione e clipping — 1.0.5
+
+- **Pannello REAPER**: flusso base in una riga (Analizza -> Applica incluse ->
+  Ascolta). "Applica incluse" apre un menu con il trattamento (Attenua/Silenzia/
+  Taglia/Dimezza %/Compatta voce/Mantieni sync). Informazioni in alto a destra
+  con "?"; "Installa motore" dentro Impostazioni. Nuovo interruttore "Rileva
+  clipping". Profilo personale ricaricato automaticamente.
+- **Automazione etichette** (REAPER + standalone): rimuovere un evento lo marca
+  automaticamente falso positivo; aggiungerne uno a mano lo marca respiro mancato.
+- **Clipping (RX 12 De-clip)**: interruttore "Rileva clipping" nel pannello REAPER
+  e nella barra strumenti standalone; passa `--clips` al motore.
+- **Profilo personale standalone**: lo stato attivo viene persistito e ricaricato
+  all'avvio (stessa logica del profilo REAPER).
+- Test: CTest 43/43 PASS (seriale), test input GUI nativo REAPER PASS, test Lua PASS.
+  Il test `bc_studio_rc2_gui` e' flaky preesistente (race di paint/autoscroll sotto
+  carico parallelo): passa in seriale, fallisce occasionalmente in parallelo.
 
 ## Test GUI REAPER con mouse/tastiera reali — 16/12/2026
 

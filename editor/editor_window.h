@@ -311,6 +311,7 @@ private:
     // Pannello contestuale dell'evento selezionato.
     HWND regionPanel_ = nullptr;
     HWND detectBreathQuick_ = nullptr, detectClicksQuick_ = nullptr, detectorQuick_ = nullptr;
+    HWND detectClipsQuick_ = nullptr;
     HWND regionTitle_ = nullptr;
     HWND regionCounters_ = nullptr;
     HWND regionState_ = nullptr;

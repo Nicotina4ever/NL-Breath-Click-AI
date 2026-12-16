@@ -528,6 +528,7 @@ function X.begin(mode,items)
             if st then request.prepared=absolute(st.prepared_rel); request.source_sha256=st.source_sha256 end
             request.detect_breath=X.settings.detect_breath~=false
             request.detect_clicks=X.settings.detect_clicks==true
+            request.detect_clips=X.settings.detect_clips==true
             request.click_sensitivity=X.settings.click_sensitivity or .5
             if X.settings.profile_active then request.profile=X.settings.profile_path end
             if X.settings.click_profile_active then request.click_profile=X.settings.click_profile_path end
@@ -654,11 +655,13 @@ function X.export_or_train(train,kind)
         snapshot=H.snapshot(items[1])}
     queue({entry},'learning',function()
         if train then
-            if kind=='click' then X.settings.click_profile_path=output;X.settings.click_profile_active=false
-            else X.settings.profile_path=output; X.settings.profile_active=false end
+            -- Automazione: il profilo appena creato si attiva subito, cosi'
+            -- ogni analisi successiva lo ricarica da sola senza passi manuali.
+            if kind=='click' then X.settings.click_profile_path=output;X.settings.click_profile_active=true
+            else X.settings.profile_path=output; X.settings.profile_active=true end
             X.save_settings()
         end
-        X.status=train and ('Profilo validato: '..output..'. Attivalo con Profilo.') or ('Sessione etichette standalone: '..output)
+        X.status=train and ('Profilo validato e attivato: '..output..'. Verra\' ricaricato automaticamente alle prossime analisi.') or ('Sessione etichette standalone: '..output)
         if skipped>0 then X.status=X.status..string.format('; %d esempi con bordi ambigui esclusi dal file, da rivedere nel progetto',skipped) end
     end)
 end

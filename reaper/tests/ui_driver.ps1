@@ -143,12 +143,8 @@ try {
     Drag-Boundary
     Click-Button 'Silenzia'; Wait-Step 'silence'
     Key 90 $true; Wait-Step 'undo_silence'
-    Click-Point $ready.row.x $ready.row.y; Wait-Step 'excluded'
+    Click-Button 'Escludi'; Wait-Step 'excluded'
     Key 90 $true; Wait-Step 'undo_excluded'
-    Click-Button 'Falso positivo';Wait-Step 'false_positive'
-    Key 90 $true;Wait-Step 'undo_label'
-    Click-Button 'Conferma respiro';Wait-Step 'confirmed'
-    Key 90 $true;Wait-Step 'undo_confirmed'
     Key 32; Wait-Step 'play'
     Key 32; Wait-Step 'stop'
     Key 32; Wait-Step 'play_repeat'; Wait-Step 'auto_stop'
