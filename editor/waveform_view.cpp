@@ -1103,6 +1103,14 @@ LRESULT WaveformView::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
             return frame >= 0 && frame < static_cast<int64_t>(gainCurve_.size())
                 ? static_cast<LRESULT>(std::llround(gainCurve_[static_cast<size_t>(frame)] * 1000000.)) : -1;
         }
+        case WM_APP + 105: {
+            // Diagnosi test: imposta la selezione temporale in modo deterministico
+            // (wParam = frame iniziale, lParam = frame finale). Evita che il test
+            // dipenda dal mapping pixel<->frame durante il drag, che in ambiente
+            // automatizzato puo' variare con il timing del ridisegno.
+            setSelection(static_cast<int64_t>(wParam), static_cast<int64_t>(lParam));
+            return 0;
+        }
 
         case WM_PAINT: {
             PAINTSTRUCT paintStruct = {};
