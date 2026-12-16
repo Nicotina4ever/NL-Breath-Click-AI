@@ -9,7 +9,7 @@ $sandbox=Join-Path $repo 'build\reaper_sandbox'
 $portable=Join-Path $sandbox 'portable'
 $exe=Join-Path $portable 'reaper.exe'
 $pointer=Join-Path $sandbox 'preview.json'
-if(-not(Test-Path -LiteralPath $exe) -or (-not $Development -and -not(Test-Path -LiteralPath $pointer))) { throw 'Ambiente di prova non preparato: consultare docs/REAPER_PROGRESS.md' }
+if(-not(Test-Path -LiteralPath $exe) -or (-not $Development -and -not(Test-Path -LiteralPath $pointer))) { throw 'Ambiente di prova non preparato: consultare STATO_PROGETTO.md e docs/TESTING.md' }
 $gate=New-Object Threading.Mutex($false,'Local\BreathClickReaperSandbox')
 if(-not $gate.WaitOne(0)) {$gate.Dispose();throw 'Un collaudo usa la portable: attendere la conclusione'}
 try {

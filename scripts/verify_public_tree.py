@@ -32,7 +32,7 @@ def main():
     if args.private_blob_ids:
         denied.update(json.loads(args.private_blob_ids.read_text(encoding='utf-8-sig')))
     forbidden_path = re.compile(
-        r'(^|/)(build(?:_[^/]+)?|dist|dataset[s]?|AI_Fiati|materiale_flat|__pycache__|\.env[^/]*)(/|$)'
+        r'(^|/)(build(?:_[^/]+)?|dist|dataset[s]?|training_data|AI_Fiati|materiale_flat|__pycache__|\.env[^/]*)(/|$)'
         r'|\.(wav|flac|mp3|onnx(?:\.data)?|dll|exe|lib|obj|pdb|zip|bundle|pt|pth|ckpt|pyc)$'
         r'|(^|/)(pesi\.json|rete\.json|breath_model(?:_net|_net_narrow)?\.h)$', re.I)
     secrets = {

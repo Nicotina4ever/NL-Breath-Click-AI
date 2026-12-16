@@ -21,7 +21,7 @@ dataset/
 datasets/
 annotazioni*
 *.annotations.json
-AI_Fiati/
+training_data/
 
 # I soli WAV sintetici dei test REAPER congelati sono ammessi esplicitamente.
 
