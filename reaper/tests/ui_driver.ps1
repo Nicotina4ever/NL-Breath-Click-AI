@@ -152,7 +152,7 @@ try {
     Click-Button 'Mantieni sync';Wait-Step 'sync'
     Click-Button 'Originale'; Wait-Step 'original'
     Click-Button 'Elaborato'; Wait-Step 'processed'
-    Click-Button 'Analizza'; Wait-Step 'analysis_started'; Wait-Step 'analysis_done'
+    Click-Button 'Analizza tracce'; Wait-Step 'analysis_started'; Wait-Step 'analysis_done'
     Capture 'ui_after.png'
     [IO.File]::WriteAllText((Join-Path $EvidenceRoot 'capture_done'),'done')
     Write-Host 'NATIVE DIRECT GUI OK: live waveform drag, immediate edits, labels, Undo, sync, A/B and reanalysis'

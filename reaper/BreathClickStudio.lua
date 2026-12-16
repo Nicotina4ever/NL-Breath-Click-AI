@@ -169,6 +169,17 @@ function UI.action(name)
         if choice>0 then X.choose_profile(choice==2 and 'click' or 'breath') end
     elseif name=='Tutte' then
         UI.selected={}; for _,i in ipairs(UI.order or {}) do UI.selected[i]=true end
+    elseif name=='Approva tutti' then
+        -- Seleziona tutti gli eventi visibili e li approva in un colpo.
+        UI.selected={}; for _,i in ipairs(UI.order or {}) do UI.selected[i]=true end
+        X.include(UI.selected,true)
+    elseif name=='Ignora tutti' then
+        UI.selected={}; for _,i in ipairs(UI.order or {}) do UI.selected[i]=true end
+        X.include(UI.selected,false)
+    elseif name=='Inverti' then
+        local next={}
+        for _,i in ipairs(UI.order or {}) do if not UI.selected[i] then next[i]=true end end
+        UI.selected=next; UI.anchor=next[1] or UI.anchor
     elseif name=='Attenua' then X.apply_selected(UI.selected,'attenuate')
     elseif name=='Silenzia' then X.apply_selected(UI.selected,'silence')
     elseif name=='Taglia' then X.apply_selected(UI.selected,'cut')
@@ -329,12 +340,18 @@ function UI.draw()
     local rows={
         {{'Analizza tracce',130},{'Da selezione',113},{'Usa selezione',122},{'Bordi...',76},{'Precedente',100},{'Successivo',100}},
         {{'Conferma respiro',153},{'Falso positivo',135},{'Mancato',87},{'Segnala',90},{'Undo',73},{'Redo',73}},
-        {{'Esporta etichette',158},{'Crea profilo',120},{'Profilo',84}},
+        {{'Includi',78},{'Escludi',78},{'Attenua',110},{'Silenzia',85},{'Dimezza',120},{'Mantieni sync',137}},
+        {{'Compatta voce',137},{'Originale',98},{'Elaborato',98},{'Ascolta',90},{'Esporta etichette',158}},
+        {{'Crea profilo',120},{'Profilo',84}},
     }
     if not UI.advanced then rows={
+        -- Flusso lineare: analizza -> gestisci gli eventi -> applica (il menu
+        -- "Applica incluse" chiede il trattamento). Niente riga di trattamenti
+        -- duplicata: Attenua/Silenzia/Dimezza/... restano nel menu Applica e
+        -- nel menu avanzato, non sparpagliati qui. Includi/Escludi restano per
+        -- la gestione per-evento (e l'automazione: Escludi = falso positivo).
         {{'Analizza',90},{'Applica incluse',125},{'Annulla lavoro',122},{'Aggiungi fiato',114},{'Aggiungi click',116},{'Impostazioni',110}},
-        {{'Attenua',110},{'Silenzia',85},{'Dimezza',120},{'Durata %',90},{'Mantieni sync',137},{'Compatta voce',137}},
-        {{'Originale',98},{'Elaborato',98},{'Ascolta',90},{'Includi',78},{'Escludi',78},{'Tutte',63}},
+        {{'Originale',98},{'Elaborato',98},{'Ascolta',90},{'Includi',78},{'Escludi',78},{'Approva tutti',120}},
     } end
     -- Info in alto a destra con "?"; il resto dei comandi resta raggiungibile
     -- da "Altri comandi". Nessun pulsante Informazioni/Installa motore sparpagliato.

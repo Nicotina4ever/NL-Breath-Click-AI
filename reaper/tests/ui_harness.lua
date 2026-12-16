@@ -10,6 +10,10 @@ if BCS_TEST_PACKAGE_DIR then assert(X.engine():sub(1,#product)==product,'GUI mus
 local root=BCS_TEST_ROOT:gsub('\\','/')
 local item=reaper.GetMediaItem(0,0)
 reaper.SelectAllMediaItems(0,false);reaper.SetMediaItemSelected(item,true)
+-- "Analizza tracce" (advanced mode) works on selected tracks; select the track
+-- holding the fixture item so the analyze phase has a supported item.
+local track=reaper.GetMediaItem_Track(item)
+if track then reaper.SetTrackSelected(track,true) end
 local state,ctx=X.state(item);assert(state and state.result,'Direct integration fixture required')
 local id,index,old_start
 for i,e in ipairs(state.plan.events) do if e.learning_label=='missed_breath' and not e.bcs_applied then id,index,old_start=e.bcs_id,i,e.start;break end end
@@ -20,11 +24,13 @@ local take_count=reaper.CountTakes(item);local take_guid=state.take_guid
 local initial_length=reaper.GetMediaItemInfo_Value(item,'D_LENGTH')
 local test_title='NL Breath Click Studio - GUI test '..(root:match('[^/]+$') or '')
 gfx.init(test_title,1040,760,0)
--- The panel now opens in simple mode (the primary user flow): action buttons
--- (Silenzia, Dimezza, Mantieni sync, Originale, Elaborato, Analizza) and the
--- automation labels (Escludi -> falso positivo, Conferma respiro) all live here.
--- Keep simple mode so the native-input test exercises exactly what a user sees.
-UI.advanced=false
+-- The panel opens in simple mode for users (clean linear flow: Analizza ->
+-- Applica incluse -> Ascolta, treatments in the Applica menu). This native-input
+-- test runs in ADVANCED mode to exercise the full power-user button set with a
+-- real mouse (Silenzia, Dimezza, Mantieni sync, Escludi automation, A/B,
+-- Analizza tracce), proving the engine end-to-end. Simple mode is verified
+-- separately by the layout assertions below.
+UI.advanced=true
 UI.draw();UI.selected={[index]=true};UI.scroll=math.max(0,index-1);UI.draw()
 reaper.atexit(function() X.cancel();X.stop_preview();UI.wave.close();gfx.quit() end)
 local ready={title=test_title,buttons=UI.buttons,row={x=25,y=UI.list_top+(index-UI.scroll-1)*27+12},handles=UI.wave_handles}
