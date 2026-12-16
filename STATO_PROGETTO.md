@@ -35,6 +35,9 @@ REAPER, pannello e manifest: 1.0.0.
   Informazioni, waveform editor in ciano neon, fondali allineati a `editor/theme.h`.
   Info autore verificate: Nicola Lanci Voice Over, info@nicolalanci.com,
   www.nicolalanci.com, MPL-2.0.
+- Test GUI REAPER (integration.lua, pannello reale con gfx): **PASS** dopo il
+  restyling — pannello, lista tracce, pannello Informazioni e editing diretti
+  funzionano con la nuova palette.
 - Collaudo CLI su 3 copie reali da `materiale_flat` (originali intatti):
   analyze + process, -12 dB sui respiri, fuori intervalli 0.000 dB.
 
