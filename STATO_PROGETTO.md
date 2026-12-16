@@ -1,5 +1,41 @@
 # Stato corrente — NL Breath Click Studio 1.0.6
 
+## Riordino cartelle e rimozione dei nomi RC3 — 17/12/2026
+
+Richiesta utente: togliere vecchie versioni e file confondenti. Fatto:
+
+- **Rinomini** (git mv, riferimenti aggiornati): `reaper/NL_Breath_Click_Studio_RC3.lua`
+  -> `NL_Breath_Click_Studio.lua` (launcher REAPER, @version 1.0.6);
+  `editor/Prova_RC3.cmd` -> `Prova.cmd`; `editor/Ascolta_RC3.cmd` -> `Ascolta.cmd`;
+  `reaper/Prova_RC3.cmd` -> `Prova.cmd`. I due test Lua che caricavano il
+  launcher ora puntano al nuovo nome.
+- **Percorsi build senza `rc3`**: i launcher usano `build/studio_profile` e
+  `build/listening_feedback`; `preview_bootstrap.lua`/`start_preview.ps1`
+  non hanno piu' etichette RC3 (progetto `Breath and Mouth preview.rpp`,
+  finestra "NL Breath Click Studio - prova").
+- **Archivio**: note RELEASE 1.0.0-rc.2 .. 1.0.5 spostate in
+  `da eliminare/riordino_2026-12-17/` con righe in INVENTARIO.tsv.
+  Rimossa la cartella vuota `da_eliminare` alla radice del workspace.
+- **build/ ripulito**: rimossi i residui di una vecchia configurazione CMake
+  in-source (sln, vcxproj, CMakeCache, CMakeFiles, Testing, x64, lib, Release,
+  kissfft.dir, cli/core/editor/generated/standalone/tests/third_party) e lo
+  scratch GUI (`gui_driver.py`, `verify_1.0.1.json`, `capture_window.ps1`).
+  Restano solo: `studio_build` (build attiva), `bin/Release` (binari correnti
+  sincronizzati), `reaper_sandbox` (portable + un solo run `gui_collaudo`),
+  `test_work/managed` (slot nominativi), `collaudo_shots`, `collaudo_fixture.wav`,
+  `gui_collaudo.py`, `gui_preview_check.py`. Da 8 run sandbox e 8 slot diagnostici
+  rc2 restano 1 run e 7 slot.
+- **Motore allineato**: `build/bin/Release` era indietro rispetto a
+  `studio_build` (motore pre-plosive); risincronizzato, quindi i test REAPER
+  usano davvero l'engine 1.0.6.
+- Verifiche dopo il riordino: CTest Release **43/43** (i due test GUI flaky sono
+  passati al rerun), harness GUI REAPER **16/16 PASS**, `rc2_workflow_test.ps1`
+  PASS. Commit `cd64253`.
+
+**Prossima azione:** nessuna pulizia ulteriore richiesta; il workspace ha un solo
+percorso di build e un solo set di launcher. Restano da valutare solo i plugin
+di riferimento in `dareverse` (non toccati).
+
 Release **1.0.6** (branch `codex/breath-mouth-rc3`). Versione nel binario,
 action REAPER, pannello e manifest: 1.0.6. Novita': flusso base REAPER piu'
 pulito (niente trattamenti ridondanti nella modalita' base), collaudo GUI reale
