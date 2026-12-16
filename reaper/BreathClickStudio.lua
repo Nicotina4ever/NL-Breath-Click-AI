@@ -84,6 +84,10 @@ function UI.action(name)
         -- Rilevamento regioni al full scale (ispirato a RX 12 De-clip): il
         -- clipping e' distorsione irreversibile, si segnala per de-clip o attenua.
         X.settings.detect_clips=not X.settings.detect_clips;X.save_settings()
+    elseif name=='Rileva plosive' then
+        -- Plosive (attacchi di consonante p/t/k, b/p): eventi larghi e impulsivi,
+        -- distinti da un click. Segnalate per revisione, mai riparate da sole.
+        X.settings.detect_plosives=not X.settings.detect_plosives;X.save_settings()
     elseif name=='Filtro' then UI.filter=((UI.filter or 0)+1)%7;UI.order_events=nil;UI.scroll=0;UI.selected={}
     elseif name=='Precedente' then UI.step(-1)
     elseif name=='Successivo' then UI.step(1)
@@ -273,7 +277,7 @@ local function inside(x,y,w,h) return gfx.mouse_x>=x and gfx.mouse_x<x+w and gfx
 local function button(name,x,y,w,clicked)
     local hover=inside(x,y,w,29)
     color(hover and NL.accent_hover[1] or NL.panel[1],hover and NL.accent_hover[2] or NL.panel[2],hover and NL.accent_hover[3] or NL.panel[3])
-    gfx.rect(x,y,w,29,1); local captions={Analizza='Analizza item',['Applica incluse']='Applica approvate',Includi='Approva',Escludi='Ignora',Tutte='Seleziona', ['Altri comandi']='Altri comandi'}; local caption=name=='Rileva respiri' and ('Respiri '..(X.settings.detect_breath~=false and 'ON' or 'OFF')) or name=='Rileva click' and ('Click '..(X.settings.detect_clicks and 'ON' or 'OFF')) or name=='Rileva clipping' and ('Clip '..(X.settings.detect_clips and 'ON' or 'OFF')) or name=='Dimezza' and string.format('Conserva %.0f%%',(X.settings.keep_fraction or .5)*100) or name=='Attenua' and 'Attenua dB' or captions[name] or name; text(x+8,y+6,caption)
+    gfx.rect(x,y,w,29,1); local captions={Analizza='Analizza item',['Applica incluse']='Applica approvate',Includi='Approva',Escludi='Ignora',Tutte='Seleziona', ['Altri comandi']='Altri comandi'}; local caption=name=='Rileva respiri' and ('Respiri '..(X.settings.detect_breath~=false and 'ON' or 'OFF')) or name=='Rileva click' and ('Click '..(X.settings.detect_clicks and 'ON' or 'OFF')) or name=='Rileva clipping' and ('Clip '..(X.settings.detect_clips and 'ON' or 'OFF')) or name=='Rileva plosive' and ('Plosive '..(X.settings.detect_plosives and 'ON' or 'OFF')) or name=='Dimezza' and string.format('Conserva %.0f%%',(X.settings.keep_fraction or .5)*100) or name=='Attenua' and 'Attenua dB' or captions[name] or name; text(x+8,y+6,caption)
     UI.buttons[name]={x=x,y=y,w=w,h=29}
     if clicked and hover and (not X.busy or name=='Annulla lavoro') then invoke(function() UI.action(name) end) end
 end
@@ -414,9 +418,9 @@ function UI.draw()
     local filter_names={'Tutti','Respiri','Click','Incerti / voce','Da decidere','Impulsi e schiocchi','Riparazioni da rivedere'}
     text(14,258-lift,string.format('%d eventi · %d applicati · %d inclusi · %d da decidere · filtro: %s%s',#events,applied,included,undecided,filter_names[(UI.filter or 0)+1],
         outside>0 and (' · '..outside..' correzioni fuori item conservate') or ''),.65,.75,.8)
-    local tools={{'Rileva respiri',130},{'Rileva click',120},{'Rileva clipping',130},{'Filtro',65},{'Ripara click',105},{'Algoritmo',95}}
+    local tools={{'Rileva respiri',130},{'Rileva click',120},{'Rileva clipping',130},{'Rileva plosive',130},{'Filtro',65},{'Ripara click',105},{'Algoritmo',95}}
     local tx=14;for _,b in ipairs(tools) do button(b[1],tx,gfx.h-106,b[2],clicked);tx=tx+b[2]+6 end
-    text(tx,gfx.h-102,(X.settings.detect_breath~=false and 'Respiri ON' or 'Respiri OFF')..' · '..(X.settings.detect_clicks and 'Click ON' or 'Click OFF')..' · '..(X.settings.detect_clips and 'Clip ON' or 'Clip OFF'),.5,.9,.8)
+    text(tx,gfx.h-102,(X.settings.detect_breath~=false and 'Respiri ON' or 'Respiri OFF')..' · '..(X.settings.detect_clicks and 'Click ON' or 'Click OFF')..' · '..(X.settings.detect_clips and 'Clip ON' or 'Clip OFF')..' · '..(X.settings.detect_plosives and 'Plosive ON' or 'Plosive OFF'),.5,.9,.8)
     UI.wave.draw(ctx,events,clicked,283-lift)
     local top,bottom,height=439-lift,gfx.h-75,27
     UI.list_top=top

@@ -100,6 +100,8 @@ struct Options {
     bool useDeviceOverride = false;
     // Rilevamento clipping (regioni al full scale). Opt-in via --detect-clips.
     bool detectClips = false;
+    // Rilevamento plosive (attacchi di consonante p/t/k, b/p). Opt-in via --detect-plosives.
+    bool detectPlosives = false;
 
     // Impostati dal parsing.
     bool valid = true;
@@ -127,6 +129,7 @@ OPZIONI PRINCIPALI
   --device auto|gpu|cpu    Dispositivo per i modelli ONNX  (default: auto)
   --mode both|breath|click Cosa rilevare                   (default: both)
   --detect-clips           Rileva anche le regioni al full scale (clipping)
+  --detect-plosives        Rileva anche le plosive (attacchi di consonante p/t/k)
   --rete                   Rete neurale compilata (filtra i candidati del DSP)
   --proposte-larghe        Con --rete: candidati larghi, non solo quelli del DSP
   --sensitivity <0..1>     Sensibilita' comune              (default: 0.5)
@@ -186,6 +189,8 @@ bool parseArgs(int argc, char** argv, Options& options, std::string& command) {
             if (!nextValue(options.mode)) { options.parseError = "--mode richiede un valore"; return false; }
         } else if (argument == "--detect-clips") {
             options.detectClips = true;
+        } else if (argument == "--detect-plosives") {
+            options.detectPlosives = true;
         } else if (argument == "--format") {
             if (!nextValue(options.format)) { options.parseError = "--format richiede un valore"; return false; }
         } else if (argument == "--ort-dir") {
@@ -333,6 +338,7 @@ void applyModeToSettings(const Options& options, DetectorSettings& settings) {
         settings.detectClicks = true;
     }
     settings.detectClips = options.detectClips;
+    settings.detectPlosives = options.detectPlosives;
 }
 
 bool parseDeviceOption(const Options& options, DeviceRequest& request) {

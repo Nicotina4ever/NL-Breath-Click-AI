@@ -529,6 +529,7 @@ function X.begin(mode,items)
             request.detect_breath=X.settings.detect_breath~=false
             request.detect_clicks=X.settings.detect_clicks==true
             request.detect_clips=X.settings.detect_clips==true
+            request.detect_plosives=X.settings.detect_plosives==true
             request.click_sensitivity=X.settings.click_sensitivity or .5
             if X.settings.profile_active then request.profile=X.settings.profile_path end
             if X.settings.click_profile_active then request.click_profile=X.settings.click_profile_path end

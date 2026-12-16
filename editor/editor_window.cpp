@@ -964,7 +964,10 @@ void EditorWindow::createChildren() {
     // Rilevamento clipping (RX 12 De-clip): regioni al full scale, opt-in.
     detectClipsQuick_=CreateWindowExW(0,L"BUTTON",L"Rileva clipping",WS_CHILD|WS_VISIBLE|BS_AUTOCHECKBOX,
         578,42,140,24,window_,reinterpret_cast<HMENU>(EditorCommand::kDetectClipsQuick),instance_,nullptr);
-    for(auto control:{detectBreathQuick_,detectClicksQuick_,detectorQuick_,detectClipsQuick_})
+    // Rilevamento plosive (attacchi di consonante p/t/k, b/p): opt-in.
+    detectPlosivesQuick_=CreateWindowExW(0,L"BUTTON",L"Rileva plosive",WS_CHILD|WS_VISIBLE|BS_AUTOCHECKBOX,
+        728,42,150,24,window_,reinterpret_cast<HMENU>(EditorCommand::kDetectPlosivesQuick),instance_,nullptr);
+    for(auto control:{detectBreathQuick_,detectClicksQuick_,detectorQuick_,detectClipsQuick_,detectPlosivesQuick_})
         SendMessageW(control,WM_SETFONT,reinterpret_cast<WPARAM>(uiFont_),TRUE);
 
     gainLabel_ = CreateWindowExW(0, L"STATIC", L"Guadagno generale", WS_CHILD | WS_VISIBLE,
@@ -1924,11 +1927,12 @@ void EditorWindow::updateCommandState() {
     EnableWindow(openButton_, TRUE);
     EnableWindow(saveButton_, modificabile ? TRUE : FALSE);
     EnableWindow(exportButton_, modificabile ? TRUE : FALSE);
-    const bool anyDetector=detectorSettings_.detectBreath || detectorSettings_.detectClicks || detectorSettings_.detectClips;
+    const bool anyDetector=detectorSettings_.detectBreath || detectorSettings_.detectClicks || detectorSettings_.detectClips || detectorSettings_.detectPlosives;
     EnableWindow(analyzeButton_, modificabile && anyDetector ? TRUE : FALSE);
     SendMessageW(detectBreathQuick_,BM_SETCHECK,detectorSettings_.detectBreath?BST_CHECKED:BST_UNCHECKED,0);
     SendMessageW(detectClicksQuick_,BM_SETCHECK,detectorSettings_.detectClicks?BST_CHECKED:BST_UNCHECKED,0);
     SendMessageW(detectClipsQuick_,BM_SETCHECK,detectorSettings_.detectClips?BST_CHECKED:BST_UNCHECKED,0);
+    SendMessageW(detectPlosivesQuick_,BM_SETCHECK,detectorSettings_.detectPlosives?BST_CHECKED:BST_UNCHECKED,0);
     SendMessageW(detectorQuick_,CB_SETCURSEL,studioDetector_=="fusion"?0:studioDetector_=="ai"?1:2,0);
     EnableWindow(detectorQuick_,studioMode_ && detectorSettings_.detectBreath);
     EnableWindow(settingsButton_, TRUE);
@@ -2002,12 +2006,14 @@ void EditorWindow::onCommand(int commandId) {
     switch (commandId) {
         case EditorCommand::kDetectBreathsQuick:
         case EditorCommand::kDetectClicksQuick:
-        case EditorCommand::kDetectClipsQuick: {
+        case EditorCommand::kDetectClipsQuick:
+        case EditorCommand::kDetectPlosivesQuick: {
             if(commandId==EditorCommand::kDetectBreathsQuick)detectorSettings_.detectBreath=!detectorSettings_.detectBreath;
             else if(commandId==EditorCommand::kDetectClicksQuick)detectorSettings_.detectClicks=!detectorSettings_.detectClicks;
-            else detectorSettings_.detectClips=!detectorSettings_.detectClips;
+            else if(commandId==EditorCommand::kDetectClipsQuick)detectorSettings_.detectClips=!detectorSettings_.detectClips;
+            else detectorSettings_.detectPlosives=!detectorSettings_.detectPlosives;
             std::string error;
-            if(detectorSettings_.detectBreath || detectorSettings_.detectClicks || detectorSettings_.detectClips)saveDetectorSettings(detectorSettings_,&error);
+            if(detectorSettings_.detectBreath || detectorSettings_.detectClicks || detectorSettings_.detectClips || detectorSettings_.detectPlosives)saveDetectorSettings(detectorSettings_,&error);
             markDocumentChanged(false);updateCommandState();
             setStatusMessage(error.empty()?"Rilevatori aggiornati; premi Analizza per aggiornare le proposte":error);
             break;

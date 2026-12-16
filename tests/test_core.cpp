@@ -531,6 +531,71 @@ void testClipDetector() {
     }
 }
 
+// ---------------------------------------------------------------------------
+//  detectPlosives — attacchi di consonante p/t/k, b/p (eventi larghi e impulsivi)
+// ---------------------------------------------------------------------------
+void testPlosiveDetector() {
+    section("detectPlosives");
+
+    const double rate = 48000.0;
+
+    // Segnale pulito: nessuna plosiva.
+    {
+        std::vector<float> clean(48000, 0.0f);
+        for (size_t i = 0; i < clean.size(); ++i)
+            clean[i] = 0.2f * std::sin(2.0 * 3.14159265358979 * 220.0 * i / rate);
+        DetectorSettings settings;
+        settings.detectPlosives = true;
+        const auto plosives = detectPlosives(clean.data(), clean.size(), rate, settings);
+        check(plosives.empty(), "segnale pulito: nessuna plosiva rilevata");
+    }
+
+    // Plosiva: attacco largo e impulsivo (~10 ms) al centro di un segnale pulito.
+    {
+        std::vector<float> signal(48000, 0.0f);
+        for (size_t i = 0; i < signal.size(); ++i)
+            signal[i] = 0.15f * std::sin(2.0 * 3.14159265358979 * 220.0 * i / rate);
+        const size_t start = 20000;
+        const size_t length = static_cast<size_t>(rate * 0.010); // 10 ms
+        for (size_t i = start; i < start + length; ++i) {
+            // Salita e caduta larghe (non un impulso di 1-3 campioni).
+            const double t = double(i - start) / double(length);
+            const double envelope = std::sin(3.14159265358979 * t);
+            signal[i] += 0.9f * envelope * std::sin(2.0 * 3.14159265358979 * 1500.0 * (i - start) / rate);
+        }
+        DetectorSettings settings;
+        settings.detectPlosives = true;
+        const auto plosives = detectPlosives(signal.data(), signal.size(), rate, settings);
+        check(!plosives.empty(), "attacco largo e impulsivo: plosiva rilevata");
+        if (!plosives.empty()) {
+            check(plosives.front().classification == "plosive", "classificazione 'plosive'");
+            const double ms = 1000.0 * double(plosives.front().endSample - plosives.front().startSample) / rate;
+            check(ms >= 2.0 && ms <= 40.0, "durata plosiva nel range accettato (" + std::to_string(ms) + " ms)");
+        }
+    }
+
+    // Impulso strettissimo (1-3 campioni): e' un click, non una plosiva.
+    {
+        std::vector<float> spike(4800, 0.0f);
+        spike[2400] = 1.0f; spike[2401] = 0.8f; spike[2402] = 0.5f;
+        DetectorSettings settings;
+        settings.detectPlosives = true;
+        const auto plosives = detectPlosives(spike.data(), spike.size(), rate, settings);
+        check(plosives.empty(), "impulso strettissimo: non e' una plosiva (e' un click)");
+    }
+
+    // detectPlosives disattivato: non deve produrre nulla.
+    {
+        std::vector<float> signal(48000, 0.0f);
+        for (size_t i = 0; i < signal.size(); ++i)
+            signal[i] = 0.15f * std::sin(2.0 * 3.14159265358979 * 220.0 * i / rate);
+        DetectorSettings settings;
+        settings.detectPlosives = false;
+        const auto plosives = detectPlosives(signal.data(), signal.size(), rate, settings);
+        check(plosives.empty(), "detectPlosives disattivato: nessuna plosiva");
+    }
+}
+
 } // namespace
 
 int main() {
@@ -545,6 +610,7 @@ int main() {
     testResampler();
     testClickDetectorOnImpulse();
     testClipDetector();
+    testPlosiveDetector();
     testOfflineAnalysis();
     testRegionEditor();
     testWavRoundTrip();

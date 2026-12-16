@@ -21,7 +21,7 @@ enum class DetectionKind {
 
 const char* detectionKindName(DetectionKind kind);
 inline bool clickReviewRequired(const std::string& classification) {
-    return classification=="speech_overlap" || classification=="mouth_click" || classification=="vocal_transient" || classification=="low_level_impulse" || classification=="band_limited_click" || classification=="isolated_click_review" || classification=="clipping";
+    return classification=="speech_overlap" || classification=="mouth_click" || classification=="vocal_transient" || classification=="low_level_impulse" || classification=="band_limited_click" || classification=="isolated_click_review" || classification=="clipping" || classification=="plosive";
 }
 inline bool detectionReviewRequired(DetectionKind kind, const std::string& classification) {
     return kind == DetectionKind::Click ? clickReviewRequired(classification) :
@@ -168,6 +168,12 @@ struct DetectorSettings {
     // Default false: e' una funzionalita' aggiuntiva, non ancora collaudata
     // sul materiale reale. Si attiva con --detect-clips.
     bool detectClips = false;
+
+    // Rilevamento plosive (attacchi di consonante p/t/k, b/p). Una plosiva e'
+    // un evento LARGO e impulsivo: ha un picco di derivata ma una salita larga
+    // (non stretta come un click). Viene segnalata per revisione, mai riparata
+    // automaticamente perche' fa parte della voce. Default false.
+    bool detectPlosives = false;
 
     // Se true, AnalysisResult contiene anche i punteggi per frame e per
     // sotto-finestra: serve a tarare le soglie e a produrre grafici.

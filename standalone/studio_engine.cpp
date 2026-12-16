@@ -413,16 +413,18 @@ bool analyzeFile(const std::string& path, const Settings& settings,
     const bool breaths = settings.dspSettings ? settings.dspSettings->detectBreath : settings.detectBreath;
     const bool clicks = settings.dspSettings ? settings.dspSettings->detectClicks : settings.detectClicks;
     const bool clips = settings.dspSettings ? settings.dspSettings->detectClips : settings.detectClips;
-    if (!breaths && !clicks && !clips) { if (error) *error = "Seleziona Rileva respiri oppure Rileva click"; return false; }
+    const bool plosives = settings.dspSettings ? settings.dspSettings->detectPlosives : settings.detectPlosives;
+    if (!breaths && !clicks && !clips && !plosives) { if (error) *error = "Seleziona Rileva respiri oppure Rileva click"; return false; }
     std::vector<Event> dspEvents, clickEvents;
     bc::AnalysisResult dspFeatures;
-    if ((breaths && (detectorMode == "dsp" || detectorMode == "fusion")) || clicks || clips) {
+    if ((breaths && (detectorMode == "dsp" || detectorMode == "fusion")) || clicks || clips || plosives) {
         DetectorSettings detector;
         if (settings.dspSettings) detector = *settings.dspSettings;
         else {
             detector.detectBreath = breaths;
             detector.detectClicks = clicks;
             detector.detectClips = clips;
+            detector.detectPlosives = plosives;
             detector.clickSensitivity = settings.clickSensitivity;
             detector.clickThreshold = settings.clickThreshold;
             detector.breathSensitivity = settings.sensitivity;
@@ -432,6 +434,7 @@ bool analyzeFile(const std::string& path, const Settings& settings,
         detector.detectBreath = breaths && detectorMode != "ai";
         detector.detectClicks = clicks;
         detector.detectClips = clips;
+        detector.detectPlosives = plosives;
         detector.includeScores = detector.includeScores || (breaths && detectorMode=="fusion");
         OfflineAnalyzer analyzer;
         analyzer.setCancellationCallback(cancelled);

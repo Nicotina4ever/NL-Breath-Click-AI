@@ -66,6 +66,7 @@ def execute(request):
                 args=['plan',segment,'--out',plan,'--detector',job['detector'],'--reduction-db',job['reduction_db'],'--fade-ms',job['fade_ms']]
                 args.extend(('--breaths','1' if job.get('detect_breath',True) else '0','--clicks','1' if job.get('detect_clicks',False) else '0','--click-sensitivity',job.get('click_sensitivity',.5)))
                 if job.get('detect_clips'): args.extend(('--clips','1'))
+                if job.get('detect_plosives'): args.extend(('--plosives','1'))
                 run(*args)
                 if job.get('profile'):
                     filtered=media/'personal.json';run('profile-filter','--kind','breath','--plan',plan,'--profile',job['profile'],'--out',filtered);plan=filtered

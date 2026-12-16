@@ -118,4 +118,11 @@ private:
 std::vector<Detection> detectMouthClicks(const float* samples, size_t count, double sampleRate,
                                        const DetectorSettings& settings, const std::function<bool()>& cancelled = {});
 
+// Offline: trova le plosive (attacchi di consonante p/t/k, b/p) in un buffer mono.
+// Una plosiva e' un evento LARGO e impulsivo: picco di derivata alto ma salita
+// larga (non stretta come un click). Le regioni sono segnalate per revisione,
+// mai riparate automaticamente perche' fanno parte della voce.
+std::vector<Detection> detectPlosives(const float* samples, size_t count, double sampleRate,
+                                      const DetectorSettings& settings, const std::function<bool()>& cancelled = {});
+
 } // namespace bc

@@ -212,7 +212,9 @@ enum Id : int {
 
     // Nuovi comandi aggiunti in fondo (gli id esistenti non cambiano mai).
     // Rilevamento clipping (regioni al full scale, ispirato a RX 12 De-clip).
-    kDetectClipsQuick = 2570
+    kDetectClipsQuick = 2570,
+    // Rilevamento plosive (attacchi di consonante p/t/k, b/p).
+    kDetectPlosivesQuick = 2571
 };
 
 } // namespace EditorCommand
