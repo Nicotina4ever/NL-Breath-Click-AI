@@ -867,9 +867,8 @@ bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
            (event.repairMethod!="auto" && event.repairMethod!="linear" && event.repairMethod!="predictive" && event.repairMethod!="none")) {
             if(error)*error="Algoritmo de-click non riconosciuto";return false;
         }
-        if(event.repair && event.kind==DetectionKind::Click && event.repairMethod!="none" && event.endSample-event.startSample>original.sampleRate*.045) {
-            if(error)*error="Regione de-click oltre 45 ms: correggi i confini prima di riparare";return false;
-        }
+        // Un click di riparazione più lungo del limite non blocca più l'anteprima:
+        // viene degradato a semplice attenuazione del gain (gestita più sotto).
         if (event.startSample < 0 || event.endSample > original.frameCount() ||
             event.endSample <= event.startSample) {
             EditOperationResult rejected;
@@ -1142,15 +1141,24 @@ bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
     }
     EditSettings repairSettings;
     repairSettings.prePadMs = repairSettings.postPadMs = 0;
-    // Lunghe catene di click non diventano un'interpolazione di parlato.
+    // Lunghe catene di click non diventano un'interpolazione di parlato:
+    // se una regione fusa supera il limite, viene degradata a semplice attenuazione.
+    std::vector<RegionOperation> safeRepairs;
     for (const auto& repair : mergedRepairs) {
         if (repair.endSample - repair.startSample > original.sampleRate * EditSettings{}.repairMaxMs / 1000.0) {
-            if(error)*error="Click sovrapposti oltre 45 ms: rivedere i confini";
-            return false;
+            for (auto& op : result->operations) {
+                if (op.event.kind != DetectionKind::Click || !op.event.repair || !op.applied) continue;
+                if (op.editedStart < repair.endSample && repair.startSample < op.editedStart + (repair.endSample - repair.startSample)) {
+                    applyEventGain(result->audio, op.event, repair.reductionDb, &gainCurve);
+                    op.note = "De-click degradato ad attenuazione: regione troppo lunga per una ricostruzione sicura";
+                }
+            }
+            continue;
         }
+        safeRepairs.push_back(repair);
     }
     const auto repaired=RegionEditor::applyOperations(result->audio.samples, original.channels,
-                original.sampleRate, mergedRepairs, repairSettings);
+                original.sampleRate, safeRepairs, repairSettings);
     if(repaired.clickRegionsSkipped) {
         if(error)*error="Contesto insufficiente per la ricostruzione: correggi i confini o scegli Lineare esplicitamente";
         return false;
