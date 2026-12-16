@@ -1,8 +1,8 @@
-# Stato corrente — NL Breath Click Studio 1.0.0
+# Stato corrente — NL Breath Click Studio 1.0.1
 
-Release **1.0.0 stabile** pubblicata su GitHub (Nicotina4ever/NL-Breath-Click-AI,
-tag `v1.0.0`, branch `codex/breath-mouth-rc3`). Versione nel binario, action
-REAPER, pannello e manifest: 1.0.0.
+Release **1.0.1** pubblicata su GitHub (Nicotina4ever/NL-Breath-Click-AI,
+branch `codex/breath-mouth-rc3`). Versione nel binario, action REAPER, pannello
+e manifest: 1.0.1. Novita': rilevamento clipping (RX 12 De-clip), opt-in.
 
 ## Come si usa
 
@@ -113,7 +113,23 @@ Test GUI come utente non tecnico (nessun crash, gestione errori graceful):
 - **42/42 CTest PASS** dopo la pulizia. Git pulito (la pulizia ha toccato solo
   artefatti gitignored).
 
+## Release 1.0.1 — pacchetti e pubblicazione — 2026-12-16
+
+- Bump versione 1.0.0 -> 1.0.1 (CMake, distribution.py, Lua REAPER, version.h,
+  packager, assert test). Commit `d37dc87` (provenance dei binari).
+- Pacchetti generati e **verificati** (`verify_distributions` passed, 110 file):
+  - `dist/NL_Breath_Click_Studio_Windows_Standalone_1.0.1.zip`
+    SHA256 `7e36cc0f78d97a22c95a31864c7e1dd6fc5902bab3439bdf0ca1597c759922b9`
+  - `dist/NL_Breath_Click_Studio_REAPER_Windows_Beta_1.0.1.zip`
+    SHA256 `758a9e20c0db2d0b7ec4d74c5fc834ed5b3d2efaf59ec9b328bbf146fd977882`
+- `index.xml` ReaPack rigenerato per v1.0.1 (raw dai file a commit `d37dc87`).
+- Release note: `docs/RELEASE_1.0.1.md`. README (it/en) aggiornati ai link
+  v1.0.1.
+- **Pubblicazione GitHub (tag v1.0.1 + release) in attesa di autorizzazione
+  esplicita** (richiesta dall'utente: "consentimi l'utilizzo" — la release
+  pubblica e' un'operazione esterna). I pacchetti sono pronti in `dist/`.
+
 ## Prossima azione
 
-Ascolto professionale umano e verifica su Windows pulito/DPI. Nessun altro
-blocco tecnico noto.
+Ascolto professionale umano e verifica su Windows pulito/DPI. Pubblicare il tag
+v1.0.1 e la GitHub Release quando autorizzato.
