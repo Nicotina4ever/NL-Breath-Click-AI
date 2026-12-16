@@ -1,4 +1,4 @@
-NL Breath Click Studio 1.0.0 — versione stabile
+NL Breath Click Studio 1.0.1 — clipping rilevato
 
 1. Estrai tutto lo ZIP in una cartella scrivibile e apri bc_studio.exe.
 2. Dal menu Progetto apri una cartella di WAV, MP3 o FLAC.

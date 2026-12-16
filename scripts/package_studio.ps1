@@ -2,7 +2,7 @@
 # Build a version-checked portable candidate from an explicitly selected build.
 [CmdletBinding()]
 param(
-    [string]$Version = '1.0.0',
+    [string]$Version = '1.0.1',
     [string]$BuildDirectory = '',
     [string]$DependencyRoot = '',
     [string]$ModelDirectory = '',
@@ -43,6 +43,9 @@ foreach ($name in @('README.md','LEGGIMI_AVVIO.txt')) {
 $files['GUIDA_STUDIO.md'] = Join-Path $root 'docs\USER_GUIDE.md'
 if ($Version -eq '1.0.0') {
     $files['PROVA.md'] = Join-Path $root 'docs\RELEASE_1.0.0.md'
+}
+if ($Version -eq '1.0.1') {
+    $files['PROVA.md'] = Join-Path $root 'docs\RELEASE_1.0.1.md'
 }
 $files['TESTING.md'] = Join-Path $root 'docs\TESTING.md'
 $files['LICENSE'] = Join-Path $root 'LICENSE'

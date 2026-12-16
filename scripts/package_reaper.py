@@ -31,6 +31,8 @@ def main():
     payload['README.txt']=(root/'packaging/REAPER_README.txt').read_bytes()
     if VERSION=='1.0.0':
         payload['PROVA.md']=(root/'docs/RELEASE_1.0.0.md').read_bytes()
+    if VERSION=='1.0.1':
+        payload['PROVA.md']=(root/'docs/RELEASE_1.0.1.md').read_bytes()
     info['product']='NL Breath Click Studio - REAPER Windows Beta'
     payload['BUILD_INFO.json']=(json.dumps(info,indent=2)+'\n').encode()
     payload['PACKAGE_MANIFEST.json']=json.dumps([
