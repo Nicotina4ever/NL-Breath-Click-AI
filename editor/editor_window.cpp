@@ -948,8 +948,10 @@ void EditorWindow::createChildren() {
     previewButton_ = CreateWindowExW(0, L"BUTTON", L"Anteprima",
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 580, 42, 90, 24, window_,
         reinterpret_cast<HMENU>(EditorCommand::kStudioPreview), instance_, nullptr);
-    applyButton_ = CreateWindowExW(0, L"BUTTON", L"Applica...",
-        WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 676, 42, 90, 24, window_,
+    // "Anteprima" aggiorna la timeline con il risultato; il testo del pulsante
+    // viene cambiato in "Aggiorna" quando l'anteprima e' gia' attiva.
+    applyButton_ = CreateWindowExW(0, L"BUTTON", L"Applica ed esporta...",
+        WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 676, 42, 130, 24, window_,
         reinterpret_cast<HMENU>(EditorCommand::kStudioApply), instance_, nullptr);
     for (auto control : {previewButton_, applyButton_})
         SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(uiFont_), TRUE);
@@ -1845,6 +1847,9 @@ void EditorWindow::markDocumentChanged(bool rebuildPeaks) {
     }
     if (rebuildPeaks) regionAudition_ = false;
     hasPreview_ = false;
+    // Il documento e' cambiato: la sovrapposizione dell'anteprima non e' piu'
+    // valida e viene tolta finche' non si rigenera una nuova anteprima.
+    view_.setPreviewAudio(nullptr, 1, 0);
     documentDirty_ = true;
     projectDirty_ = true;
     recoveryPending_ = true;
@@ -1940,6 +1945,11 @@ void EditorWindow::updateCommandState() {
     EnableWindow(stopButton_, modificabile ? TRUE : FALSE);
     EnableWindow(previewButton_, modificabile ? TRUE : FALSE);
     EnableWindow(applyButton_, modificabile ? TRUE : FALSE);
+    // Quando l'anteprima e' attiva il pulsante diventa "Aggiorna": ricalcola la
+    // timeline se le regioni sono cambiate dopo l'ultima anteprima.
+    if (previewButton_) {
+        SetWindowTextW(previewButton_, hasPreview_ ? L"Aggiorna" : L"Anteprima");
+    }
 
     auto abilita = [this](int id, bool stato) {
         EnableMenuItem(mainMenu_, static_cast<UINT>(id),
@@ -3263,6 +3273,11 @@ void EditorWindow::commandPreview() {
     hasPreview_ = true;
     engineApplied_ = preview_.appliedEvents; engineRejected_ = preview_.rejectedEvents;
     engineDeclined_ = preview_.declinedEvents;
+    // La forma d'onda mostra subito il risultato modificato sopra l'originale:
+    // e' il segnale che si verra' esportato, con la timeline compattata dai
+    // tagli. L'utente lo vede senza dover aprire un file.
+    view_.setPreviewAudio(&preview_.audio.samples, preview_.audio.channels,
+                          preview_.audio.frameCount());
     refreshRegionPanel(true);
     player_.stop();
     char message[256] = {};
@@ -3273,6 +3288,7 @@ void EditorWindow::commandPreview() {
              preview_.appliedEvents,preview_.declinedEvents);
     setStatusMessage(message);
     updateStatusBar();
+    updateCommandState();
 }
 
 void EditorWindow::commandExportPlan() {
@@ -3371,6 +3387,7 @@ void EditorWindow::commandApplyPreview() {
         return;
     }
     setStatusMessage("piano applicato ed esportato in " + path);
+    updateCommandState();
 }
 
 void EditorWindow::commandDetectionSettings() {

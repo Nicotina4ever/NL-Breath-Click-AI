@@ -1,5 +1,21 @@
 # Stato corrente — NL Breath Click Studio 1.0.6
 
+## Anteprima in tempo reale sulla timeline (standalone) — 17/12/2026
+
+Richiesta utente ripetuta: vedere il file modificato sulla timeline senza dover
+esportare. Fatto:
+
+- **Nuova sovrapposizione anteprima** (`waveform_view`): `setPreviewAudio()`
+  disegna sopra la forma d'onda originale il segnale gia' modificato
+  (colore `kPreview` verde), con la timeline compattata dai tagli. Il pulsante
+  **Anteprima** ora aggiorna la timeline; dopo l'anteprima il pulsante diventa
+  **Aggiorna** per ricalcolare se le regioni cambiano.
+- **Applica ed esporta** (`editor_project.cpp`): dopo l'esportazione la timeline
+  mostra il file modificato, cosi' l'utente vede subito il risultato applicato.
+- **Pulsante** rinominato in "Applica ed esporta..." (piu' largo) per chiarezza.
+- **Verifica**: CTest Release 43/43, `rc2_workflow_test.ps1` PASS,
+  `intervention_test.ps1` 35 OK / 0 falliti. `build/bin/Release` risincronizzato.
+
 ## Riordino cartelle e rimozione dei nomi RC3 — 17/12/2026
 
 Richiesta utente: togliere vecchie versioni e file confondenti. Fatto:
