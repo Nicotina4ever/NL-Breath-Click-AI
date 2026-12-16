@@ -93,6 +93,26 @@ migliore replicabile e' il **rilevamento del clipping** (regioni al full scale).
 - Verifica end-to-end: `bc_studio_cli analyze --clips 1 --clicks 0` su un wav
   con regione full scale -> 1 evento `class=clipping`. **42/42 CTest PASS**.
 
+## Collaudo "utente medio" e ri-ottimizzazione — 2026-12-16
+
+Test GUI come utente non tecnico (nessun crash, gestione errori graceful):
+- **Standalone editor**: smoke test (avvio, finestra, 18 controlli, menu) PASS;
+  functional test (pulsanti Analizza/Seleziona/Riproduci/Stop, dimezzamento,
+  drag sulla waveform) **PASS 21 controlli**. Editor su file `.wav` corrotto:
+  non va in crash, resta vivo (gestione graceful).
+- **REAPER**: integration.lua (pannello reale con gfx, editing diretti) **PASS**;
+  user_project.lua sul progetto utente `materiale_flat/Test_BreathClick.rpp`
+  **PASS** (3 item, attenuazione renderizzata, originale intatto — mai copiato/
+  spostato/eliminato). CLI: file inesistente e argomenti mancanti -> errore
+  pulito, exit 1.
+- **Ri-ottimizzazione** (dopo test): rimossi `__pycache__` (gitignored,
+  ricreabili) e scratch `build/test_work/managed` (output di test rigenerabili).
+  Conservati per regola ferrea: `reaper_sandbox/portable` (106 MB, runtime
+  REAPER dedicato) e `da eliminare/` (archivio canonico con manifest). pip
+  `python_win` gia' minimale (20 pacchetti, tutti usati). Build 174 MB.
+- **42/42 CTest PASS** dopo la pulizia. Git pulito (la pulizia ha toccato solo
+  artefatti gitignored).
+
 ## Prossima azione
 
 Ascolto professionale umano e verifica su Windows pulito/DPI. Nessun altro
