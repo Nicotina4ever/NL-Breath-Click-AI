@@ -17,8 +17,8 @@
   e lock (scripts/test_workspace.ps1): riuso, pulizia al successo, evidenze
   dell'ultimo errore fino al retry. Niente cartelle GUID permanenti per run.
   REAPER conserva le schede altrui; WorkRoot/KeepOpen sono opt-in diagnostici.
-- build/rc3 contiene anche feedback d'ascolto, chiavi cieche, sessioni umane
-  e profili validi: non e' tutto sacrificabile. Mai pulizie globali di build.
+- build/ contiene solo output rigenerabili e sandbox correnti (studio_build,
+  reaper_sandbox, collaudo). Mai pulizie globali distruttive di build.
 - Test pertinenti durante il lavoro, suite Release prima dei checkpoint.
   Distinguere test eseguiti, simulazioni e collaudo umano ancora necessario.
 - Esclusione editoriale, label esplicita e dati harness rimangono distinti;

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: MPL-2.0
 -- @description NL Breath Click Studio - respiri e click (motore locale)
--- @version 1.0.0
+-- @version 1.0.6
 -- @author Nicola Lanci Voice Over
 -- Load this action from the checkout. No deployment, plugin or global setting changes.
 local here=debug.getinfo(1,'S').source:sub(2):match('^(.*)[/\\]')

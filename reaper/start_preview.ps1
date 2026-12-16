@@ -27,7 +27,7 @@ try {
             & (Join-Path $repo 'build/bin/Release/bc_cli.exe') gen-test $fixture --quiet
             if($LASTEXITCODE -ne 0){throw 'Generazione demo sintetica fallita'}
         }
-        $project=Join-Path $demo 'Breath and Mouth RC3.rpp'
+        $project=Join-Path $demo 'Breath and Mouth preview.rpp'
         $bootstrap=Join-Path $demo 'open.lua'
         $luaDirectory=$demo.Replace('\','/').Replace("'","\'")
         $luaEntry=(Join-Path $PSScriptRoot 'preview_bootstrap.lua').Replace('\','/').Replace("'","\'")
@@ -49,13 +49,13 @@ public class BcsPreviewWindow {
  [DllImport("user32.dll")]public static extern bool ShowWindow(IntPtr h,int c);
  [DllImport("user32.dll")]public static extern bool SetForegroundWindow(IntPtr h);
  public static void ShowOwned(int process){EnumWindows((h,l)=>{uint p;GetWindowThreadProcessId(h,out p);if(p==process){var b=new StringBuilder(256);GetClassName(h,b,256);if(b.ToString()=="REAPERwnd"){ShowWindow(h,9);SetForegroundWindow(h);}}return true;},IntPtr.Zero);}
- public static bool ShowDevelopment(int process,bool visible){bool found=false;EnumWindows((h,l)=>{uint p;GetWindowThreadProcessId(h,out p);if(p==process){var b=new StringBuilder(256);GetWindowText(h,b,256);if(b.ToString()=="NL Breath Click Studio - RC3 sperimentale"){found=true;if(visible){ShowWindow(h,9);SetForegroundWindow(h);}}}return true;},IntPtr.Zero);return found;}
+ public static bool ShowDevelopment(int process,bool visible){bool found=false;EnumWindows((h,l)=>{uint p;GetWindowThreadProcessId(h,out p);if(p==process){var b=new StringBuilder(256);GetWindowText(h,b,256);if(b.ToString()=="NL Breath Click Studio - prova"){found=true;if(visible){ShowWindow(h,9);SetForegroundWindow(h);}}}return true;},IntPtr.Zero);return found;}
 }
 '@
     $running=@(Get-Process reaper -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq $exe})
     if($running.Count -gt 1){throw 'Piu istanze della portable: nessun avvio effettuato'}
     if($Development -and $running.Count -eq 1 -and [BcsPreviewWindow]::ShowDevelopment($running[0].Id,$Visible.IsPresent)) {
-        Write-Host 'RC3 sperimentale gia aperta nella singola portable.';return
+        Write-Host 'Prova gia aperta nella singola portable.';return
     }
     if($running.Count -and -not $Development) {
         if($Visible){[BcsPreviewWindow]::ShowOwned($running[0].Id)}
@@ -90,7 +90,7 @@ public class BcsPreviewWindow {
         if($Visible){[void][BcsPreviewWindow]::ShowDevelopment($child.Id,$true)}
     }
     $ownerId=if($running.Count){$running[0].Id}else{$child.Id}
-    $processFile=if($Development){'preview_rc3_process.json'}else{'preview_process.json'}
+    $processFile=if($Development){'preview_dev_process.json'}else{'preview_process.json'}
     [ordered]@{pid=$ownerId;project=$project;resource=$portable;development=$Development.IsPresent;started=(Get-Date -Format o)} |
         ConvertTo-Json | Set-Content -LiteralPath (Join-Path $sandbox $processFile) -Encoding UTF8
     Write-Host ('REAPER preview, PID '+$ownerId+'. Resource: '+$portable)

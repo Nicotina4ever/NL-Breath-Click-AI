@@ -109,13 +109,13 @@ confini; segnala ed esclude dal file gli esempi ambigui, conservandoli nel proge
 
 ## Correzioni e profilo personale
 
-Nella RC3 locale, **Segnala** raccoglie i comandi per respiro/click non
+**Segnala** raccoglie i comandi per respiro/click non
 rilevato, falso positivo e riparazione insoddisfacente. Per un mancato,
 traccia prima una selezione temporale; per gli altri giudizi seleziona
 l'evento. Il giudizio sulla riparazione resta distinto dalla conferma del
 click: non cambia l'audio e non addestra automaticamente il programma.
 
-Per i click, nella RC3 locale, **RIPARATO** indica una ricostruzione eseguita;
+Per i click, **RIPARATO** indica una ricostruzione eseguita;
 **INTATTO: SICUREZZA** indica che il motore ha conservato l'originale;
 **DA RIVEDERE** indica una proposta ancora da valutare. **DA APPLICARE** non
 e' un trattamento gia' eseguito. Anche i marker brevi riportano l'esito.

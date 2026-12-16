@@ -31,7 +31,7 @@ local function run()
     local ui_errors={}
     reaper.ShowMessageBox=function(message) ui_errors[#ui_errors+1]=tostring(message);return 0 end
     local settings=X.settings
-    local UI=dofile(here..'/../NL_Breath_Click_Studio_RC3.lua')
+    local UI=dofile(here..'/../NL_Breath_Click_Studio.lua')
     X=UI.bridge;X.settings=settings -- real entry and deferred native UI, not only coroutine draw
     UI.action('Analizza');wait();UI.draw()
     UI.action('Filtro');UI.draw();UI.action('Filtro');UI.draw();UI.action('Tutte')

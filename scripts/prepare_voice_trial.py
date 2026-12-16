@@ -134,9 +134,9 @@ def main():
             links = ' '.join('<button data-audio="'+audio_id+'" data-src="'+html.escape(url, quote=True)+'">'+html.escape(title)+'</button>' for title,url in buttons)
             panels.append(f'<section><h2>{name}</h2><p>{len(plan["events"])} proposte da rivedere; nessuna classificazione umana.</p><audio id="{audio_id}" controls preload="none" src="{name}/original.wav"></audio><p>{links}</p><p class="choice">Originale</p></section>')
         assert sha(source) == digest, 'Original recording changed during trial'
-    page = '''<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>NL Breath Click Studio — ascolto locale RC3</title>
+    page = '''<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>NL Breath Click Studio — ascolto locale</title>
 <style>body{font:17px system-ui;max-width:1000px;margin:40px auto;padding:0 20px;background:#f6f7fa;color:#182333}section{background:white;padding:20px;margin:24px 0;border:1px solid #ccd3dd;border-radius:8px}button{padding:10px;margin:4px;cursor:pointer}audio{width:100%}h2{font-size:20px}.choice{font-weight:bold}</style>
-<h1>NL Breath Click Studio — ascolto locale RC3</h1><p>Copie brevi delle tue registrazioni. Questa pagina non carica audio online.</p>
+<h1>NL Breath Click Studio — ascolto locale</h1><p>Copie brevi delle tue registrazioni. Questa pagina non carica audio online.</p>
 <p>Alterna Originale, Auto e Solo rimosso mantenendo il punto di ascolto. Ascolta anche le parole vicine. Le versioni forzate provano tutte le proposte, anche quelle incerte: possono peggiorare la voce e non sono consigli automatici.</p>
 <p>I finali possono contenere mouse o tastiera: non sono automaticamente schiocchi di saliva. Le proposte non sono annotazioni verificate.</p>'''
     page += '\n'.join(panels)

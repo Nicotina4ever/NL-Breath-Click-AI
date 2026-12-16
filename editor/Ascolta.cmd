@@ -1,7 +1,7 @@
 REM SPDX-License-Identifier: MPL-2.0
 @echo off
 setlocal
-set "trialPage=%~dp0..\build\rc3\listening_feedback\listening\ASCOLTA.html"
+set "trialPage=%~dp0..\build\listening_feedback\listening\ASCOLTA.html"
 if not exist "%trialPage%" (
   echo Confronto d'ascolto locale non ancora preparato.
   echo Le registrazioni private non sono incluse nei pacchetti.
