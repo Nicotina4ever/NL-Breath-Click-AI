@@ -646,6 +646,9 @@ void WaveformView::drawRegions(HDC dc, const RECT& area, bool backgroundOnly) {
         if (region.kind==DetectionKind::Click && region.classification=="mouth_click") {
             fillColor=theme::kMouthClickSoft;edgeColor=theme::kMouthClick;
         }
+        if (region.kind==DetectionKind::Click && region.classification=="clipping") {
+            fillColor=theme::kClippingSoft;edgeColor=theme::kClipping;
+        }
         if (region.manualOperation) {
             fillColor = theme::kManualSoft; edgeColor = theme::kManual;
         }

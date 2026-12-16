@@ -21,7 +21,7 @@ enum class DetectionKind {
 
 const char* detectionKindName(DetectionKind kind);
 inline bool clickReviewRequired(const std::string& classification) {
-    return classification=="speech_overlap" || classification=="mouth_click" || classification=="vocal_transient" || classification=="low_level_impulse" || classification=="band_limited_click" || classification=="isolated_click_review";
+    return classification=="speech_overlap" || classification=="mouth_click" || classification=="vocal_transient" || classification=="low_level_impulse" || classification=="band_limited_click" || classification=="isolated_click_review" || classification=="clipping";
 }
 inline bool detectionReviewRequired(DetectionKind kind, const std::string& classification) {
     return kind == DetectionKind::Click ? clickReviewRequired(classification) :
@@ -163,6 +163,11 @@ struct DetectorSettings {
     int hopSize = 256;
     bool detectBreath = true;
     bool detectClicks = true;
+
+    // Rilevamento clipping (regioni al full scale, ispirato a RX 12 De-clip).
+    // Default false: e' una funzionalita' aggiuntiva, non ancora collaudata
+    // sul materiale reale. Si attiva con --detect-clips.
+    bool detectClips = false;
 
     // Se true, AnalysisResult contiene anche i punteggi per frame e per
     // sotto-finestra: serve a tarare le soglie e a produrre grafici.

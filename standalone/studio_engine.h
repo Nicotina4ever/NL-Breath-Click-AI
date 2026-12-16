@@ -23,6 +23,7 @@ struct Settings {
     float threshold = 0.02f;
     bool detectBreath = true;
     bool detectClicks = false;
+    bool detectClips = false;
     float clickSensitivity = 0.5f;
     float clickThreshold = 0.55f;
     std::optional<DetectorSettings> dspSettings;

@@ -447,6 +447,8 @@ void EditorWindow::refreshRegionPanel(bool force) {
         SetWindowTextW(regionTitle_,region.approved?L"Schiocco morbido selezionato":L"Schiocco morbido - da verificare");
     if(region.kind==DetectionKind::Click && region.classification=="isolated_click_review")
         SetWindowTextW(regionTitle_,region.approved?L"Impulso isolato selezionato":L"Impulso isolato - da verificare");
+    if(region.kind==DetectionKind::Click && region.classification=="clipping")
+        SetWindowTextW(regionTitle_,L"Clipping - regione al full scale");
     if(region.classification=="ai_short_review") SetWindowTextW(regionTitle_,region.approved?L"Respiro breve selezionato":L"Respiro breve - da verificare");
     if(region.classification=="dsp_fragment_review") SetWindowTextW(regionTitle_,region.approved?L"Respiro frammentato selezionato":L"Respiro frammentato - da verificare");
     const std::string outcome = studio::eventOutcome(studio::eventFromRegion(region),

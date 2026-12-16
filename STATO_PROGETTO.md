@@ -67,6 +67,32 @@ REAPER, pannello e manifest: 1.0.0.
   Import check OK dopo il riordino.
 - Cronologia completa dei stati precedenti: `docs/STORICO_STATO.md`.
 
+## Rilevamento clipping (RX 12 De-clip) — integrato 2026-12-16
+
+Analisi REA dei 5 VST3 iZotope (`dareverse/`): tutti sono wrapper **PluginHooks
+VST3** (exports `GetPluginFactory`/`PluginHookCallback`, import solo Win32, DSP
+staticamente linkato e caricato a runtime come risorsa PE via "CorePath").
+Su Windows non e' disponibile alcun decompiler (Ghidra/IDA/Kuna non
+configurati, Hopper non supportato), quindi nessuna pseudocode estraibile:
+l'integrazione e' a livello di funzionalita', non di codice. La funzionalita'
+migliore replicabile e' il **rilevamento del clipping** (regioni al full scale).
+
+- Nuovo `core/dsp/clip_detector.{h,cpp}`: `detectClipping()` raggruppa le
+  finestre al full scale (densita' >= soglia, picco >= clipLevel) in regioni,
+  emette `Detection` kind=Click, classificazione `"clipping"`.
+- Cablato in `offline_analyzer` (percorso fast click-only e percorso completo),
+  `DetectorSettings.detectClips` (default false, opt-in), codec, CLI
+  (`bc_cli --detect-clips`, `bc_studio_cli --clips 1`), engine standalone.
+- **Bug risolto**: la rete di sicurezza del merge scartava ogni click oltre
+  `maxClickMs` (45 ms), cancellando le regioni di clipping (~50 ms). Ora le
+  classificazioni `"clipping"` sono escluse da quel limite.
+- GUI: colore arancio dedicato (`theme::kClipping`), titolo regione
+  "Clipping - regione al full scale", e `"clipping"` aggiunto a
+  `clickReviewRequired` (distorsione irreversibile -> da rivedere, non
+  auto-riparata).
+- Verifica end-to-end: `bc_studio_cli analyze --clips 1 --clicks 0` su un wav
+  con regione full scale -> 1 evento `class=clipping`. **42/42 CTest PASS**.
+
 ## Prossima azione
 
 Ascolto professionale umano e verifica su Windows pulito/DPI. Nessun altro

@@ -8,6 +8,7 @@
 
 #include "core/dsp/breath_detector.h"
 #include "core/dsp/click_detector.h"
+#include "core/dsp/clip_detector.h"
 #include "core/dsp/frame_features.h"
 #include "core/dsp/resampler.h"
 #include "core/detect/breath_model_eval.h"
@@ -232,6 +233,10 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
     if(!settings.detectBreath && settings.detectClicks && !settings.includeScores) {
         reportProgress(.1f,"Analisi dei click");
         result.detections=detectMouthClicks(samples,count,sampleRate,settings,cancel);
+        if (settings.detectClips) {
+            const auto clips = detectClipping(samples,count,sampleRate,settings,cancel);
+            result.detections.insert(result.detections.end(),clips.begin(),clips.end());
+        }
         if(cancel())return result;
         result.analysisSeconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-started).count();
         reportProgress(1.f,"Completato");
@@ -412,6 +417,15 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
     if (settings.detectClicks) {
         const auto clicks = detectMouthClicks(samples,count,sampleRate,settings,cancel);
         detections.insert(detections.end(),clicks.begin(),clicks.end());
+    }
+
+    // -------------------------------------------------------------- clipping
+    // Regioni al full scale (RX 12 De-clip). Il clipping e' una distorsione
+    // distinta da un click: una regione larga e piatta al full scale, non un
+    // impulso stretto. Le regioni rilevate qui sono segnalate per revisione.
+    if (settings.detectClips) {
+        const auto clips = detectClipping(samples,count,sampleRate,settings,cancel);
+        detections.insert(detections.end(),clips.begin(),clips.end());
     }
 
     // ---------------------------------------------------------------- respiri
@@ -671,10 +685,13 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
 
     // Rete di sicurezza: dopo la fusione un click non puo' comunque superare la
     // durata massima, altrimenti il "click" e' in realta' un transiente lungo
-    // (attacco di nota, plosiva) o l'attacco di un respiro.
+    // (attacco di nota, plosiva) o l'attacco di un respiro. Le regioni di
+    // clipping (classificazione "clipping") sono distorsioni larghe e piatte,
+    // non transienti: non vanno soggette a questo limite.
     merged.erase(std::remove_if(merged.begin(), merged.end(),
                                 [maxClickSamplesForMerge](const Detection& detection) {
                                     return detection.kind == DetectionKind::Click &&
+                                           detection.classification != "clipping" &&
                                            detection.lengthSamples() > maxClickSamplesForMerge;
                                 }),
                  merged.end());

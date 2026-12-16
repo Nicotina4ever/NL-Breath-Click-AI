@@ -22,6 +22,7 @@
 
 #include "core/detect/offline_analyzer.h"
 #include "core/dsp/click_detector.h"
+#include "core/dsp/clip_detector.h"
 #include "core/dsp/frame_features.h"
 #include "core/dsp/resampler.h"
 #include "core/edit/region_editor.h"
@@ -482,6 +483,54 @@ void testDevicePolicy() {
     check(!status.fellBackToCpu, "non c'e' nulla da cui ripiegare");
 }
 
+// ---------------------------------------------------------------------------
+//  ClipDetector — regioni al full scale (RX 12 De-clip)
+// ---------------------------------------------------------------------------
+void testClipDetector() {
+    section("ClipDetector");
+
+    const double rate = 48000.0;
+
+    // Segnale pulito: nessun sample al full scale.
+    {
+        std::vector<float> clean(4800, 0.0f);
+        for (size_t i = 0; i < clean.size(); ++i)
+            clean[i] = 0.3f * std::sin(2.0 * 3.14159265358979 * 220.0 * i / rate);
+        DetectorSettings settings;
+        settings.detectClips = true;
+        const auto clips = detectClipping(clean.data(), clean.size(), rate, settings);
+        check(clips.empty(), "segnale pulito: nessun clipping rilevato");
+    }
+
+    // Regione di clip: 50 ms di full scale al centro di un segnale pulito.
+    {
+        std::vector<float> clipped(48000, 0.0f);
+        for (size_t i = 0; i < clipped.size(); ++i)
+            clipped[i] = 0.2f * std::sin(2.0 * 3.14159265358979 * 220.0 * i / rate);
+        const size_t start = 20000, length = static_cast<size_t>(rate * 0.05);
+        for (size_t i = start; i < start + length; ++i) clipped[i] = 1.0f;
+        DetectorSettings settings;
+        settings.detectClips = true;
+        const auto clips = detectClipping(clipped.data(), clipped.size(), rate, settings);
+        check(!clips.empty(), "regione al full scale: clipping rilevato");
+        if (!clips.empty()) {
+            check(clips.front().classification == "clipping", "classificazione 'clipping'");
+            const double ms = 1000.0 * double(clips.front().endSample - clips.front().startSample) / rate;
+            check(ms >= 40.0 && ms <= 60.0, "durata regione clip ~50 ms (" + std::to_string(ms) + " ms)");
+        }
+    }
+
+    // Picco isolato singolo: non deve essere un clip (durata troppo breve).
+    {
+        std::vector<float> spike(4800, 0.0f);
+        spike[2400] = 1.0f;
+        DetectorSettings settings;
+        settings.detectClips = true;
+        const auto clips = detectClipping(spike.data(), spike.size(), rate, settings);
+        check(clips.empty(), "picco isolato singolo: non e' un clip");
+    }
+}
+
 } // namespace
 
 int main() {
@@ -495,6 +544,7 @@ int main() {
     testFrameAnalyzer();
     testResampler();
     testClickDetectorOnImpulse();
+    testClipDetector();
     testOfflineAnalysis();
     testRegionEditor();
     testWavRoundTrip();
