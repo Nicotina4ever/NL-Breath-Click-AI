@@ -88,6 +88,27 @@ ascolto professionale umano e verifica su Windows pulito/DPI.
   Il test `bc_studio_rc2_gui` e' flaky preesistente (race di paint/autoscroll sotto
   carico parallelo): passa in seriale, fallisce occasionalmente in parallelo.
 
+## Plosive, profilo auto-attivato e menu REAPER a categorie — 1.0.6
+
+- **Plosive (attacchi di consonante p/t/k, b/p)**: nuovo rilevatore DSP
+  `detectPlosives()`. Una plosiva e' un evento LARGO e impulsivo (picco di
+  derivata alto ma salita larga, non stretta come un click); durata accettata
+  2-40 ms, larghezza >= 25% sopra meta' del picco. Classificazione `plosive`,
+  segnalata per revisione, mai riparata automaticamente perche' fa parte della
+  voce. Opt-in: `--detect-plosives` (bc_cli), `--plosives 1` (bc_studio_cli),
+  checkbox "Rileva plosive" nella GUI standalone e nel pannello REAPER.
+- **Profilo personale auto-attivato**: il profilo appena creato si attiva subito
+  e viene persistito (standalone: `personal_profile_active.txt`; REAPER:
+  `profile_active`/`click_profile_active`), cosi' ogni analisi successiva lo
+  ricarica in autonomia senza passi manuali.
+- **Menu REAPER a categorie**: "Altri comandi" apre un menu con 6 categorie
+  (Gestione eventi, Trattamenti, Click e schiocchi, Profilo e training,
+  Visualizza e audio, Motore e impostazioni) invece di una griglia piatta.
+  I trattamenti rapidi (Attenua/Silenzia/Taglia/Dimezza/Mantieni sync/Compatta
+  voce) stanno in una terza riga base.
+- Test: CTest Release 43/43 PASS, test `detectPlosives` in bc_tests PASS,
+  GUI harness REAPER 16/16 PASS, GUI workflow standalone PASS.
+
 ## Test GUI REAPER con mouse/tastiera reali — 16/12/2026
 
 Prima esecuzione reale del pannello REAPER con input nativo (non PostMessage):
