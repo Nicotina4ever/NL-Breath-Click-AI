@@ -4,11 +4,11 @@
 
 [Italiano](README.md) · [English](README.en.md)
 
-**Windows 10/11 a 64 bit — versione stabile 1.0.2**
+**Windows 10/11 a 64 bit — versione stabile 1.0.3**
 
-- **[Scarica Standalone](https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/download/v1.0.2/NL_Breath_Click_Studio_Windows_Standalone_1.0.2.zip)** — per lavorare senza REAPER.
-- **[Scarica REAPER Windows Beta](https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/download/v1.0.2/NL_Breath_Click_Studio_REAPER_Windows_Beta_1.0.2.zip)** — per lavorare dentro REAPER.
-- [Pagina della release, note e checksum](https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/tag/v1.0.2)
+- **[Scarica Standalone](https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/download/v1.0.3/NL_Breath_Click_Studio_Windows_Standalone_1.0.3.zip)** — per lavorare senza REAPER.
+- **[Scarica REAPER Windows Beta](https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/download/v1.0.3/NL_Breath_Click_Studio_REAPER_Windows_Beta_1.0.3.zip)** — per lavorare dentro REAPER.
+- [Pagina della release, note e checksum](https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/tag/v1.0.3)
 
 **[Segnala un problema / Suggerisci una funzione](https://github.com/Nicotina4ever/NL-Breath-Click-AI/issues/new)**
 
@@ -110,7 +110,7 @@ standalone e in **Informazioni** nel pannello REAPER.
 
 I sorgenti su `main` includono analisi separata di respiri e click, revisione e
 riparazione protetta, anteprima contestuale e strumenti di collaudo. Queste
-funzioni fanno parte della versione stabile 1.0.2.
+funzioni fanno parte della versione stabile 1.0.3.
 
 [Documentazione sviluppatori](docs/DEVELOPING.md): compilazione, architettura,
 SDK/CLI, test e distribuzione. Standalone, REAPER e la futura NL Audio Suite

@@ -1,4 +1,4 @@
-NL Breath Click Studio - REAPER Windows 1.0.2 (stable)
+NL Breath Click Studio - REAPER Windows 1.0.3 (stable)
 Nicola Lanci Voice Over - info@nicolalanci.com - https://www.nicolalanci.com
 
 Windows 10/11 x64, REAPER 7.x x64. REAPER itself is NOT included.
@@ -17,7 +17,7 @@ ZIP INSTALLATION (offline)
 
 REAPACK
 The public ReaPack index may still supply an older release. Use this complete
-ZIP in an isolated REAPER profile for the current 1.0.2 features.
+ZIP in an isolated REAPER profile for the current 1.0.3 features.
 
 FIRST USE
 Save a test project, select voice items and Analyze. Select a breath in the
@@ -51,4 +51,4 @@ Project MPL-2.0, third parties retain their terms. See LICENSE, LICENSES and
 THIRD_PARTY_NOTICES.md. Exact LAME source accompanies this ZIP in sources/lame.
 BUILD_INFO.json identifies the public source commit; PACKAGE_MANIFEST.json
 identifies every file. SHA-256 is supplied alongside the ZIP in GitHub Releases.
-https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/tag/v1.0.2
+https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/tag/v1.0.3
