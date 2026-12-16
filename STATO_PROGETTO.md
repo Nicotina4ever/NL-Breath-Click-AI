@@ -245,8 +245,22 @@ Test GUI come utente non tecnico (nessun crash, gestione errori graceful):
   L'utente ha autorizzato la pubblicazione in autonomia ("consentimi
   l'utilizzo"); i link di download nei README sono ora attivi.
 
+## Pubblicazione 1.0.5 — 16/12/2026
+
+- Pacchetti 1.0.5 generati e **verificati** (`verify_distributions` passed):
+  - `dist/NL_Breath_Click_Studio_Windows_Standalone_1.0.5.zip`
+    SHA256 `fcc24156fd04a9574d970873b6bbf635da47d92312dce1433d2956caf073a6f3`
+  - `dist/NL_Breath_Click_Studio_REAPER_Windows_Beta_1.0.5.zip`
+    SHA256 `fc31d3c784334f23e3afe9343915b78747a1f3b7c55800402856c1c612c2386e`
+- Binari ricostruiti con `BC_SOURCE_COMMIT=9560dca...` (provenienza verificata).
+- `index.xml` ReaPack rigenerato e puntato al commit `9560dca` (commit `ea64180`).
+- SHA256SUMS.txt rigenerato per 1.0.5; ZIP 1.0.4 archiviate in `da_eliminare/`.
+- **Pubblicazione GitHub completata**: tag `v1.0.5` e release
+  https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/tag/v1.0.5
+  con i due ZIP (upload verificato per SHA256). Branch `codex/breath-mouth-rc3`
+  pushato (tip `ea64180`).
+
 ## Prossima azione
 
-Release 1.0.2 pubblicata (tag v1.0.2, ZIP standalone+REAPER, index.xml ReaPack
-aggiornato su `main`). Resto: ascolto professionale umano e verifica su
-Windows pulito/DPI.
+Release 1.0.5 pubblicata (UX dinamica, automazione etichette, clipping, profilo
+auto). Resto: ascolto professionale umano e verifica su Windows pulito/DPI.
