@@ -902,12 +902,10 @@ bool applyEditPlan(const AudioBuffer& original, const EditPlan& plan,
     }
     std::sort(timeEvents.begin(), timeEvents.end(),
               [](const Event& a, const Event& b) { return a.startSample < b.startSample; });
-    for (size_t i = 1; i < timeEvents.size(); ++i) {
-        if (timeEvents[i].startSample < timeEvents[i - 1].endSample) {
-            if (error) *error = "due interventi di timeline si sovrappongono";
-            return false;
-        }
-    }
+    // Gli interventi di timeline possono anche sovrapporsi: un respiro e un
+    // click (o due respiri contigui) non devono bloccare l'intera anteprima.
+    // subtractRange() gestisce gia' le rimozioni che si intersecano dividendo
+    // gli intervalli conservati, quindi non serve un rifiuto preventivo.
 
     std::vector<SampleRange> kept = {{0, original.frameCount()}};
     if (plan.preserveDuration) {

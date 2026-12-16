@@ -303,18 +303,28 @@ def main():
         assert report["applied_events"] == 1, report
         print("OK evento fuori limiti rifiutato")
 
-        # Sovrapposizione: il piano deve fallire prima di scrivere.
+        # Sovrapposizione: due tagli che si intersecano NON devono bloccare
+        # l'anteprima. Vengono uniti e rimossi una sola volta (unione degli
+        # intervalli), come nell'editing distruttivo di Audacity.
         overlap = [dict(events[0]), dict(events[1])]
         overlap[1]["start"] = 95000
         overlap[1]["end"] = 105000
         make_plan(source, sr, frames, overlap)
         outdir = os.path.join(temp, "overlap")
-        result = run(CLI, "edit", source, "--out-dir", outdir, "--plan",
-                     os.path.join(temp, "plan.json"), check=False)
-        assert result.returncode != 0
-        assert "sovrappongono" in (result.stdout + result.stderr)
-        assert not os.path.exists(os.path.join(outdir, "gen_cut.wav"))
-        print("OK sovrapposizione rifiutata")
+        run(CLI, "edit", source, "--out-dir", outdir, "--plan",
+            os.path.join(temp, "plan.json"))
+        report = report_for(outdir)
+        # Unione di [89456,100304) e [95000,105000) = [89456,105000).
+        union_removed = 105000 - 89456
+        assert report["removed_samples"] == union_removed, report
+        assert report["edited_frames"] == frames - union_removed, report
+        out, _ = sf.read(output_wav(outdir), dtype="int16")
+        expected = np.concatenate([original[:89456], original[105000:]])
+        assert len(out) == len(expected), (len(out), len(expected))
+        assert np.max(np.abs(out.astype(np.int32)
+                             - expected.astype(np.int32))) <= 1
+        assert sha(source) == original_hash
+        print("OK sovrapposizione unita e rimossa una sola volta")
 
         # BWF: bext deve sopravvivere alla scrittura della copia tagliata.
         raw = open(source, "rb").read()
