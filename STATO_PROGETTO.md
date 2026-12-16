@@ -55,6 +55,17 @@ pyautogui + mss) e con l'harness nativo REAPER, come un operatore:
 - **Pubblicazione GitHub**: tag `v1.0.6` e release con i due ZIP (upload
   verificato per SHA256). Branch `codex/breath-mouth-rc3` pushato.
 
+## De-click adattivo (rimozione blocco 45 ms) — 16/12/2026
+
+La restrizione che bloccava l'anteprima con "Regione de-click oltre 45 ms" è
+stata eliminata. Un click di riparazione più lungo del limite non fallisce più
+l'intera anteprima: viene **degradato a semplice attenuazione** del gain (con
+nota nel report), così l'utente vede sempre un risultato. Le catene fuse di
+click che superano 45 ms vengono anch'esse degradata ad attenuazione invece di
+bloccare. Verificato: click sintetico 60 ms → anteprima OK, audio attenuato
+(0.318 → 0.080). Test `bc_mouth_click_engine`, `bc_studio_cli_selftest`,
+`bc_studio_session_selftest` tutti PASS.
+
 ## Prossima azione
 
 Release 1.0.6 pubblicata (flusso base REAPER pulito, collaudo GUI reale). Resto:
