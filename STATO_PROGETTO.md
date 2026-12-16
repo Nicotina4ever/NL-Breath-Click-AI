@@ -7,6 +7,20 @@ fallire l'intera anteprima ("due interventi di timeline si sovrappongono"
 rimosso). Release pubblicata su GitHub (Nicotina4ever/NL-Breath-Click-AI),
 tag v1.0.4; branch `main` e `codex/breath-mouth-rc3` aggiornate.
 
+## Test GUI REAPER con mouse/tastiera reali — 16/12/2026
+
+Prima esecuzione reale del pannello REAPER con input nativo (non PostMessage):
+`run_isolated.ps1 -Script ui_harness.lua -RunGuiInputTests` su fixture sintetica
+(`BreathClick editingGUI.rpp` prodotta da integration.lua, 107 check PASS).
+**PASS 20/20 controlli**: drag maniglia bordo (segue il mouse, committa al
+rilascio), Silenzia immediato, Ctrl+Z, esclusione editoriale, Falso positivo,
+Conferma respiro, Spazio play/stop/anteprima, Dimezza, Mantieni sync, A/B
+Originale/Elaborato, Analizza. Screenshot reali della finestra del pannello
+(ui_before/during_drag/after.png) in `build/test_work/managed/reaper_ui_harness`.
+Fix harness: il test abilita ora la modalita' avanzata ("Altri comandi") per
+esporre i pulsanti etichetta (Falso positivo/Conferma respiro), altrimenti non
+disegnati nel layout base. Nessun processo REAPER residuo.
+
 ## Ottimizzazione dist — 16/12/2026
 
 `dist/` contiene solo la 1.0.4 (ZIP standalone + REAPER Beta, index.xml,

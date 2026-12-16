@@ -20,6 +20,9 @@ local take_count=reaper.CountTakes(item);local take_guid=state.take_guid
 local initial_length=reaper.GetMediaItemInfo_Value(item,'D_LENGTH')
 local test_title='NL Breath Click Studio - GUI test '..(root:match('[^/]+$') or '')
 gfx.init(test_title,1040,760,0)
+-- The label buttons (Falso positivo, Conferma respiro) are only drawn in
+-- advanced mode; enable it so the native-input test exercises the full set.
+UI.advanced=true
 UI.draw();UI.selected={[index]=true};UI.scroll=math.max(0,index-1);UI.draw()
 reaper.atexit(function() X.cancel();X.stop_preview();UI.wave.close();gfx.quit() end)
 local ready={title=test_title,buttons=UI.buttons,row={x=25,y=UI.list_top+(index-UI.scroll-1)*27+12},handles=UI.wave_handles}
