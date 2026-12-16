@@ -112,7 +112,43 @@ function UI.action(name)
     elseif name=='Durata %' then
         local ok,value=reaper.GetUserInputs('Spazio del respiro da conservare',1,'Percentuale 1-99',tostring((X.settings.keep_fraction or .5)*100))
         if ok then local n=tonumber(value);assert(n and n>0 and n<100,'Usa una percentuale tra 1 e 99');X.settings.keep_fraction=n/100;X.save_settings() end
-    elseif name=='Altri comandi' then UI.advanced=not UI.advanced
+    elseif name=='Altri comandi' then
+        -- Comandi avanzati raggruppati per categoria: niente griglia di
+        -- pulsanti sparsi. Si sceglie la categoria, poi l'azione.
+        local choice=gfx.showmenu('Gestione eventi|Trattamenti|Click e schiocchi|Profilo e training|Visualizza e audio|Motore e impostazioni')
+        if choice==1 then
+            local c=gfx.showmenu('Analizza tracce|Precedente|Successivo|Conferma respiro|Falso positivo|Mancato|Segnala|Undo|Redo|Inverti|Ignora tutti')
+            if c==1 then UI.action('Analizza tracce') elseif c==2 then UI.step(-1) elseif c==3 then UI.step(1)
+            elseif c==4 then UI.action('Conferma respiro') elseif c==5 then UI.action('Falso positivo')
+            elseif c==6 then UI.action('Mancato') elseif c==7 then UI.action('Segnala')
+            elseif c==8 then UI.action('Undo') elseif c==9 then UI.action('Redo')
+            elseif c==10 then UI.action('Inverti') elseif c==11 then UI.action('Ignora tutti') end
+        elseif choice==2 then
+            local c=gfx.showmenu('Attenua|Silenzia|Taglia|Dimezza|Compatta voce|Mantieni sync')
+            if c==1 then UI.action('Attenua') elseif c==2 then UI.action('Silenzia')
+            elseif c==3 then UI.action('Taglia') elseif c==4 then UI.action('Dimezza')
+            elseif c==5 then UI.action('Compatta voce') elseif c==6 then UI.action('Mantieni sync') end
+        elseif choice==3 then
+            local c=gfx.showmenu('Ripara click|Click confermato|Falso click|Click mancato|Schiocco|Preserva voce|Algoritmo')
+            if c==1 then UI.action('Ripara click') elseif c==2 then UI.action('Click confermato')
+            elseif c==3 then UI.action('Falso click') elseif c==4 then UI.action('Click mancato')
+            elseif c==5 then UI.action('Schiocco') elseif c==6 then UI.action('Preserva voce')
+            elseif c==7 then UI.action('Algoritmo') end
+        elseif choice==4 then
+            local c=gfx.showmenu('Crea profilo|Profilo|Carica profilo|Esporta etichette')
+            if c==1 then UI.action('Crea profilo') elseif c==2 then UI.action('Profilo')
+            elseif c==3 then UI.action('Carica profilo') elseif c==4 then UI.action('Esporta etichette') end
+        elseif choice==5 then
+            local c=gfx.showmenu('Originale|Elaborato|Ascolta|Solo rimosso|Bordi...|Da selezione|Usa selezione')
+            if c==1 then UI.action('Originale') elseif c==2 then UI.action('Elaborato')
+            elseif c==3 then UI.action('Ascolta') elseif c==4 then UI.action('Solo rimosso')
+            elseif c==5 then UI.action('Bordi...') elseif c==6 then UI.action('Da selezione')
+            elseif c==7 then UI.action('Usa selezione') end
+        elseif choice==6 then
+            local c=gfx.showmenu('Impostazioni|Installa motore|Fusion / DSP|Informazioni')
+            if c==1 then UI.action('Impostazioni') elseif c==2 then UI.action('Installa motore')
+            elseif c==3 then UI.action('Fusion / DSP') elseif c==4 then UI.action('Informazioni') end
+        end
     elseif name=='?' then UI.about_open=true
     elseif name=='Analizza' then X.begin('analyze',X.selected_items())
     elseif name=='Applica incluse' then
@@ -337,28 +373,18 @@ function UI.draw()
     if UI.logo and UI.logo>=0 then local w,h=gfx.getimgdim(UI.logo);gfx.blit(UI.logo,1,0,0,0,w,h,10,3,46,46) end
     text(64,10,'NL Breath Click Studio · editing diretto',.77,.58,1)
     text(64,34,string.format('%s  |  %.1f dB · fade %.0f ms','Trattamento voce',X.settings.reduction_db,X.settings.fade_ms))
+    -- Flusso base guidato: analizza -> gestisci eventi -> Applica (menu
+    -- trattamenti) -> ascolta. I trattamenti rapidi stanno in una riga
+    -- compatta; "Altri comandi" apre il menu a categorie per il resto.
     local rows={
-        {{'Analizza tracce',130},{'Da selezione',113},{'Usa selezione',122},{'Bordi...',76},{'Precedente',100},{'Successivo',100}},
-        {{'Conferma respiro',153},{'Falso positivo',135},{'Mancato',87},{'Segnala',90},{'Undo',73},{'Redo',73}},
-        {{'Includi',78},{'Escludi',78},{'Attenua',110},{'Silenzia',85},{'Dimezza',120},{'Mantieni sync',137}},
-        {{'Compatta voce',137},{'Originale',98},{'Elaborato',98},{'Ascolta',90},{'Esporta etichette',158}},
-        {{'Crea profilo',120},{'Profilo',84}},
-    }
-    if not UI.advanced then rows={
-        -- Flusso lineare: analizza -> gestisci gli eventi -> applica (il menu
-        -- "Applica incluse" chiede il trattamento). Niente riga di trattamenti
-        -- duplicata: Attenua/Silenzia/Dimezza/... restano nel menu Applica e
-        -- nel menu avanzato, non sparpagliati qui. Includi/Escludi restano per
-        -- la gestione per-evento (e l'automazione: Escludi = falso positivo).
-        {{'Analizza',90},{'Applica incluse',125},{'Annulla lavoro',122},{'Aggiungi fiato',114},{'Aggiungi click',116},{'Impostazioni',110}},
+        {{'Analizza',90},{'Analizza tracce',130},{'Applica incluse',125},{'Annulla lavoro',122},{'Aggiungi fiato',114},{'Aggiungi click',116}},
         {{'Originale',98},{'Elaborato',98},{'Ascolta',90},{'Includi',78},{'Escludi',78},{'Approva tutti',120}},
-    } end
-    -- Info in alto a destra con "?"; il resto dei comandi resta raggiungibile
-    -- da "Altri comandi". Nessun pulsante Informazioni/Installa motore sparpagliato.
+        {{'Attenua',90},{'Silenzia',85},{'Taglia',75},{'Dimezza',90},{'Mantieni sync',120},{'Compatta voce',120}},
+    }
     button('?',gfx.w-46,12,34,clicked)
     button('Altri comandi',gfx.w-189,12,137,clicked)
     if UI.track_review.items then button('Lista tracce',gfx.w-311,12,116,clicked) end
-    local lift=UI.advanced and 0 or 70
+    local lift=0
     for row,buttons in ipairs(rows) do local x=14; for _,b in ipairs(buttons) do button(b[1],x,54+(row-1)*35,b[2],clicked); x=x+b[2]+6 end end
     -- A/B and Undo can replace the source while a button is being drawn.
     -- The waveform below must use the new source/view in this same frame.
@@ -391,10 +417,8 @@ function UI.draw()
     local tools={{'Rileva respiri',130},{'Rileva click',120},{'Rileva clipping',130},{'Filtro',65},{'Ripara click',105},{'Algoritmo',95}}
     local tx=14;for _,b in ipairs(tools) do button(b[1],tx,gfx.h-106,b[2],clicked);tx=tx+b[2]+6 end
     text(tx,gfx.h-102,(X.settings.detect_breath~=false and 'Respiri ON' or 'Respiri OFF')..' · '..(X.settings.detect_clicks and 'Click ON' or 'Click OFF')..' · '..(X.settings.detect_clips and 'Clip ON' or 'Clip OFF'),.5,.9,.8)
-    local labels_click={{'Click confermato',145},{'Falso click',105},{'Click mancato',125},{'Schiocco',95},{'Preserva voce',130},{'Solo rimosso',125}}
-    tx=14;if UI.advanced then for _,b in ipairs(labels_click) do button(b[1],tx,gfx.h-71,b[2],clicked);tx=tx+b[2]+6 end end
     UI.wave.draw(ctx,events,clicked,283-lift)
-    local top,bottom,height=439-lift,gfx.h-(UI.advanced and 110 or 75),27
+    local top,bottom,height=439-lift,gfx.h-75,27
     UI.list_top=top
     local visible=math.max(1,math.floor((bottom-top)/height))
     if UI.reveal_index then
