@@ -931,6 +931,17 @@ void EditorWindow::createChildren() {
 
     playButton_ = makeButton(EditorCommand::kTransportPlay, L"Riproduci", 596, 96);
     stopButton_ = makeButton(EditorCommand::kTransportStop, L"Stop", 696, 60);
+    // Anteprima/Applica direttamente sulla barra: prima esistevano solo nel
+    // menu, e senza di essi l'utente non trovava mai il modo di ascoltare o
+    // esportare il risultato delle modalita' (Taglia/Dimezza/Attenua).
+    previewButton_ = CreateWindowExW(0, L"BUTTON", L"Anteprima",
+        WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 580, 42, 90, 24, window_,
+        reinterpret_cast<HMENU>(EditorCommand::kStudioPreview), instance_, nullptr);
+    applyButton_ = CreateWindowExW(0, L"BUTTON", L"Applica...",
+        WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 676, 42, 90, 24, window_,
+        reinterpret_cast<HMENU>(EditorCommand::kStudioApply), instance_, nullptr);
+    for (auto control : {previewButton_, applyButton_})
+        SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(uiFont_), TRUE);
     detectBreathQuick_=CreateWindowExW(0,L"BUTTON",L"Rileva respiri",WS_CHILD|WS_VISIBLE|BS_AUTOCHECKBOX,
         12,42,130,24,window_,reinterpret_cast<HMENU>(EditorCommand::kDetectBreathsQuick),instance_,nullptr);
     detectClicksQuick_=CreateWindowExW(0,L"BUTTON",L"Rileva click / bocca",WS_CHILD|WS_VISIBLE|BS_AUTOCHECKBOX,
@@ -1908,6 +1919,8 @@ void EditorWindow::updateCommandState() {
     EnableWindow(settingsButton_, TRUE);
     EnableWindow(playButton_, modificabile ? TRUE : FALSE);
     EnableWindow(stopButton_, modificabile ? TRUE : FALSE);
+    EnableWindow(previewButton_, modificabile ? TRUE : FALSE);
+    EnableWindow(applyButton_, modificabile ? TRUE : FALSE);
 
     auto abilita = [this](int id, bool stato) {
         EnableMenuItem(mainMenu_, static_cast<UINT>(id),
@@ -3026,9 +3039,9 @@ void EditorWindow::commandRegionMode(int mode) {
     view_.refreshDocument(false);
     refreshRegionPanel();
     const char* names[] = {"Attenua", "Taglia", "Dimezza"};
-    char message[160] = {};
+    char message[220] = {};
     std::snprintf(message, sizeof(message),
-                  "modalita' %s su %d eventi%s",
+                  "modalita' %s su %d eventi%s - usa 'Anteprima' per ascoltare e 'Applica' per esportare",
                   names[std::max(0, std::min(2, mode))], changed,
                   pending > 0 ? " (esclusi dal piano; modalita conservata)" : "");
     setStatusMessage(message);
@@ -3683,8 +3696,24 @@ void EditorWindow::commandSelectAll() {
 }
 
 void EditorWindow::commandManualSelection(int mode) {
-    if (!view_.hasSelection()) { setStatusMessage("SELEZIONE TEMPORALE: trascinare prima un intervallo"); return; }
-    const int64_t start = view_.selectionStart(), end = view_.selectionEnd();
+    // L'intervento agisce sulla selezione temporale se presente; altrimenti,
+    // se e' selezionato un evento, sull'intervallo di quell'evento. Questo
+    // rende i pulsanti "Attenua/Taglia/Dimezza/Silenzia" funzionanti anche
+    // senza aver tracciato un intervallo a mano (il caso piu' comune).
+    int64_t start = 0, end = 0;
+    if (view_.hasSelection()) {
+        start = view_.selectionStart();
+        end = view_.selectionEnd();
+    } else {
+        const int index = view_.selectedRegion();
+        if (index < 0 || index >= static_cast<int>(document_.regions().size())) {
+            setStatusMessage("selezionare un evento o trascinare un intervallo");
+            return;
+        }
+        const EditRegion& region = document_.regions()[static_cast<size_t>(index)];
+        start = region.startSample;
+        end = region.endSample;
+    }
     float reduction = editSettings_.breathReductionDb;
     double fade = editFadeMs_;
     for (const auto& region : document_.regions()) {

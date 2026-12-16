@@ -1,8 +1,34 @@
-# Stato corrente — NL Breath Click Studio 1.0.1
+# Stato corrente — NL Breath Click Studio 1.0.2
 
-Release **1.0.1** pubblicata su GitHub (Nicotina4ever/NL-Breath-Click-AI,
-branch `codex/breath-mouth-rc3`). Versione nel binario, action REAPER, pannello
-e manifest: 1.0.1. Novita': rilevamento clipping (RX 12 De-clip), opt-in.
+Release **1.0.2** (branch `codex/breath-mouth-rc3`). Versione nel binario,
+action REAPER, pannello e manifest: 1.0.2. Novita': interventi manuali
+funzionanti senza selezione temporale, pulsanti Anteprima/Applica sulla barra,
+Lua REAPER incluso nel pacchetto standalone. La 1.0.1 resta pubblicata su
+GitHub (Nicotina4ever/NL-Breath-Click-AI).
+
+## Interventi manuali e pulsanti Anteprima/Applica — 1.0.2
+
+- **Bug risolto**: i pulsanti Taglia/Dimezza/Attenua/Silenzia non agivano se
+  l'utente non aveva tracciato un intervallo a mano. `commandManualSelection`
+  ora usa la selezione temporale se presente, altrimenti l'intervallo della
+  regione selezionata; senza selezione mostra "selezionare un evento o
+  trascinare un intervallo".
+- **Nuovi pulsanti in barra**: "Anteprima" (kStudioPreview=1208) e "Applica..."
+  (kStudioApply=1209) accanto a Riproduci/Stop, prima esistenti solo nei menu.
+  Il messaggio delle modalita' regione ora suggerisce "usa 'Anteprima' per
+  ascoltare e 'Applica' per esportare".
+- **Lua REAPER nel pacchetto standalone**: `package_studio.ps1` include i file
+  `reaper/` (BreathClickStudio.lua e bridge) nello zip standalone.
+- **Nuovo test GUI** `editor/intervention_test.ps1`: **PASS 35 controlli** —
+  Taglia/Dimezza/Silenzia manuali applicano e aggiornano pannello/contatori,
+  Ripristina rimuove, modalita' regione Taglia/Dimezza/Attenua, Anteprima
+  genera un PCM diverso dal documento, pulsanti barra presenti e abilitati,
+  chiusura pulita senza crash.
+- Regressioni: `gui_interaction_test.ps1` **PASS 47**, `rc2_workflow_test.ps1`
+  **PASS**, **42/42 CTest Release PASS**.
+- Test REAPER sul progetto utente `materiale_flat/Test_BreathClick.rpp`
+  (aperto in place, mai copiato/modificato/eliminato): `user_project.lua`
+  **PASS** 17 check, copia edited salvata solo nel sandbox.
 
 ## Come si usa
 
@@ -133,4 +159,6 @@ Test GUI come utente non tecnico (nessun crash, gestione errori graceful):
 
 ## Prossima azione
 
-Ascolto professionale umano e verifica su Windows pulito/DPI.
+Pubblicare release 1.0.2 (tag, ZIP standalone+REAPER, index.xml ReaPack) e
+aggiornare i link di download nei README. Ascolto professionale umano e
+verifica su Windows pulito/DPI.

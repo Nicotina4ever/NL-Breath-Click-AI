@@ -264,6 +264,8 @@ private:
     HWND settingsButton_ = nullptr;
     HWND playButton_ = nullptr;
     HWND stopButton_ = nullptr;
+    HWND previewButton_ = nullptr;
+    HWND applyButton_ = nullptr;
     HWND gainLabel_ = nullptr;
     HWND gainSlider_ = nullptr;
     HWND gainValue_ = nullptr;

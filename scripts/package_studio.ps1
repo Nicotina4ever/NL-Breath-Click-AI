@@ -2,7 +2,7 @@
 # Build a version-checked portable candidate from an explicitly selected build.
 [CmdletBinding()]
 param(
-    [string]$Version = '1.0.1',
+    [string]$Version = '1.0.2',
     [string]$BuildDirectory = '',
     [string]$DependencyRoot = '',
     [string]$ModelDirectory = '',
@@ -40,12 +40,22 @@ foreach ($name in @('manifest_respiro-en.json','ATTRIBUZIONE.txt')) {
 foreach ($name in @('README.md','LEGGIMI_AVVIO.txt')) {
     $files[$name] = Join-Path $root "packaging\$name"
 }
+# Lo script Lua per REAPER viaggia nel pacchetto standalone: l'utente puo'
+# caricarlo manualmente in REAPER senza dover aprire il repository.
+foreach ($name in @('BreathClickStudio.lua','bc_studio_bridge.lua','bc_direct.lua',
+                    'bc_direct_view.lua','bcnext_core.lua','BreathClickNext_config.lua',
+                    'bc_json.lua','bc_runtime.lua','LEGGIMI.txt')) {
+    $files["reaper\$name"] = Join-Path $root "reaper\$name"
+}
 $files['GUIDA_STUDIO.md'] = Join-Path $root 'docs\USER_GUIDE.md'
 if ($Version -eq '1.0.0') {
     $files['PROVA.md'] = Join-Path $root 'docs\RELEASE_1.0.0.md'
 }
 if ($Version -eq '1.0.1') {
     $files['PROVA.md'] = Join-Path $root 'docs\RELEASE_1.0.1.md'
+}
+if ($Version -eq '1.0.2') {
+    $files['PROVA.md'] = Join-Path $root 'docs\RELEASE_1.0.2.md'
 }
 $files['TESTING.md'] = Join-Path $root 'docs\TESTING.md'
 $files['LICENSE'] = Join-Path $root 'LICENSE'
