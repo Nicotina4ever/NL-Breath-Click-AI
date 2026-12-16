@@ -23,6 +23,11 @@ REAPER, pannello e manifest: 1.0.0.
   fuori CTest). Verifica: spostamento marker nativo -> apply -> il motore usa la
   posizione spostata; export apprendimento rilegge i bordi corretti; save/reopen
   preserva il bordo corretto in campioni sorgente.
+- Test REAPER sul progetto utente `materiale_flat/Test_BreathClick.rpp`:
+  `reaper/tests/user_project.lua` **PASS** (17 check). Il progetto viene aperto
+  in sola lettura dal percorso originale (mai copiato/modificato/eliminato);
+  3 item analizzati, marker nativi visibili, attenuazione renderizzata, copia
+  `Test_BreathClick_edited.rpp` salvata solo nel sandbox, riapertura verificata.
 - Collaudo CLI su 3 copie reali da `materiale_flat` (originali intatti):
   analyze + process, -12 dB sui respiri, fuori intervalli 0.000 dB.
 
