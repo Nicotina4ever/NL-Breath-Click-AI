@@ -4,7 +4,17 @@ Release **1.0.4** (branch `codex/breath-mouth-rc3`). Versione nel binario,
 action REAPER, pannello e manifest: 1.0.4. Novita': gli interventi di
 timeline sovrapposti vengono uniti e rimossi una sola volta invece di far
 fallire l'intera anteprima ("due interventi di timeline si sovrappongono"
-rimosso). La 1.0.3 resta pubblicata su GitHub (Nicotina4ever/NL-Breath-Click-AI).
+rimosso). Release pubblicata su GitHub (Nicotina4ever/NL-Breath-Click-AI),
+tag v1.0.4; branch `main` e `codex/breath-mouth-rc3` aggiornate.
+
+## Ottimizzazione dist — 16/12/2026
+
+`dist/` contiene solo la 1.0.4 (ZIP standalone + REAPER Beta, index.xml,
+runtime-release.json, SHA256SUMS.txt rigenerato). Le ZIP 1.0.0–1.0.3, la
+cartella estratta 1.0.2 e il vecchio SHA256SUMS sono archiviati in
+`da eliminare/riordino_2026-12-16_dist_versions/` con righe in INVENTARIO.tsv
+(ripristinabili). Test post-fix: CTest 43/43 PASS, test REAPER portable sul
+progetto utente PASS (progetto intatto).
 
 ## Interventi manuali e pulsanti Anteprima/Applica — 1.0.2
 
