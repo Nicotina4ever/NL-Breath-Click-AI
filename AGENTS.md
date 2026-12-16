@@ -31,4 +31,7 @@
 
 - Consolidamento 2026-11-15: dati/strumenti AI_Fiati ora in AI_BreathClick/AI_Fiati
   (ignorato Git); un solo runtime Python esterno. Non duplicare o riaddestrare
-  i dati per il solo riordino. Archivio locale da_eliminare escluso da Git.
+  i dati per il solo riordino. L'archivio riordino unificato e in
+  K:\AI\Auto_Editing\da eliminare (radice, escluso da Git); il vecchio
+  da_eliminare nel repo e i wav spaiati in radice vi sono stati consolidati
+  il 2026-12-16 (vedi INVENTARIO.tsv).
