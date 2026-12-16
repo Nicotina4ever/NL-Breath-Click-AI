@@ -31,7 +31,15 @@ std::string toUtf8(const wchar_t* text) {
 } // namespace
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
-    SetProcessDPIAware();
+    // PerMonitorV2: coordinate dei controlli corrette su monitor multipli con
+    // scale diverse (la SetProcessDPIAware() classica puo' far sbagliare i clic).
+    {
+        typedef BOOL(WINAPI* SetDpiAwarenessContextFn)(HANDLE);
+        HMODULE user32 = GetModuleHandleW(L"user32.dll");
+        auto setCtx = user32 ? reinterpret_cast<SetDpiAwarenessContextFn>(
+            GetProcAddress(user32, "SetProcessDpiAwarenessContext")) : nullptr;
+        if (!setCtx || !setCtx(reinterpret_cast<HANDLE>(-4))) SetProcessDPIAware();
+    }
     int argumentCount = 0;
     LPWSTR* arguments = CommandLineToArgvW(GetCommandLineW(), &argumentCount);
     std::vector<std::string> initialFiles;

@@ -51,6 +51,28 @@ mss) che clicca fisicamente i controlli e trascina sulla forma d'onda:
   `windows_gui`). Verificato: real_mouse + rc2_gui + gui_interaction tutti
   PASS insieme; **43/43 CTest Release PASS**.
 
+## Pulsanti che agiscono sempre + DPI per-monitor — 1.0.2
+
+Segnalazione utente: "i tasti non funzionano". Indagine onesta: i pulsanti
+funzionano col mouse reale *se* c'è una regione selezionata; senza selezione
+erano disabilitati (grigi) e il clic non faceva nulla — percepito come "rotto".
+Correzioni:
+
+- **Auto-selezione**: `commandRegionMode` e `commandManualSelection`, se non
+  c'è selezione ma il documento ha regioni, selezionano da soli la prima e
+  agiscono. I pulsanti di modalita' restano abilitati con documento non vuoto.
+  Verificato col mouse reale: clic 'Taglia' senza selezione → seleziona la
+  regione 0 e applica. `real_mouse_test.py` ora **PASS 30 controlli**.
+- **DPI PerMonitorV2** (`editor/main.cpp`, `standalone/studio_main.cpp`): la
+  `SetProcessDPIAware()` classica (system-aware) su monitor multipli con scale
+  diverse o finestra spostata tra monitor puo' far sbagliare le coordinate dei
+  controlli e i clic non colpiscono il pulsante giusto. Ora PerMonitorV2 con
+  fallback a system-aware.
+- **REAPER portable verificato**: `user_project.lua` **PASS 17 check** sul
+  progetto utente `Test_BreathClick.rpp` aperto in place (REAPER 7.82 portable,
+  originale intatto, copia edited solo nel sandbox).
+- **43/43 CTest Release PASS** dopo le correzioni.
+
 **Nota UX**: i pulsanti Taglia/Dimezza/Attenua (modalita' regione) richiedono
 una regione selezionata; senza selezione la barra di stato mostra
 "selezionare almeno un evento". E' il flusso corretto, non un bug: cliccare

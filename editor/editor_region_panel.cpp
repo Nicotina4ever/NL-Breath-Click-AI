@@ -427,7 +427,11 @@ void EditorWindow::refreshRegionPanel(bool force) {
         EnableWindow(regionApply_, FALSE);
         EnableWindow(regionApprove_, FALSE);
         EnableWindow(regionReject_, FALSE);
-        for (HWND button : regionModeButtons_) if (button) EnableWindow(button, FALSE);
+        // I pulsanti di modalita' restano abilitati se il documento ha regioni:
+        // cliccandoli senza selezione, commandRegionMode seleziona da solo la
+        // prima regione e agisce. Disabilitati solo a documento vuoto.
+        const bool hasRegions = document_.isLoaded() && !document_.regions().empty();
+        for (HWND button : regionModeButtons_) if (button) EnableWindow(button, hasRegions);
         regionPanelUpdating_ = false;
         return;
     }

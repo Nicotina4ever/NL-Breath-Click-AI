@@ -3015,6 +3015,12 @@ bool EditorWindow::buildEditPlan(studio::EditPlan* plan, std::string* error) {
 void EditorWindow::commandRegionMode(int mode) {
     std::vector<int> indices = view_.selectedRegions();
     if (indices.empty() && view_.selectedRegion() >= 0) indices.push_back(view_.selectedRegion());
+    // Nessun evento selezionato ma il documento ha regioni: se ne seleziona
+    // automaticamente la prima, cosi' il pulsante di modalita' agisce sempre.
+    if (indices.empty() && !document_.regions().empty()) {
+        indices.push_back(0);
+        view_.setSelectedRegion(0);
+    }
     if (indices.empty()) {
         setStatusMessage("selezionare almeno un evento");
         return;
@@ -3705,7 +3711,17 @@ void EditorWindow::commandManualSelection(int mode) {
         start = view_.selectionStart();
         end = view_.selectionEnd();
     } else {
-        const int index = view_.selectedRegion();
+        int index = view_.selectedRegion();
+        // Se nessun evento e' selezionato ma il documento ha regioni, se ne
+        // seleziona automaticamente la prima: cosi' il pulsante "Taglia/
+        // Dimezza/Attenua/Silenzia" agisce sempre, senza costringere l'utente
+        // a selezionare a mano prima (il caso piu' comune e' cliccare il
+        // pulsante e non vedere nulla succedere).
+        if ((index < 0 || index >= static_cast<int>(document_.regions().size())) &&
+            !document_.regions().empty()) {
+            index = 0;
+            view_.setSelectedRegion(0);
+        }
         if (index < 0 || index >= static_cast<int>(document_.regions().size())) {
             setStatusMessage("selezionare un evento o trascinare un intervallo");
             return;

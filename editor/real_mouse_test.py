@@ -174,13 +174,34 @@ def main():
         except ElementNotFoundError:
             return False
 
+    # --- AUTO-SELEZIONE: clic Taglia SENZA selezione precedente ------------
+    # Il pulsante di modalita' deve agire anche se l'utente non ha selezionato
+    # nulla: commandRegionMode seleziona da solo la prima regione. Azzero la
+    # selezione (kRegionClearSelection=1323) e poi clicco 'Taglia' col mouse
+    # reale: deve selezionare la regione 0 e riflettere la modalita'.
+    ctypes.windll.user32.PostMessageW(hwnd, 0x0111, 1323, 0)  # WM_COMMAND kRegionClearSelection
+    time.sleep(0.4)
+    sel_before = ctypes.windll.user32.SendMessageW(hwnd, 0x8132, 0, 0)
+    check("selezione azzerata prima del test auto-select", sel_before < 0,
+          f"selectedRegion={sel_before}")
+
+    from pyautogui import moveTo, click as guiclick
+    wave = get_dlg_item(hwnd, 2000)
+    check("vista forma d'onda presente", wave != 0)
+
+    ok = real_click_by_title("Taglia")
+    check("clic reale su 'Taglia' senza selezione precedente", ok)
+    sel_after = ctypes.windll.user32.SendMessageW(hwnd, 0x8132, 0, 0)
+    check("Taglia auto-seleziona la prima regione", sel_after >= 0,
+          f"selectedRegion={sel_after}")
+    check("modalita' Taglia riflessa dopo auto-select",
+          panel_has(app, "Intervento: Taglia"),
+          f"pannello={panel_text(app)}")
+
     # --- SELEZIONE REGIONE CON MOUSE REALE (su regioni note della sessione) -
     # La forma d'onda e' un controllo custom: clicchiamo alla sua coordinata
     # schermo corrispondente alla prima regione (1.0-2.0 s). Il view mappa il
     # tempo in X; usiamo il centro della regione 0 (1.5 s).
-    from pyautogui import moveTo, click as guiclick
-    wave = get_dlg_item(hwnd, 2000)
-    check("vista forma d'onda presente", wave != 0)
     if wave:
         # Mappa 1.5 s -> X relativo al view. Il view usa XForSeconds (WM 0x8065).
         frame = int(1.5 * 48000)
