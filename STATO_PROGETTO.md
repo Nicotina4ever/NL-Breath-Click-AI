@@ -30,6 +30,33 @@ GitHub (Nicotina4ever/NL-Breath-Click-AI).
   (aperto in place, mai copiato/modificato/eliminato): `user_project.lua`
   **PASS** 17 check, copia edited salvata solo nel sandbox.
 
+## Collaudo con VERO mouse (mouse fisico, non PostMessage) — 1.0.2
+
+I test GUI precedenti inviavano `WM_COMMAND` via PostMessage, bypassando
+l'hit-testing del mouse: non provavano che i pulsanti rispondessero a un clic
+reale. Nuovo `editor/real_mouse_test.py` (pywinauto backend win32 + pyautogui +
+mss) che clicca fisicamente i controlli e trascina sulla forma d'onda:
+
+- Selezione regione con mouse reale sulla waveform (clic a 1.5 s seleziona la
+  regione 0), poi clic reale su **Taglia**/**Dimezza** → pannello mostra
+  "Intervento: Taglia"/"Intervento: Dimezza".
+- Strumento **SELEZIONE TEMPO** + drag reale (0.5-2.5 s) + clic reale su
+  **Taglia selezione** → intervento manuale segnalato nella barra di stato.
+- Clic reale su **Analizza** e **Includi (A)**: finestra viva, nessun crash.
+- Screenshot della finestra come prova visiva.
+- **PASS 26 controlli**; registrato in CTest come `bc_studio_real_mouse`
+  (omesso se pywinauto/pyautogui/mss/Pillow mancano nel Python di progetto).
+- Cleanup: il test ripristina la posizione del mouse e termina il processo,
+  altrimenti lo stato residuo disturba i test GUI successivi (resource lock
+  `windows_gui`). Verificato: real_mouse + rc2_gui + gui_interaction tutti
+  PASS insieme; **43/43 CTest Release PASS**.
+
+**Nota UX**: i pulsanti Taglia/Dimezza/Attenua (modalita' regione) richiedono
+una regione selezionata; senza selezione la barra di stato mostra
+"selezionare almeno un evento". E' il flusso corretto, non un bug: cliccare
+prima una regione sulla forma d'onda (o tracciare un intervallo per gli
+interventi manuali).
+
 ## Come si usa
 
 - **Standalone**: esegui l'eseguibile, importa un `.wav`, analizza i respiri,

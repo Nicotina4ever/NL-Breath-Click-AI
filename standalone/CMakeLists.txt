@@ -193,6 +193,29 @@ if(WIN32 AND BC_BUILD_STUDIO AND EXISTS "${CMAKE_SOURCE_DIR}/editor/gui_interact
         WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
         TIMEOUT 180)
 endif()
+
+# Collaudo con VERO mouse (pywinauto + pyautogui): a differenza degli altri
+# test GUI che inviano WM_COMMAND via PostMessage (bypassando l'hit-testing),
+# questo clicca fisicamente i pulsanti e trascina sulla forma d'onda, come
+# farebbe un utente. Prova che i pulsanti di intervento rispondano al mouse.
+# Richiede pywinauto/pyautogui/mss/Pillow nel Python di progetto; se mancano
+# il test viene omesso (non fallisce la suite).
+if(WIN32 AND BC_BUILD_STUDIO AND BC_PYTHON_EXECUTABLE
+        AND EXISTS "${CMAKE_SOURCE_DIR}/editor/real_mouse_test.py")
+    execute_process(COMMAND "${BC_PYTHON_EXECUTABLE}" -c
+        "import pywinauto, pyautogui, mss, PIL"
+        RESULT_VARIABLE BC_REAL_MOUSE_DEPS)
+    if(BC_REAL_MOUSE_DEPS EQUAL 0)
+        add_test(NAME bc_studio_real_mouse
+            COMMAND "${BC_PYTHON_EXECUTABLE}"
+                    "${CMAKE_SOURCE_DIR}/editor/real_mouse_test.py"
+                    --exe "$<TARGET_FILE:bc_studio>" --cli "$<TARGET_FILE:bc_cli>")
+        set_tests_properties(bc_studio_real_mouse PROPERTIES
+            WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+            TIMEOUT 180
+            RESOURCE_LOCK windows_gui)
+    endif()
+endif()
 if(WIN32 AND BC_BUILD_STUDIO AND EXISTS "${CMAKE_SOURCE_DIR}/editor/performance_test.ps1")
     add_test(NAME bc_studio_performance
         COMMAND powershell -NoProfile -ExecutionPolicy Bypass
