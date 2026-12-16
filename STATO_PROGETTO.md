@@ -1,10 +1,10 @@
-# Stato corrente — NL Breath Click Studio 1.0.2
+# Stato corrente — NL Breath Click Studio 1.0.4
 
-Release **1.0.2** (branch `codex/breath-mouth-rc3`). Versione nel binario,
-action REAPER, pannello e manifest: 1.0.2. Novita': interventi manuali
-funzionanti senza selezione temporale, pulsanti Anteprima/Applica sulla barra,
-Lua REAPER incluso nel pacchetto standalone. La 1.0.1 resta pubblicata su
-GitHub (Nicotina4ever/NL-Breath-Click-AI).
+Release **1.0.4** (branch `codex/breath-mouth-rc3`). Versione nel binario,
+action REAPER, pannello e manifest: 1.0.4. Novita': gli interventi di
+timeline sovrapposti vengono uniti e rimossi una sola volta invece di far
+fallire l'intera anteprima ("due interventi di timeline si sovrappongono"
+rimosso). La 1.0.3 resta pubblicata su GitHub (Nicotina4ever/NL-Breath-Click-AI).
 
 ## Interventi manuali e pulsanti Anteprima/Applica — 1.0.2
 
@@ -51,7 +51,7 @@ mss) che clicca fisicamente i controlli e trascina sulla forma d'onda:
   `windows_gui`). Verificato: real_mouse + rc2_gui + gui_interaction tutti
   PASS insieme; **43/43 CTest Release PASS**.
 
-## Pulsanti che agiscono sempre + DPI per-monitor — 1.0.2
+## Pulsanti che agiscono sempre + DPI per-monitor — 1.0.3
 
 Segnalazione utente: "i tasti non funzionano". Indagine onesta: i pulsanti
 funzionano col mouse reale *se* c'è una regione selezionata; senza selezione
