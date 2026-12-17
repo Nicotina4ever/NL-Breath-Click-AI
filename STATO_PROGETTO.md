@@ -6,9 +6,9 @@ stati precedenti è in [docs/STORICO_STATO.md](docs/STORICO_STATO.md).
 
 ## Release 1.0.8 — pubblicazione e verifica — 17/12/2026
 
-- **Pubblicata** su GitHub: tag `v1.0.8` al commit `6c622cd`, release con
-  quattro asset (standalone ZIP, REAPER ZIP, `runtime-release.json`,
-  `SHA256SUMS.txt`). URL:
+- **Pubblicata** su GitHub come release **stabile** (latest): tag `v1.0.8` al
+  commit `6c622cd`, quattro asset (standalone ZIP, REAPER ZIP,
+  `runtime-release.json`, `SHA256SUMS.txt`). URL:
   https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/tag/v1.0.8
 - **SHA-256** (in `dist/SHA256SUMS.txt`):
   - standalone `b2307eedd1c9512cb6c696ddbe869f89550ff94be7ae7154d0bb6ab399144c7b`
