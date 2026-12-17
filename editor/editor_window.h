@@ -266,6 +266,8 @@ private:
     HWND stopButton_ = nullptr;
     HWND previewButton_ = nullptr;
     HWND applyButton_ = nullptr;
+    // Pulsante "?" in alto a destra: informazioni, come nel pannello REAPER.
+    HWND infoButton_ = nullptr;
     HWND gainLabel_ = nullptr;
     HWND gainSlider_ = nullptr;
     HWND gainValue_ = nullptr;

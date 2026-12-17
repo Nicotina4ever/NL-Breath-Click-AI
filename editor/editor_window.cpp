@@ -972,6 +972,13 @@ void EditorWindow::createChildren() {
     for(auto control:{detectBreathQuick_,detectClicksQuick_,detectorQuick_,detectClipsQuick_,detectPlosivesQuick_})
         SendMessageW(control,WM_SETFONT,reinterpret_cast<WPARAM>(uiFont_),TRUE);
 
+    // Pulsante "?" in alto a destra: informazioni sul programma, come nel
+    // pannello REAPER. Il layout lo riposiziona in base alla larghezza.
+    infoButton_ = CreateWindowExW(0, L"BUTTON", L"?",
+        WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 1100, 4, 34, 26, window_,
+        reinterpret_cast<HMENU>(EditorCommand::kHelpAbout), instance_, nullptr);
+    SendMessageW(infoButton_, WM_SETFONT, reinterpret_cast<WPARAM>(uiFont_), TRUE);
+
     gainLabel_ = CreateWindowExW(0, L"STATIC", L"Guadagno generale", WS_CHILD | WS_VISIBLE,
                                  780, 4, 150, 16, window_, nullptr, instance_, nullptr);
     SendMessageW(gainLabel_, WM_SETFONT, reinterpret_cast<WPARAM>(uiFont_), TRUE);
@@ -1342,6 +1349,8 @@ void EditorWindow::layoutChildren() {
     MoveWindow(gainLabel_, gainLeft, 4, 200, 16, TRUE);
     MoveWindow(gainValue_, gainLeft + 240, 4, 90, 16, TRUE);
     MoveWindow(gainSlider_, gainLeft, 18, 340, 22, TRUE);
+    // Il "?" resta in alto a destra, sopra lo slider del guadagno.
+    if (infoButton_) MoveWindow(infoButton_, width - 42, 4, 34, 26, TRUE);
 
     const int waveTop = kToolbarHeight;
     const int waveHeight = std::max(40, height - kToolbarHeight - kStatusHeight - kLegendHeight);

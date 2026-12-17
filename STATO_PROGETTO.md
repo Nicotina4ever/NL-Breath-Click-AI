@@ -1,4 +1,27 @@
-# Stato corrente — NL Breath Click Studio 1.0.6
+# Stato corrente — NL Breath Click Studio 1.0.7
+
+## Rilascio 1.0.7 — pulsante "?" standalone e allineamento UX — 17/12/2026
+
+Richiesta utente: finalizzare con restyling professionale, rieseguire i test e
+pubblicare una versione stabile scaricabile via ReaScript. Fatto:
+
+- **Pulsante "?" in alto a destra** nella toolbar della standalone
+  (`editor_window.cpp`/`.h`, comando `kHelpAbout`): apre le informazioni sul
+  programma, come nel pannello REAPER. Le info non sono piu' nascoste solo nel
+  menu. Posizionato in `layoutChildren` a `width - 42`.
+- **Versione 1.0.6 -> 1.0.7** aggiornata in tutte le fonti: `CMakeLists.txt`,
+  `scripts/distribution.py`, `scripts/package_studio.ps1`,
+  `scripts/package_reaper.py`, `reaper/BreathClickStudio.lua` (identity +
+  adapter), `reaper/NL_Breath_Click_Studio.lua`, `reaper/tests/test_lua.py`,
+  `README.md`/`README.en.md`, `packaging/*`, nuova `docs/RELEASE_1.0.7.md`.
+- **Verifiche**: CTest Release **43/43** (inclusi `bc_studio_real_mouse`,
+  `bc_studio_rc2_gui`, `bc_studio_workflow`, `bc_studio_gui_interaction`,
+  `bc_reaper_lua` con asserzione di versione 1.0.7). Build `bc_studio` OK.
+- **Pubblicazione**: branch `codex/breath-mouth-rc3` pushato; per rendere la
+  versione scaricabile via ReaPack dal repository serve rigenerare `index.xml`
+  + `dist/runtime-release.json` dal commit e pubblicare i ZIP come release
+  GitHub (tag `v1.0.7`). La `main` e' ancora a 1.0.4: allineare `main` o il
+  branch puntato da ReaPack e' il passo finale di pubblicazione.
 
 ## Analisi REA dei VST3 di riferimento (dareverse) — 17/12/2026
 
