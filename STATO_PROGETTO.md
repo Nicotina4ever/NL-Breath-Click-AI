@@ -10,6 +10,15 @@ py, BreathClickStudio.lua, NL_Breath_Click_Studio.lua, test_lua.py, README,
 packaging/*), nuova `docs/RELEASE_1.0.8.md`, `index.xml` da rigenerare dal
 commit della release.
 
+**Pubblicazione 1.0.8 completata**: release GitHub `v1.0.8` pubblicata con i
+quattro asset (standalone ZIP sha256 `b2307eed…`, REAPER ZIP sha256
+`937c0756…`, `runtime-release.json`, `SHA256SUMS.txt`); tag al commit
+`6c622cd`. `index.xml` rigenerato e puntato a `6c622cd` (commit `4983afa`),
+pushato su `main`. **Verifica end-to-end ReaPack**: `reapack_install.lua`
+**PASSED** — registry ReaPack reale, script scaricati dal repository, backend
+first-use verificato su HTTPS senza standalone, `source_commit=6c622cd`.
+La 1.0.8 è quindi scaricabile via ReaScript dal repository.
+
 ## Integrazione dai core iZotope e unificazione branch — 17/12/2026
 
 Dopo l'analisi dei core DSP (iZRX12Core/iZNectar4Core): il nostro motore è
