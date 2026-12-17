@@ -1,5 +1,29 @@
 # Stato corrente — NL Breath Click Studio 1.0.7
 
+## Integrazione dai core iZotope e unificazione branch — 17/12/2026
+
+Dopo l'analisi dei core DSP (iZRX12Core/iZNectar4Core): il nostro motore è
+già allineato (decisione registrata sopra). Unico gap concreto trovato:
+le classificazioni `plosive` e `clipping` non avevano etichette dedicate
+nella UI. Fatto:
+
+- **Standalone** (`editor_region_panel.cpp`): titolo "Plosiva - da verificare/
+  selezionata"; `waveform_view.cpp` + `theme.h`: colore dedicato alle plosive
+  (giallo `kPlosive`/`kPlosiveSoft`), il clipping già aveva il suo arancio.
+- **Pannello REAPER** (`BreathClickStudio.lua`): etichette `Clipping` e
+  `Plosiva` nella lista eventi (prima cadevano su "Click").
+- **README.md/README.en.md**: rimossi i riferimenti RC2 ("Cosa puoi fare nella
+  RC2", "release candidate"); ora descrivono la 1.0.7 stabile con click/clipping/
+  plosive e riparazione protetta.
+- **Verifiche**: build Release OK, CTest Release **43/43** (il test GUI
+  `bc_studio_rc2_gui` è flaky sotto carico di build: fallito una volta,
+  passato al rerun).
+- **Unificazione branch**: `main` (default su GitHub) era fermo allo stato
+  RC3 (2 commit di index.xml); il branch `codex/breath-mouth-rc3` (nome
+  storico, contiene tutta la 1.0.7) è stato unito in `main` così il repository
+  pubblico mostra lo stato reale. `index.xml` identico su entrambi i branch
+  (blob 2dc1faf), merge pulito.
+
 ## Rilascio 1.0.7 — pulsante "?" standalone e allineamento UX — 17/12/2026
 
 Richiesta utente: finalizzare con restyling professionale, rieseguire i test e
