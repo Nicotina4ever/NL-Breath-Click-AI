@@ -434,7 +434,7 @@ function UI.draw()
     if gfx.mouse_wheel~=0 then UI.scroll=UI.scroll-math.floor(gfx.mouse_wheel/120)*3; gfx.mouse_wheel=0 end
     UI.scroll=math.max(0,math.min(UI.scroll,math.max(0,#UI.order-visible)))
     local modes={attenuate='Attenua',silence='Silenzia',cut='Taglia',halve='Dimezza'}
-    local kinds={digital_click='Click digitale',saliva_click='Saliva breve',mouth_click='Schiocco',speech_overlap='Click/voce incerto',vocal_transient='Transiente vocale',low_level_impulse='Impulso debole: rivedere',band_limited_click='Schiocco morbido: rivedere',isolated_click_review='Impulso isolato: rivedere'}
+    local kinds={digital_click='Click digitale',saliva_click='Saliva breve',mouth_click='Schiocco',speech_overlap='Click/voce incerto',vocal_transient='Transiente vocale',low_level_impulse='Impulso debole: rivedere',band_limited_click='Schiocco morbido: rivedere',isolated_click_review='Impulso isolato: rivedere',clipping='Clipping',plosive='Plosiva'}
     for row=1,visible do
         local index=UI.order[row+UI.scroll]; local e=events[index]; if not e then break end
         local y=top+(row-1)*height
