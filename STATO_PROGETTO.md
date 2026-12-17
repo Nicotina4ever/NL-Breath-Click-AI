@@ -1,5 +1,31 @@
 # Stato corrente — NL Breath Click Studio 1.0.6
 
+## Analisi REA dei VST3 di riferimento (dareverse) — 17/12/2026
+
+Analisi con REA/Ghidra dei 5 plugin in `dareverse` (Nectar 4 Breath Control,
+RX 12 Breath Control / De-click / De-clip / Mouth De-click). Risultato:
+
+- Tutti e 5 sono **shell VST3 x86_64 non symbols** (`PluginHooksVST3.dll`,
+  export solo `GetPluginFactory` + `PluginHookCallback`): wrapper di host
+  (iZotope PluginHook su SDK Steinberg VST3) che caricano a runtime un
+  modulo DSP esterno ("PluginCore") non presente in questi file.
+- Verificato su Nectar 4: `GetPluginFactory` (0x18001c560) → factory
+  Steinberg `CPluginFactory`, classe AudioEffect; `createInstance`
+  (FUN_180021250) → costruttore plugin (FUN_18001f960) con vftable
+  `VST3Plugin`. Nessun loop DSP/process() nel file: le stringhe
+  `PluginHook::getPluginState/setPluginState`, `dvaaudiofilterhost`,
+  "One of the files this plug-in needs cannot be found" confermano che
+  l'algoritmo sta nel core esterno. RX 12 identico per struttura
+  (stessi export, stesso DLL name, 2115584 byte ciascuno).
+- **Conclusione**: la chain DSP (filtri, envelope, soglie) non è
+  recuperabile da questi artifact; per analizzarla servirebbe il modulo
+  core separato dell'installazione RX/Nectar.
+- **Decisione**: nessuna modifica al motore basata su decompilazione non
+  verificabile; il rilascio 1.0.6 resta invariato. Eventuali miglioramenti
+  DSP del nostro motore restano guidati da misure (`valuta.py`) e da
+  tecniche note (envelope follower, euristiche plosive/click, smoothing),
+  non da reverse-engineering di questi wrapper.
+
 ## Anteprima in tempo reale sulla timeline (standalone) — 17/12/2026
 
 Richiesta utente ripetuta: vedere il file modificato sulla timeline senza dover
