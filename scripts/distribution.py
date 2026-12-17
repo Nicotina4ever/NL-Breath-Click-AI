@@ -7,8 +7,9 @@ REPOSITORY = 'Nicotina4ever/NL-Breath-Click-AI'
 VERSION = '1.0.7'
 TAG = 'v' + VERSION
 REAPER_FILES = ('BreathClickStudio.lua', 'bc_studio_bridge.lua', 'bc_direct.lua',
-                'bc_direct_view.lua', 'bcnext_core.lua', 'BreathClickNext_config.lua',
-                'bc_json.lua', 'bc_job.ps1', 'bc_runtime.lua', 'bc_runtime.ps1', 'LEGGIMI.txt')
+                'bc_direct_view.lua', 'bc_track_review.lua', 'bcnext_core.lua',
+                'BreathClickNext_config.lua', 'bc_json.lua', 'bc_job.ps1',
+                'bc_runtime.lua', 'bc_runtime.ps1', 'LEGGIMI.txt')
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()

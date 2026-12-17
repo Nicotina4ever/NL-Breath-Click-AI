@@ -43,7 +43,7 @@ foreach ($name in @('README.md','LEGGIMI_AVVIO.txt')) {
 # Lo script Lua per REAPER viaggia nel pacchetto standalone: l'utente puo'
 # caricarlo manualmente in REAPER senza dover aprire il repository.
 foreach ($name in @('BreathClickStudio.lua','bc_studio_bridge.lua','bc_direct.lua',
-                    'bc_direct_view.lua','bcnext_core.lua','BreathClickNext_config.lua',
+                    'bc_direct_view.lua','bc_track_review.lua','bcnext_core.lua','BreathClickNext_config.lua',
                     'bc_json.lua','bc_runtime.lua','LEGGIMI.txt')) {
     $files["reaper\$name"] = Join-Path $root "reaper\$name"
 }
