@@ -15,11 +15,11 @@ Questa pagina raccoglie i riferimenti tecnici, mantenuti separati dalle guide d'
 | [Redistribuzione](REDISTRIBUTION.md) | Modelli, runtime e vincoli delle dipendenze |
 | [Attribuzioni](../THIRD_PARTY_NOTICES.md) | Componenti, autori e licenze |
 
-Il [tag v1.0.0-rc.2](https://github.com/Nicotina4ever/NL-Breath-Click-AI/tree/v1.0.0-rc.2)
-identifica il sorgente dei pacchetti RC2. La documentazione su main può ricevere
+Il [tag v1.0.8](https://github.com/Nicotina4ever/NL-Breath-Click-AI/tree/v1.0.8)
+identifica il sorgente dei pacchetti 1.0.8. La documentazione su main può ricevere
 correzioni senza modificare quel tag o i binari pubblicati.
-Le note tecniche RC2 sono nel [changelog di sviluppo](development/RC2_CHANGELOG.md);
-le [note per gli utilizzatori](RELEASE_1.0.0-rc.2.md) descrivono installazione e limiti.
+Le note tecniche di sviluppo sono nel [changelog](development/RC2_CHANGELOG.md);
+le [note per gli utilizzatori](RELEASE_1.0.8.md) descrivono installazione e limiti.
 
 ## Architettura e integrazione
 
@@ -72,10 +72,10 @@ Salvare la decisione e gli hash, mantenere una versione attiva ripristinabile
 e attivare esplicitamente il candidato accettato. Non scrivere nei dataset o
 riaddestrare in risposta a ogni correzione; nessun caricamento online implicito.
 
-Il lavoro RC3 immediato resta copertura dei mancati e riparazione sicura.
+Il lavoro immediato resta copertura dei mancati e riparazione sicura.
 Non e' richiesta una nuova rete per consegnare la 1.0.
 
-Ricognizione RC3: riusato Respiro-en per proposte brevi/frammentate da
+Ricognizione: riusato Respiro-en per proposte brevi/frammentate da
 rivedere, senza nuovi pesi. Benchmark locale di FFmpeg adeclick (anche con
 100 ms di contesto aggiunto): ripara impulsi sintetici, ma modifica anche
 p/t/k di controllo; nessuna integrazione o sostituzione di Auto. Report in

@@ -42,4 +42,4 @@ LGPL/commerciale e distribuzione: Qt non viene introdotto nei pacchetti attuali.
 Riferimenti di licenza per le scelte successive:
 https://doc.qt.io/qt-6/licensing.html (verificare i singoli moduli, alcuni GPL-only);
 https://openssl-library.org/source/license/ (OpenSSL >=3: Apache-2.0).
-Questi componenti non sono stati aggiunti ai pacchetti Windows del tag RC2.
+Questi componenti non sono stati aggiunti ai pacchetti Windows attuali.

@@ -8,13 +8,13 @@ indicare UAC Input Indicator o un'altra finestra IME e produrre falsi errori
 di inizializzazione/controlli. Il riconoscimento non dipende dal titolo o
 dalla prima finestra visibile. La verifica del pacchetto usa lo stesso criterio.
 
-`ctest --test-dir build -C Release --output-on-failure`: 33 test sul tag RC2;
-il numero RC3 dipende dalla configurazione (`ctest --test-dir build -N`). La CI headless registra
+`ctest --test-dir build -C Release --output-on-failure`: 43 test nella build
+corrente (`ctest --test-dir build -N` per il numero esatto). La CI headless registra
 24 su Windows e 23 su Linux/macOS (il worker POSIX sostituisce PowerShell).
 Nessun test registrato viene saltato; GUI e REAPER nativo non fanno parte
 della matrice headless.
 
-I test GUI di revisione, worker e RC2 riusano slot sotto
+I test GUI di revisione, worker e workflow riusano slot sotto
 `build/test_work/managed`: eliminano i sintetici al successo e conservano
 l'ultimo errore fino al retry. `BC_KEEP_TEST_OUTPUT=1` conserva gli output
 per debug. Slot privi del marcatore di proprieta', link e slot occupati
@@ -72,7 +72,7 @@ di inizializzazione: non si crea una seconda istanza come ripiego.
 `bc_mouth_click_engine` confronta linear/Burg su riferimento sintetico, tre
 modalita' indipendenti, durata, overlap applicato una volta, residuo esatto,
 rinuncia stereo atomica e separazione delle label click dal calibratore.
-Include la regressione RC3 del vuoto vocale su 553 campioni a 48 kHz:
+Include la regressione del vuoto vocale su 553 campioni a 48 kHz:
 entrambe le strategie manuali rifiutano una ricostruzione non giustificata,
 senza modifiche parziali stereo; un click ricostruibile della stessa durata
 viene ancora riparato. La fixture e' sintetica, senza audio privato.
@@ -224,6 +224,6 @@ powershell -File editor/recording_workflow_test.ps1 -AudioFixture "<build/copia.
 powershell -File reaper/tests/run_isolated.ps1 -Script reaper/tests/band_limited_click.lua -AudioFixture "<build/copia-collaudo.wav>" -WorkRoot "<build/cartella-vuota>" -KeepOpen
 ```
 
-Il secondo script usa la copia del collaudo RC3 con click a 1,047 s e verifica
+Il secondo script usa la copia del collaudo con click a 1,047 s e verifica
 anche filtro, sovrapposizione respiro/click, esito reale del trattamento e A/B.
 Sono prove opzionali con dati locali, non dipendenze della suite CTest.

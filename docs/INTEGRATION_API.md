@@ -39,7 +39,7 @@ Il client continua a usare il suo event loop, legge result.json scritto
 atomicamente e richiede annullamento creando cancel. Il worker interrompe
 soltanto il proprio processo figlio; hash prima/dopo proteggono gli originali.
 
-## De-click RC3: selezione e diagnostica
+## De-click: selezione e diagnostica
 
 `capabilities` espone `click_auto_selector: 3` e `click_repair_strategies`
 (`auto`, `linear`, `predictive`, `none`), senza cambiare il protocollo CLI 1
@@ -54,8 +54,8 @@ evidenza impulsiva, banda alta e cambio di livello. `-1` indica una metrica
 non calcolata. Il report di `process` espone anche `click_decisions`, con
 `review_required` per proposte non ammesse automaticamente.
 
-Nella RC3 locale i report aggiungono `outcome` alle operazioni e alle
-`click_decisions`: `repaired` (ricostruzione effettuata), `preserved_safety`
+Nei report le operazioni e le `click_decisions` aggiungono `outcome`:
+`repaired` (ricostruzione effettuata), `preserved_safety`
 (rinuncia: nessuna ricostruzione), `bypassed` (scelta esplicita Nessuna),
 `review` (proposta da rivedere), `excluded`, `applied` (altro intervento) o
 `not_applied`. Il report di edit include anche `event_outcomes`, uno per
@@ -102,7 +102,7 @@ compatibilita', selezione esplicita, licenze e collaudi propri.
 
 ## Feedback e futura estensione spettrale
 
-La RC3 locale aggiunge `ai_short_review` e `dsp_fragment_review` alle
+La versione corrente aggiunge `ai_short_review` e `dsp_fragment_review` alle
 classificazioni di respiro. Sono proposte non approvate, escluse dal training
 e dal trattamento automatico, anche se lo score e' alto. I client non devono
 approvare ogni evento solo perche' `kind == 0`. La prima usa run AI di 80–200 ms

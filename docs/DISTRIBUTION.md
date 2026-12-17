@@ -4,9 +4,9 @@ Per scaricare e installare: [README](../README.md),
 [guida standalone](USER_GUIDE.md), [guida REAPER e ReaPack](REAPER_GUIDE.md).
 I due ZIP Windows sono indipendenti; ciascuno include il proprio backend.
 
-## Provenienza dei pacchetti RC2
+## Provenienza dei pacchetti
 
-Il tag `v1.0.0-rc.2` identifica il sorgente esatto dei binari. Configurare
+Il tag di release (es. `v1.0.8`) identifica il sorgente esatto dei binari. Configurare
 `BC_SOURCE_COMMIT` con quel commit e compilare Release; la CLI espone
 `source_commit` in `capabilities`. Il packager rifiuta un commit diverso.
 `BUILD_INFO.json`, `PACKAGE_MANIFEST.json` e gli SHA-256 identificano ogni asset.
@@ -38,4 +38,4 @@ Prima di una nuova distribuzione occorrono controllo dei file pubblicati,
 build Release, CTest, verifica del pacchetto estratto e collaudo REAPER del
 pacchetto installato. [BUILDING.md](../BUILDING.md) descrive la preparazione;
 [REDISTRIBUTION.md](REDISTRIBUTION.md) raccoglie licenze e modelli.
-La RC2 non contiene applicazioni native macOS/Linux o backend GPU.
+I pacchetti Windows non contengono applicazioni native macOS/Linux o backend GPU.

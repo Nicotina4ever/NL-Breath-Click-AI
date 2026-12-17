@@ -1,4 +1,4 @@
-# Guida standalone — NL Breath Click Studio RC2
+# Guida standalone — NL Breath Click Studio
 
 [Presentazione e download](../README.md) · [English quick start](../README.en.md#get-started) · [Guida REAPER](REAPER_GUIDE.md)
 
@@ -133,7 +133,7 @@ Lo zoom verticale ingrandisce la visualizzazione senza aumentare il volume.
 ingrandire manualmente la vista sospende il seguito. Puoi riattivarlo o usare
 il comando per tornare al cursore.
 
-La riproduzione usa l'uscita audio predefinita di Windows; la RC2 non offre
+La riproduzione usa l'uscita audio predefinita di Windows; non offre
 un selettore dedicato del dispositivo.
 
 ## Regolare il rilevamento
@@ -203,8 +203,8 @@ automaticamente il modello AI e non sostituisce la revisione dei respiri mancati
 
 ## Versione e assistenza
 
-Questa guida riguarda la **1.0.0-rc.2 per Windows**. Il trattamento avanzato
-degli schiocchi di saliva è ancora sperimentale e non è incluso nella RC2.
+Questa guida riguarda la **1.0.8 per Windows**. Il trattamento avanzato
+degli schiocchi di saliva è ancora sperimentale e non è incluso nella versione corrente.
 
 **Aiuto → Informazioni** mostra versione e contatti.
 [Segnala un problema](https://github.com/Nicotina4ever/NL-Breath-Click-AI/issues)

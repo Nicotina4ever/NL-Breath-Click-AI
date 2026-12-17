@@ -48,18 +48,7 @@ foreach ($name in @('BreathClickStudio.lua','bc_studio_bridge.lua','bc_direct.lu
     $files["reaper\$name"] = Join-Path $root "reaper\$name"
 }
 $files['GUIDA_STUDIO.md'] = Join-Path $root 'docs\USER_GUIDE.md'
-if ($Version -eq '1.0.0') {
-    $files['PROVA.md'] = Join-Path $root 'docs\RELEASE_1.0.0.md'
-}
-if ($Version -eq '1.0.1') {
-    $files['PROVA.md'] = Join-Path $root 'docs\RELEASE_1.0.1.md'
-}
-if ($Version -eq '1.0.2') {
-    $files['PROVA.md'] = Join-Path $root 'docs\RELEASE_1.0.2.md'
-}
-if ($Version -eq '1.0.8') {
-    $files['PROVA.md'] = Join-Path $root 'docs\RELEASE_1.0.8.md'
-}
+$files['PROVA.md'] = Join-Path $root "docs\RELEASE_$Version.md"
 $files['TESTING.md'] = Join-Path $root 'docs\TESTING.md'
 $files['LICENSE'] = Join-Path $root 'LICENSE'
 $files['CHANGELOG.md'] = Join-Path $root "docs\RELEASE_$Version.md"

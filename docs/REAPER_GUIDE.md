@@ -1,4 +1,4 @@
-# Guida REAPER — NL Breath Click Studio RC2
+# Guida REAPER — NL Breath Click Studio
 
 [Presentazione e download](../README.md) · [Standalone](USER_GUIDE.md) · [English quick start](#english-quick-start)
 
@@ -147,7 +147,7 @@ Per l'installazione ZIP, chiudi il pannello e usa il nuovo pacchetto completo.
 Con ReaPack, aggiorna dai suoi comandi e riapri il pannello.
 Non è necessario installare entrambe le modalità.
 
-La RC2 è una beta Windows con elaborazione CPU. L'editing diretto non
+La versione Windows è una beta con elaborazione CPU. L'editing diretto non
 supporta take con envelope, stretch marker, sorgenti section/reverse o
 registrazione in corso. Per questi casi lavora, se opportuno, su una copia
 consolidata. Prova prima le tue catene FX e conserva una copia del progetto.
