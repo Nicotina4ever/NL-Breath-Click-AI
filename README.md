@@ -4,11 +4,11 @@
 
 [Italiano](README.md) · [English](README.en.md)
 
-**Windows 10/11 a 64 bit — versione stabile 1.0.7**
+**Windows 10/11 a 64 bit — versione stabile 1.0.8**
 
-- **[Scarica Standalone](https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/download/v1.0.7/NL_Breath_Click_Studio_Windows_Standalone_1.0.7.zip)** — per lavorare senza REAPER.
-- **[Scarica REAPER Windows Beta](https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/download/v1.0.7/NL_Breath_Click_Studio_REAPER_Windows_Beta_1.0.7.zip)** — per lavorare dentro REAPER.
-- [Pagina della release, note e checksum](https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/tag/v1.0.7)
+- **[Scarica Standalone](https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/download/v1.0.8/NL_Breath_Click_Studio_Windows_Standalone_1.0.8.zip)** — per lavorare senza REAPER.
+- **[Scarica REAPER Windows Beta](https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/download/v1.0.8/NL_Breath_Click_Studio_REAPER_Windows_Beta_1.0.8.zip)** — per lavorare dentro REAPER.
+- [Pagina della release, note e checksum](https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/tag/v1.0.8)
 
 **[Segnala un problema / Suggerisci una funzione](https://github.com/Nicotina4ever/NL-Breath-Click-AI/issues/new)**
 
@@ -76,7 +76,7 @@ insieme al progetto REAPER per poterlo riaprire con tutti i media elaborati.
 
 ## Prima di usarlo su una consegna
 
-La versione 1.0.7 è una **release stabile**, con integrazione REAPER in beta.
+La versione 1.0.8 è una **release stabile**, con integrazione REAPER in beta.
 Inizia da una copia del progetto e ascolta i raccordi, soprattutto dopo Taglia
 o Dimezza. Nella standalone questi comandi accorciano il file; Attenua e
 Silenzia ne conservano la durata.
@@ -110,7 +110,7 @@ standalone e in **Informazioni** nel pannello REAPER.
 
 I sorgenti su `main` includono analisi separata di respiri e click, revisione e
 riparazione protetta, anteprima contestuale e strumenti di collaudo. Queste
-funzioni fanno parte della versione stabile 1.0.7.
+funzioni fanno parte della versione stabile 1.0.8.
 
 [Documentazione sviluppatori](docs/DEVELOPING.md): compilazione, architettura,
 SDK/CLI, test e distribuzione. Standalone, REAPER e la futura NL Audio Suite

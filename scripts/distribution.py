@@ -4,7 +4,7 @@ import hashlib
 import json
 from pathlib import PurePosixPath
 REPOSITORY = 'Nicotina4ever/NL-Breath-Click-AI'
-VERSION = '1.0.7'
+VERSION = '1.0.8'
 TAG = 'v' + VERSION
 REAPER_FILES = ('BreathClickStudio.lua', 'bc_studio_bridge.lua', 'bc_direct.lua',
                 'bc_direct_view.lua', 'bc_track_review.lua', 'bcnext_core.lua',

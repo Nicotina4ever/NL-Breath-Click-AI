@@ -1,4 +1,14 @@
-# Stato corrente — NL Breath Click Studio 1.0.7
+# Stato corrente — NL Breath Click Studio 1.0.8
+
+## Rilascio 1.0.8 — etichette plosive/clipping e unificazione branch — 17/12/2026
+
+Dopo l'integrazione delle etichette (sotto), la versione è stata portata a
+**1.0.8** e pubblicata: i ZIP v1.0.7 puntavano al commit `702eed0`, anteriori
+alle etichette plosive/clipping, quindi gli utenti ReaPack non le avrebbero
+avute. Aggiornate tutte le fonti (CMakeLists, distribution.py, package_*.ps1/
+py, BreathClickStudio.lua, NL_Breath_Click_Studio.lua, test_lua.py, README,
+packaging/*), nuova `docs/RELEASE_1.0.8.md`, `index.xml` da rigenerare dal
+commit della release.
 
 ## Integrazione dai core iZotope e unificazione branch — 17/12/2026
 
