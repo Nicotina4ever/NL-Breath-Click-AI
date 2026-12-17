@@ -48,11 +48,28 @@ RX 12 Breath Control / De-click / De-clip / Mouth De-click). Risultato:
   "One of the files this plug-in needs cannot be found" confermano che
   l'algoritmo sta nel core esterno. RX 12 identico per struttura
   (stessi export, stesso DLL name, 2115584 byte ciascuno).
+- **Re-analisi 17/12 (verifica utente: nessun modulo core nelle cartelle
+  di installazione)**: la conclusione è confermata con prova diretta.
+  - Nessun overlay PE in nessun file; la sezione `IPPCODE` (~100-180 KB)
+    è decompilata e contiene **primitivi Intel IPP** (cpuid, cache/TLB,
+    memcpy allineato con loop 0x40000/0x800), non l'algoritmo del plugin.
+  - Import di tutti e 5: solo KERNEL32/USER32/ADVAPI32/SHELL32/ole32/
+    imagehlp/SHLWAPI/VERSION (231-240 funzioni, 0 delay-load) — nessuna
+    libreria DSP, nessun FFT, nessun audio API.
+  - La prova definitiva è la **risorsa PE `IZCORE/PATH`**: payload
+    `iZRX12Core.dll` (RX 12 ×4) e `iZNectar4Core.dll` (Nectar 4). Il
+    loader PluginHook cerca questa DLL a runtime; non è dentro il .vst3
+    né nelle cartelle di installazione (verificato dall'utente) — è
+    distribuita dal servizio iZotope/authorization e caricata solo a
+    runtime nel processo host.
+  - Stringhe di supporto: `CorePath`, `IZCORE`, `PluginCoreCallback`,
+    `moduleWithLoadedCore`, `iZotope Ozone Log: ... plugincore load
+    failure`, "One of the files this plug-in needs cannot be found".
 - **Conclusione**: la chain DSP (filtri, envelope, soglie) non è
-  recuperabile da questi artifact; per analizzarla servirebbe il modulo
-  core separato dell'installazione RX/Nectar.
+  recuperabile da questi artifact né dall'installazione; il core è
+  esterno ai file analizzati.
 - **Decisione**: nessuna modifica al motore basata su decompilazione non
-  verificabile; il rilascio 1.0.6 resta invariato. Eventuali miglioramenti
+  verificabile; il rilascio 1.0.7 resta invariato. Eventuali miglioramenti
   DSP del nostro motore restano guidati da misure (`valuta.py`) e da
   tecniche note (envelope follower, euristiche plosive/click, smoothing),
   non da reverse-engineering di questi wrapper.

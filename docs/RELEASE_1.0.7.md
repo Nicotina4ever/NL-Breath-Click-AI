@@ -29,8 +29,11 @@ strumenti al pannello REAPER e mostra il risultato modificato sulla timeline.
 
 Analisi statica dei cinque VST3 di riferimento (Nectar 4 Breath Control, RX 12
 Breath/De-click/De-clip/Mouth De-click): sono shell PluginHook senza DSP
-recuperabile. Le funzionalità utili sono state implementate nella nostra app in
-maniera nativa (rilevamento plosive, click, clipping), non estratte dai plugin.
+recuperabile — la risorsa PE `IZCORE/PATH` punta a `iZRX12Core.dll` /
+`iZNectar4Core.dll`, caricate a runtime e non presenti nei file né nelle
+cartelle di installazione. Le funzionalità utili sono state implementate nella
+nostra app in maniera nativa (rilevamento plosive, click, clipping), non
+estratte dai plugin.
 
 ## Verifica
 
