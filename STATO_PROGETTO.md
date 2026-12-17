@@ -58,21 +58,64 @@ RX 12 Breath Control / De-click / De-clip / Mouth De-click). Risultato:
     libreria DSP, nessun FFT, nessun audio API.
   - La prova definitiva è la **risorsa PE `IZCORE/PATH`**: payload
     `iZRX12Core.dll` (RX 12 ×4) e `iZNectar4Core.dll` (Nectar 4). Il
-    loader PluginHook cerca questa DLL a runtime; non è dentro il .vst3
-    né nelle cartelle di installazione (verificato dall'utente) — è
-    distribuita dal servizio iZotope/authorization e caricata solo a
-    runtime nel processo host.
+    loader PluginHook cerca questa DLL a runtime; non è dentro il .vst3.
   - Stringhe di supporto: `CorePath`, `IZCORE`, `PluginCoreCallback`,
     `moduleWithLoadedCore`, `iZotope Ozone Log: ... plugincore load
     failure`, "One of the files this plug-in needs cannot be found".
-- **Conclusione**: la chain DSP (filtri, envelope, soglie) non è
-  recuperabile da questi artifact né dall'installazione; il core è
-  esterno ai file analizzati.
-- **Decisione**: nessuna modifica al motore basata su decompilazione non
-  verificabile; il rilascio 1.0.7 resta invariato. Eventuali miglioramenti
-  DSP del nostro motore restano guidati da misure (`valuta.py`) e da
-  tecniche note (envelope follower, euristiche plosive/click, smoothing),
-  non da reverse-engineering di questi wrapper.
+- **Aggiornamento 17/12 (core TROVATI dall'utente)**: i core DSP esistono
+  nell'installazione e sono stati analizzati (sola lettura, non modificati):
+  - `J:\Program Files\iZotope\RX 12 Audio Editor\Cores\iZRX12Core.dll`
+    (955.884.032 byte, sha256 70a94c52…0918b)
+  - `J:\Program Files\iZotope\Nectar 4 Advanced\Nectar Pro\Cores\iZNectar4Core.dll`
+    (237.322.240 byte, sha256 98ce633d…ad9f308)
+  - Import: solo DLL di sistema (KERNEL32/USER32/GDI32/OPENGL32/WINHTTP/
+    bcrypt/CRYPT32/MFPlat/MFReadWrite/SETUPAPI…); il DSP è auto-contenuto,
+    nessuna libreria audio esterna. I modelli ONNX sono **embedded nel DLL**
+    (nessun file .onnx separato nell'installazione).
+- **Architettura DSP RX 12 (da stringhe/RTTI del core)**:
+  - **Breath Control** = `DeBreath` (DSP) + `BreathControlDSPSet` +
+    `BreathControlMeter` + `BreathControlView`. Rilevamento **neurale**:
+    modello `models/offline_debreath_exp030_ep29.onnx` (BRNN/mask, pesi
+    `mask.mask.N.1.bias`, `band_split_module.layers`). Parametri:
+    Sensitivity, Threshold (Absolute/Relative, dB), Attack/Release,
+    Smoothing, Amount, "Attenuation of detected breaths", "Breaths Only",
+    BreathGain/BreathLevel, Breath Reduction Readout.
+  - **De-click** = `Declicker` + `DeclickerMB` (Restoration) + `ClickDetector`
+    + `ClickInterpDFT`/`ClickInterpolator` (riparazione DFT) + `Clickometer`.
+    Parametri: Sensitivity, Bias, Residual, Widening (ms), Quality, Algorithm,
+    "Click Margin", "Click Learn" (cattura l'ambience), "Click mouthness".
+  - **De-plosive** = `Deplosive`/`DePlosive` (Shared) + `DeplosiveContext`.
+  - **Mouth De-click** = `MouthDeclick`/`DeMouth` (Shared) + `MouthDeclickContext`.
+  - **De-clip** = `Declipper`/`DeclipperCanopy` + `DeclipperHistogram` +
+    `Clipping Detection Threshold`/`Clipping Threshold`.
+  - **Denoiser** = `DenoiserSpectral` + `IterDFT` (DFT iterativa) + `LSAR` +
+    `Psychoacoust` + `LimEnvelopePsycho`; "Amount of smoothing to reduce
+    musical noise artifacts".
+  - Liste parametri per modulo: `DSP/<Module>/AutomatableParamList.csv`.
+- **Architettura DSP Nectar 4**: `BreathControl` (NectarElements::DSP) +
+  `DeBreath` + `BreathControlView` (NectarShared). Rilevamento **spettrale
+  classico** (non neurale): `FFTImpl`/`FFTPool`/`ProcessingFFTPool` (Intel IPP
+  `UFFTState_Float/Double`), `Enveloper`, `ThresholdSlider`/`ThresholdHandleType`,
+  `AutoAttackReleaseComputer`. Parametri: Attack/Release/Threshold,
+  "Attenuation of detected breaths", Absolute/Relative Threshold, Band Threshold.
+  Ha anche classificatori neurali (TFLite) per Drum/Genre/Instrument/Vocal.
+- **Conclusione**: la chain DSP è ora recuperabile dai core. RX Breath Control
+  usa un modello neurale ONNX (BRNN) per il rilevamento respiri; Nectar usa un
+  rilevatore spettrale a soglia con FFT/IPPP + envelope follower.
+- **Confronto con il nostro motore** (già presente in `core/`):
+  - Fiati: noi abbiamo regressione logistica 14 feature (`breath_model.h`) +
+    rete 14→16→1 (`breath_model_net.h`) + `BreathDetector` DSP (flatness,
+    armonicita, centroide, VAD) + `respiro_onnx` (ONNX runtime). Copre sia
+    l'approccio spettrale (Nectar) sia una forma neurale (RX), ma i nostri
+    pesi sono addestrati su ~700-5000 eventi, non su BRNN grandi.
+  - Click: noi usiamo errore di predizione 2° ordine (`click_detector.h`) +
+    `click_repair` (riparazione sample-exact) + `detectMouthClicks` +
+    `detectPlosives`. RX usa predittore + interpolazione DFT; la nostra
+    riparazione è già un'idea affine (predizione/residual).
+  - **Decisione**: il nostro motore è già allineato alle tecniche iZotope.
+    Nessun cambio di algoritmo da decompilazione; eventuali affinamenti
+    restano guidati da misure (`valuta.py`). I core sono dati proprietari
+    iZotope: non li copiamo né li distribuiamo.
 
 ## Anteprima in tempo reale sulla timeline (standalone) — 17/12/2026
 
