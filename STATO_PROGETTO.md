@@ -17,11 +17,19 @@ pubblicare una versione stabile scaricabile via ReaScript. Fatto:
 - **Verifiche**: CTest Release **43/43** (inclusi `bc_studio_real_mouse`,
   `bc_studio_rc2_gui`, `bc_studio_workflow`, `bc_studio_gui_interaction`,
   `bc_reaper_lua` con asserzione di versione 1.0.7). Build `bc_studio` OK.
-- **Pubblicazione**: branch `codex/breath-mouth-rc3` pushato; per rendere la
-  versione scaricabile via ReaPack dal repository serve rigenerare `index.xml`
-  + `dist/runtime-release.json` dal commit e pubblicare i ZIP come release
-  GitHub (tag `v1.0.7`). La `main` e' ancora a 1.0.4: allineare `main` o il
-  branch puntato da ReaPack e' il passo finale di pubblicazione.
+- **Bug di packaging corretto**: il pannello `BreathClickStudio.lua` fa
+  `dofile` di `bc_track_review.lua` ma il file non era in `REAPER_FILES` né nella
+  lista di `package_studio.ps1`: il download ReaPack falliva con "No such file".
+  Aggiunto a entrambe le liste (commit `702eed0`).
+- **Pubblicazione completata**: release GitHub `v1.0.7` pubblicata via API con i
+  quattro asset (standalone ZIP, REAPER ZIP, `runtime-release.json`,
+  `SHA256SUMS.txt`); `index.xml` rigenerato dal commit `702eed0` e pushato sia
+  sul branch sia su `main` (quello che ReaPack legge). `verify_distributions`
+  **passed** su cartelle pulite.
+- **Verifica end-to-end ReaPack**: `reapack_install.lua` **PASSED** — registry
+  ReaPack reale, script scaricati dal repository, backend first-use verificato
+  su HTTPS senza standalone, `source_commit=702eed0`. La versione 1.0.7 e'
+  quindi scaricabile via ReaScript dal repository.
 
 ## Analisi REA dei VST3 di riferimento (dareverse) — 17/12/2026
 
