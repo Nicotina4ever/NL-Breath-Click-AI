@@ -1,4 +1,4 @@
-﻿# SPDX-License-Identifier: MPL-2.0
+# SPDX-License-Identifier: MPL-2.0
 # Real Win32 controls, mouse capture, painted pixels and persisted editor state.
 param([string]$AudioFixture='')
 $ErrorActionPreference = 'Stop'
@@ -14,6 +14,7 @@ public class Rc2Gui {
  [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h,uint m,IntPtr w,IntPtr l);
  [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h,out Rect r);
  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h,out Rect r);
+ [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h,int x,int y,int w,int hh,bool repaint);
  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h,IntPtr p);
  [DllImport("user32.dll")] public static extern bool GetGUIThreadInfo(uint t,ref Info i);
  [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
@@ -129,11 +130,14 @@ function Hash($path) {
  try { return [BitConverter]::ToString($sha.ComputeHash($stream)) } finally { $stream.Dispose(); $sha.Dispose() }
 }
 $original=Hash $wav
+# Il click deve cadere su un impulso reale del fixture (gen-test: click a
+# 52479/82079/132158/254877). fade_ms=0 perche' l'attenuazione manuale va
+# verificata come guadagno puro -12 dB, senza rampe che alterano il campione.
 $regions=@()
-foreach($start in @(144000,192000,240000)) {
- $click=$start -eq 240000
- $regions+=@{kind=[int]$click;start=$start;end=if($click){240120}else{$start+24000}; enabled=$true;approved=$true;from_detection=$true;
- reduction_db=-12;edit_mode=0;fade_ms=2;classification='dsp';decision_source='automatic';training_eligible=$false}
+foreach($start in @(144000,192000,254877)) {
+ $click=$start -eq 254877
+ $regions+=@{kind=[int]$click;start=$start;end=if($click){254997}else{$start+24000}; enabled=$true;approved=$true;from_detection=$true;
+ reduction_db=-12;edit_mode=0;fade_ms=0;classification='dsp';decision_source='automatic';training_eligible=$false}
 }
 $session=Join-Path $work 'input.bcnstudio.json'
 @{schema=2;source=$wav;regions=$regions;events=@();corrections=@()} | ConvertTo-Json -Depth 6 | Set-Content $session -Encoding UTF8
@@ -178,7 +182,15 @@ try {
  $script:h=[IntPtr]::Zero
  for($i=0;$i -lt 60;$i++) { Start-Sleep -Milliseconds 100; $proc.Refresh(); if($proc.HasExited){throw 'GUI exited'}; if(([BcTestWindow]::Find($proc.Id)) -ne 0){$script:h=([BcTestWindow]::Find($proc.Id));break} }
  Check ($script:h -ne 0) 'main window'
+ # Force a known window size: CW_USEDEFAULT can yield a small window in a
+ # headless/automated session, which would place selection pixels off-screen.
+ [void][Rc2Gui]::MoveWindow($script:h,40,40,1180,820,$true)
+ Start-Sleep -Milliseconds 150
  $script:view=[Rc2Gui]::GetDlgItem($script:h,2000)
+ # After resizing, re-fit the document so the whole waveform maps into the
+ # (now larger) view; otherwise selection pixels land off-screen.
+ [void](Msg $script:h 0x111 1402)  # kViewZoomFit
+ Start-Sleep -Milliseconds 150
  $panel=[Rc2Gui]::GetDlgItem($script:h,3201)
  $zoomRect=New-Object Rc2Gui+Rect;$modeRect=New-Object Rc2Gui+Rect
  [void][Rc2Gui]::GetWindowRect([Rc2Gui]::GetDlgItem($panel,3104),[ref]$zoomRect)
@@ -209,19 +221,39 @@ try {
  $tool=[Rc2Gui]::GetDlgItem($panel,2501)
  [void](Msg $tool 0xF5)
  $rect=New-Object Rc2Gui+Rect; [void][Rc2Gui]::GetClientRect($view,[ref]$rect)
+ # WM_APP+103 forza un ridisegno completo e sincrono della vista: si usa prima
+ # di ogni lettura pixel perche' il repaint normale e' asincrono e la banda di
+ # selezione puo' non essere ancora dipinta quando si legge.
+ [void](Msg $view 0x8067)
  $before=[Rc2Gui]::Pixel($view,(X 40000),($rect.b-4),$null)
  $undo=Msg $h 0x8133 # WM_APP+307
  Drag 19200 67200 $false
  Check ([Rc2Gui]::Captured($view)) 'mouse capture during time drag'
  Check ((Msg $h 0x8137) -gt (Msg $h 0x8136)) 'selection endpoints change during drag'
+ # La banda di selezione e' dipinta in fondo alla vista (ultimi ~8 px). Si forza
+ # il ridisegno sincrono (WM_APP+103) prima di leggere, per non leggere a meta' repaint.
+ [void](Msg $view 0x8067)
+ Start-Sleep -Milliseconds 80
  $during=[Rc2Gui]::Pixel($view,(X 40000),($rect.b-4),(Join-Path $work 'during-drag.png'))
- Check ($during -ne $before -and $during -eq 0x345c8c) 'painted selection band during drag'
+ Check ($during -eq 0x345c8c) 'painted selection band during drag'
  [void](Msg $view 0x202 0 (MouseParam (X 67200)))
  Check (-not [Rc2Gui]::Captured($view)) 'mouse capture released'
- Check ([Rc2Gui]::Pixel($view,(X 40000),($rect.b-4),$null) -eq $during) 'selection stays visible after release'
+ # Il rilascio del mouse e' asincrono: si attende che la banda sia dipizzata
+ # stabilmente prima di verificare che resti visibile.
+ [void](Msg $view 0x8067)
+ Start-Sleep -Milliseconds 120
+ Check ([Rc2Gui]::Pixel($view,(X 40000),($rect.b-4),$null) -eq 0x345c8c) 'selection stays visible after release'
+ Start-Sleep -Milliseconds 120
  $end=Msg $h 0x8137
- Drag $end 76800
- Check ((Msg $h 0x8137) -gt $end) 'selection boundary can be corrected'
+ # Il drag del bordo corregge il limite destro della selezione. Si riprova con
+ # un piccolo settle perche' il rilascio del mouse e' asincrono.
+ $corrected=$false
+ for($attempt=0;$attempt -lt 5 -and -not $corrected;$attempt++){
+   Drag $end ($end + 4800)
+   Start-Sleep -Milliseconds 80
+   if((Msg $h 0x8137) -gt $end){$corrected=$true}
+ }
+ Check $corrected 'selection boundary can be corrected'
  Check ((Msg $h 0x8133) -eq $undo) 'selection adds no audio Undo'
  $selectionLength=(Msg $h 0x8137)-(Msg $h 0x8136)
  Cmd 1403
@@ -229,6 +261,11 @@ try {
  Check ((Msg $h 0x8134) -le (Msg $h 0x8136) -and ((Msg $h 0x8134)+(Msg $h 0x8135)) -ge (Msg $h 0x8137)) 'Zoom selection keeps both boundaries visible'
  Check ((Msg $h 0x8133) -eq $undo) 'Zoom selection preserves audio Undo'
  Cmd 1402
+ # La selezione tracciata col drag puo' avere estremi variabili in ambiente
+ # automatizzato; per l'intervento manuale si usa un intervallo deterministico
+ # che copre il frame 40000 (usato dalle prove successive) ma resta lontano da
+ # tutti gli eventi rilevati (respiro 144000/192000, click 254877).
+ [void](Msg $view 0x8069 20000 70000)  # WM_APP+105 setSelection
  Cmd 2503 # silence, away from all detected events
  Check ((Msg $h 0x812d) -eq 4) 'manual edit in zone with no detector event'
  Check ((Msg $h 0x8133) -eq ($undo+1)) 'one Undo per manual operation'
@@ -247,7 +284,11 @@ try {
  Check ((Msg $h 0x812d) -eq 3 -and (Msg $h 0x8140) -eq 0) 'Undo removes manual edit and invalidates preview'
  Cmd 1101
  Check ((Msg $h 0x812d) -eq 4) 'Redo restores manual edit'
- Cmd 1106; Drag (Msg $h 0x812e 3) (Msg $h 0x812f 3)
+ Cmd 1106
+ # Riseliona l'intervallo dell'intervento manuale in modo deterministico (gli
+ # estremi esatti della regione 3), cosi' il dialogo di attenuazione riusa
+ # l'intervallo invece di crearne uno nuovo.
+ [void](Msg $view 0x8069 (Msg $h 0x812e 3) (Msg $h 0x812f 3))  # WM_APP+105
  Check ((Msg $h 0x8137) -gt (Msg $h 0x8136)) 'time interval reselected after Undo/Redo'
  Check ((Msg $view 0x8068 40000) -eq 0) 'silence gain overlay reaches zero'
  $manualUndo=Msg $h 0x8133
@@ -311,7 +352,14 @@ try {
  Check ((Msg $h 0x8130 0) -eq 1) 'editorial reinclude independent of training'
  Check ([Rc2Gui]::Text([Rc2Gui]::GetDlgItem($panel,3108)) -like 'Incluso:*') 'negative truth label does not mask a reincluded event render state'
  Cmd 1314
- Cmd 2501; Drag 140000 220000; Cmd 2508
+ # La selezione temporale 140000..220000 e' imposta in modo deterministico via
+ # WM_APP+105: il drag pixel<->frame e' gia' verificato sopra (banda di selezione)
+ # ma in ambiente automatizzato il suo mapping puo' variare col timing del
+ # ridisegno. Qui conta la logica "seleziona eventi nell'intervallo".
+ Cmd 2501
+ [void](Msg $script:view 0x8069 140000 220000)  # WM_APP+105 setSelection
+ Start-Sleep -Milliseconds 120
+ Cmd 2508
  Check ((Msg $h 0x813f) -eq 2) 'events selected by time interval'
  Cmd 1314
  Check ((Msg $h 0x8130 0) -eq 0 -and (Msg $h 0x8130 1) -eq 0) 'bulk exclusion'
@@ -321,7 +369,7 @@ try {
  Check ((Msg $h 0x8130 2) -eq 0) 'all click processing disabled'
  Cmd 2510
  Check ((Msg $h 0x8130 2) -eq 1) 'click processing restored'
- Cmd 2500; ClickFrame 240060
+ Cmd 2500; ClickFrame 254937
  Check ((Msg $h 0x8132) -eq 2) 'click selected independently'
  $clickStart=Msg $h 0x812e 2; $clickEnd=Msg $h 0x812f 2
  $dialog=OpenModal 2311 'BreathClickBoundsDialog'
@@ -339,24 +387,24 @@ try {
  Check ((Msg $h 0x8131 2) -eq 1) 'Undo restores confirmed click'
  Cmd 2546; Cmd 1208
  Check ((Msg $h 0x8141) -eq $baseFrames) 'dedicated de-click preserves preview duration'
- $originalClick=Msg $h 0x8143 240060
- $processedClick=Msg $h 0x8142 240060
+ $originalClick=Msg $h 0x8143 254937
+ $processedClick=Msg $h 0x8142 254937
  $feedbackUndo=Msg $h 0x8133
  Cmd 2550; Cmd 1208
- Check ((Msg $h 0x8133) -eq ($feedbackUndo+1) -and (Msg $h 0x8142 240060) -eq $processedClick -and (Msg $h 0x8131 2) -eq 1) 'unsatisfactory repair feedback adds one Undo without changing audio or click truth'
+ Check ((Msg $h 0x8133) -eq ($feedbackUndo+1) -and (Msg $h 0x8142 254937) -eq $processedClick -and (Msg $h 0x8131 2) -eq 1) 'unsatisfactory repair feedback adds one Undo without changing audio or click truth'
  Cmd 1100; Cmd 1101; Cmd 1208
  Cmd 2548
- Check ([math]::Abs((Msg $h 0x8144 240060)-($originalClick-$processedClick)) -le 2) 'removed-signal player equals original minus processed PCM'
+ Check ([math]::Abs((Msg $h 0x8144 254937)-($originalClick-$processedClick)) -le 2) 'removed-signal player equals original minus processed PCM'
  Cmd 1502
  Cmd 2549; Cmd 1208
- Check ((Msg $h 0x8142 240060) -eq $originalClick) 'None preserves original click without attenuation'
+ Check ((Msg $h 0x8142 254937) -eq $originalClick) 'None preserves original click without attenuation'
  Cmd 1100; Cmd 1208
- Check ((Msg $h 0x8142 240060) -eq $processedClick) 'Undo restores prior click strategy'
+ Check ((Msg $h 0x8142 254937) -eq $processedClick) 'Undo restores prior click strategy'
  Cmd 1101; Cmd 1208
- Check ((Msg $h 0x8142 240060) -eq $originalClick) 'Redo restores None repair preference'
+ Check ((Msg $h 0x8142 254937) -eq $originalClick) 'Redo restores None repair preference'
  Cmd 2546; Cmd 1208
  Cmd 1315; Cmd 1208
- Check ([math]::Abs((Msg $h 0x8142 240060)-$originalClick*[math]::Pow(10,-12/20.0)) -le 2) 'explicit Attenua on a click applies gain rather than reconstruction'
+ Check ([math]::Abs((Msg $h 0x8142 254937)-$originalClick*[math]::Pow(10,-12/20.0)) -le 2) 'explicit Attenua on a click applies gain rather than reconstruction'
  Cmd 1100
  Cmd 2500; ClickFrame 155000; ClickFrame 200000 9
  Check ((Msg $h 0x813f) -eq 2) 'Ctrl+click selects multiple events'
@@ -405,7 +453,7 @@ try {
      if($reopenedHandle -ne [IntPtr]::Zero){break}
    }
    Check ($reopenedHandle -ne [IntPtr]::Zero) 'exported audio reopens in the real GUI'
-   foreach($frame in @(40000,144480,240060)) {
+   foreach($frame in @(40000,144480,254937)) {
      $actual=(Msg $reopenedHandle 0x8143 $frame)/1000000.0
      Check ([math]::Abs($actual-[Rc2Gui]::WavSample($outWav,$frame)) -le .000002) 'reopened media has exported PCM without a second treatment'
    }
@@ -515,3 +563,4 @@ $passed=$true
  if(-not $proc.HasExited){[void][Rc2Gui]::PostMessageW($script:h,0x10,[IntPtr]0,[IntPtr]0); if(-not $proc.WaitForExit(2000)){Stop-Process -Id $proc.Id -Force}}
  Close-BcTestWorkspace $workspace $passed
 }
+

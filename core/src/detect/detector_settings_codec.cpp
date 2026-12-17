@@ -73,6 +73,7 @@ void applyFields(const std::map<std::string, std::string>& values,
     settings.detectBreath = readBool(values, "detectBreath", settings.detectBreath);
     settings.detectClicks = readBool(values, "detectClicks", settings.detectClicks);
     settings.detectClips = readBool(values, "detectClips", settings.detectClips);
+    settings.detectPlosives = readBool(values, "detectPlosives", settings.detectPlosives);
     settings.useBreathModel = readBool(values, "useBreathModel", settings.useBreathModel);
     settings.breathModelThreshold =
         readFloat(values, "breathModelThreshold", settings.breathModelThreshold);
@@ -102,6 +103,7 @@ std::string serializeDetectorSettings(const DetectorSettings& settings) {
     out << "detectBreath=" << (settings.detectBreath ? 1 : 0) << "\n";
     out << "detectClicks=" << (settings.detectClicks ? 1 : 0) << "\n";
     out << "detectClips=" << (settings.detectClips ? 1 : 0) << "\n";
+    out << "detectPlosives=" << (settings.detectPlosives ? 1 : 0) << "\n";
     out << "useBreathModel=" << (settings.useBreathModel ? 1 : 0) << "\n";
     out << "breathModelThreshold=" << settings.breathModelThreshold << "\n";
     out << "usaReteNeurale=" << (settings.usaReteNeurale ? 1 : 0) << "\n";

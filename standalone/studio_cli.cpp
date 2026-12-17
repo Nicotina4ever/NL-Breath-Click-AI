@@ -98,6 +98,7 @@ bc::studio::Settings parseSettings(int argc, char** argv, std::string& outDir,
         else if (arg == "--trace-ai-probabilities") settings.traceAiProbabilities = true;
         else if (arg == "--clicks" && next(value)) settings.detectClicks = value == "1";
         else if (arg == "--clips" && next(value)) settings.detectClips = value == "1";
+        else if (arg == "--plosives" && next(value)) settings.detectPlosives = value == "1";
         else if (arg == "--click-sensitivity" && next(value)) { double d=0; if(parseDouble(value,d)) settings.clickSensitivity=static_cast<float>(d); }
         else if (arg == "--click-threshold" && next(value)) { double d=0; if(parseDouble(value,d)) settings.clickThreshold=static_cast<float>(d); }
         else if (arg == "--out-dir" && next(value)) outDir = value;

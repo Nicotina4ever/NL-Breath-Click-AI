@@ -825,6 +825,17 @@ bool EditorWindow::create(HINSTANCE instance) {
         if(personalProfile_.kind!=DetectionKind::Breath)personalProfile_=PersonalProfile{};
         loadPersonalProfile(detectorSettingsDirectory()+"\\personal_click_profile.ini",clickProfile_,&profileError);
         if(clickProfile_.kind!=DetectionKind::Click)clickProfile_=PersonalProfile{};
+        // Ricarica in autonomia lo stato del profilo personale: se era attivo,
+        // resta attivo alle prossime analisi senza doverlo riattivare a mano.
+        std::string activeError;
+        std::ifstream activeFile(detectorSettingsDirectory() + "\\personal_profile_active.txt");
+        if (activeFile.is_open()) {
+            std::string value; std::getline(activeFile, value);
+            personalProfileActive_ = (value == "breath");
+            clickProfileActive_ = (value == "click");
+        }
+        if (personalProfileActive_ && !personalProfile_.valid) personalProfileActive_ = false;
+        if (clickProfileActive_ && !clickProfile_.valid) clickProfileActive_ = false;
     }
 
     INITCOMMONCONTROLSEX controls = {};
@@ -937,8 +948,10 @@ void EditorWindow::createChildren() {
     previewButton_ = CreateWindowExW(0, L"BUTTON", L"Anteprima",
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 580, 42, 90, 24, window_,
         reinterpret_cast<HMENU>(EditorCommand::kStudioPreview), instance_, nullptr);
-    applyButton_ = CreateWindowExW(0, L"BUTTON", L"Applica...",
-        WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 676, 42, 90, 24, window_,
+    // "Anteprima" aggiorna la timeline con il risultato; il testo del pulsante
+    // viene cambiato in "Aggiorna" quando l'anteprima e' gia' attiva.
+    applyButton_ = CreateWindowExW(0, L"BUTTON", L"Applica ed esporta...",
+        WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 676, 42, 130, 24, window_,
         reinterpret_cast<HMENU>(EditorCommand::kStudioApply), instance_, nullptr);
     for (auto control : {previewButton_, applyButton_})
         SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(uiFont_), TRUE);
@@ -950,8 +963,21 @@ void EditorWindow::createChildren() {
         350,41,218,180,window_,reinterpret_cast<HMENU>(EditorCommand::kDetectorQuick),instance_,nullptr);
     for(auto text:{L"Analisi combinata (voce)",L"Modello vocale",L"Analisi acustica"})
         SendMessageW(detectorQuick_,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(text));
-    for(auto control:{detectBreathQuick_,detectClicksQuick_,detectorQuick_})
+    // Rilevamento clipping (RX 12 De-clip): regioni al full scale, opt-in.
+    detectClipsQuick_=CreateWindowExW(0,L"BUTTON",L"Rileva clipping",WS_CHILD|WS_VISIBLE|BS_AUTOCHECKBOX,
+        578,42,140,24,window_,reinterpret_cast<HMENU>(EditorCommand::kDetectClipsQuick),instance_,nullptr);
+    // Rilevamento plosive (attacchi di consonante p/t/k, b/p): opt-in.
+    detectPlosivesQuick_=CreateWindowExW(0,L"BUTTON",L"Rileva plosive",WS_CHILD|WS_VISIBLE|BS_AUTOCHECKBOX,
+        728,42,150,24,window_,reinterpret_cast<HMENU>(EditorCommand::kDetectPlosivesQuick),instance_,nullptr);
+    for(auto control:{detectBreathQuick_,detectClicksQuick_,detectorQuick_,detectClipsQuick_,detectPlosivesQuick_})
         SendMessageW(control,WM_SETFONT,reinterpret_cast<WPARAM>(uiFont_),TRUE);
+
+    // Pulsante "?" in alto a destra: informazioni sul programma, come nel
+    // pannello REAPER. Il layout lo riposiziona in base alla larghezza.
+    infoButton_ = CreateWindowExW(0, L"BUTTON", L"?",
+        WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 1100, 4, 34, 26, window_,
+        reinterpret_cast<HMENU>(EditorCommand::kHelpAbout), instance_, nullptr);
+    SendMessageW(infoButton_, WM_SETFONT, reinterpret_cast<WPARAM>(uiFont_), TRUE);
 
     gainLabel_ = CreateWindowExW(0, L"STATIC", L"Guadagno generale", WS_CHILD | WS_VISIBLE,
                                  780, 4, 150, 16, window_, nullptr, instance_, nullptr);
@@ -1323,6 +1349,8 @@ void EditorWindow::layoutChildren() {
     MoveWindow(gainLabel_, gainLeft, 4, 200, 16, TRUE);
     MoveWindow(gainValue_, gainLeft + 240, 4, 90, 16, TRUE);
     MoveWindow(gainSlider_, gainLeft, 18, 340, 22, TRUE);
+    // Il "?" resta in alto a destra, sopra lo slider del guadagno.
+    if (infoButton_) MoveWindow(infoButton_, width - 42, 4, 34, 26, TRUE);
 
     const int waveTop = kToolbarHeight;
     const int waveHeight = std::max(40, height - kToolbarHeight - kStatusHeight - kLegendHeight);
@@ -1828,6 +1856,9 @@ void EditorWindow::markDocumentChanged(bool rebuildPeaks) {
     }
     if (rebuildPeaks) regionAudition_ = false;
     hasPreview_ = false;
+    // Il documento e' cambiato: la sovrapposizione dell'anteprima non e' piu'
+    // valida e viene tolta finche' non si rigenera una nuova anteprima.
+    view_.setPreviewAudio(nullptr, 1, 0);
     documentDirty_ = true;
     projectDirty_ = true;
     recoveryPending_ = true;
@@ -1910,10 +1941,12 @@ void EditorWindow::updateCommandState() {
     EnableWindow(openButton_, TRUE);
     EnableWindow(saveButton_, modificabile ? TRUE : FALSE);
     EnableWindow(exportButton_, modificabile ? TRUE : FALSE);
-    const bool anyDetector=detectorSettings_.detectBreath || detectorSettings_.detectClicks;
+    const bool anyDetector=detectorSettings_.detectBreath || detectorSettings_.detectClicks || detectorSettings_.detectClips || detectorSettings_.detectPlosives;
     EnableWindow(analyzeButton_, modificabile && anyDetector ? TRUE : FALSE);
     SendMessageW(detectBreathQuick_,BM_SETCHECK,detectorSettings_.detectBreath?BST_CHECKED:BST_UNCHECKED,0);
     SendMessageW(detectClicksQuick_,BM_SETCHECK,detectorSettings_.detectClicks?BST_CHECKED:BST_UNCHECKED,0);
+    SendMessageW(detectClipsQuick_,BM_SETCHECK,detectorSettings_.detectClips?BST_CHECKED:BST_UNCHECKED,0);
+    SendMessageW(detectPlosivesQuick_,BM_SETCHECK,detectorSettings_.detectPlosives?BST_CHECKED:BST_UNCHECKED,0);
     SendMessageW(detectorQuick_,CB_SETCURSEL,studioDetector_=="fusion"?0:studioDetector_=="ai"?1:2,0);
     EnableWindow(detectorQuick_,studioMode_ && detectorSettings_.detectBreath);
     EnableWindow(settingsButton_, TRUE);
@@ -1921,6 +1954,11 @@ void EditorWindow::updateCommandState() {
     EnableWindow(stopButton_, modificabile ? TRUE : FALSE);
     EnableWindow(previewButton_, modificabile ? TRUE : FALSE);
     EnableWindow(applyButton_, modificabile ? TRUE : FALSE);
+    // Quando l'anteprima e' attiva il pulsante diventa "Aggiorna": ricalcola la
+    // timeline se le regioni sono cambiate dopo l'ultima anteprima.
+    if (previewButton_) {
+        SetWindowTextW(previewButton_, hasPreview_ ? L"Aggiorna" : L"Anteprima");
+    }
 
     auto abilita = [this](int id, bool stato) {
         EnableMenuItem(mainMenu_, static_cast<UINT>(id),
@@ -1986,11 +2024,15 @@ void EditorWindow::onCommand(int commandId) {
     // I comandi che la vista manda come WM_COMMAND hanno gia' il loro id.
     switch (commandId) {
         case EditorCommand::kDetectBreathsQuick:
-        case EditorCommand::kDetectClicksQuick: {
+        case EditorCommand::kDetectClicksQuick:
+        case EditorCommand::kDetectClipsQuick:
+        case EditorCommand::kDetectPlosivesQuick: {
             if(commandId==EditorCommand::kDetectBreathsQuick)detectorSettings_.detectBreath=!detectorSettings_.detectBreath;
-            else detectorSettings_.detectClicks=!detectorSettings_.detectClicks;
+            else if(commandId==EditorCommand::kDetectClicksQuick)detectorSettings_.detectClicks=!detectorSettings_.detectClicks;
+            else if(commandId==EditorCommand::kDetectClipsQuick)detectorSettings_.detectClips=!detectorSettings_.detectClips;
+            else detectorSettings_.detectPlosives=!detectorSettings_.detectPlosives;
             std::string error;
-            if(detectorSettings_.detectBreath || detectorSettings_.detectClicks)saveDetectorSettings(detectorSettings_,&error);
+            if(detectorSettings_.detectBreath || detectorSettings_.detectClicks || detectorSettings_.detectClips || detectorSettings_.detectPlosives)saveDetectorSettings(detectorSettings_,&error);
             markDocumentChanged(false);updateCommandState();
             setStatusMessage(error.empty()?"Rilevatori aggiornati; premi Analizza per aggiornare le proposte":error);
             break;
@@ -3240,6 +3282,11 @@ void EditorWindow::commandPreview() {
     hasPreview_ = true;
     engineApplied_ = preview_.appliedEvents; engineRejected_ = preview_.rejectedEvents;
     engineDeclined_ = preview_.declinedEvents;
+    // La forma d'onda mostra subito il risultato modificato sopra l'originale:
+    // e' il segnale che si verra' esportato, con la timeline compattata dai
+    // tagli. L'utente lo vede senza dover aprire un file.
+    view_.setPreviewAudio(&preview_.audio.samples, preview_.audio.channels,
+                          preview_.audio.frameCount());
     refreshRegionPanel(true);
     player_.stop();
     char message[256] = {};
@@ -3250,6 +3297,7 @@ void EditorWindow::commandPreview() {
              preview_.appliedEvents,preview_.declinedEvents);
     setStatusMessage(message);
     updateStatusBar();
+    updateCommandState();
 }
 
 void EditorWindow::commandExportPlan() {
@@ -3348,6 +3396,7 @@ void EditorWindow::commandApplyPreview() {
         return;
     }
     setStatusMessage("piano applicato ed esportato in " + path);
+    updateCommandState();
 }
 
 void EditorWindow::commandDetectionSettings() {
@@ -3946,6 +3995,14 @@ void EditorWindow::commandRegionDecision(bool confirm) {
         region.enabled = confirm;
         region.approved = confirm;
         region.decisionSource = "user";
+        // Automazione: rimuovere un evento rilevato significa che non era un
+        // respiro/click vero -> falso positivo automatico (etichetta di training).
+        // Un'eventuale label esplicita precedente non viene sovrascritta.
+        if (!confirm && region.fromDetection && region.learningLabel.empty()) {
+            region.learningLabel = region.kind == DetectionKind::Click
+                                       ? "click_false_positive" : "false_positive";
+            region.trainingEligible = true;
+        }
         document_.updateRegion(index, region);
         document_.recordCorrection(region.kind, region.startSample, region.endSample,
                                    confirm, confirm ? "inclusione utente" : "esclusione utente");
@@ -3956,7 +4013,7 @@ void EditorWindow::commandRegionDecision(bool confirm) {
     view_.refreshDocument(false);
     char message[96] = {};
     std::snprintf(message, sizeof(message), "%d eventi %s",
-                  changed, confirm ? "inclusi" : "esclusi (restano nel progetto)");
+                  changed, confirm ? "inclusi" : "esclusi (falsi positivi automatici)");
     setStatusMessage(message);
     markDocumentChanged(false);
 }
@@ -4167,23 +4224,32 @@ void EditorWindow::commandTrainPersonalProfile(DetectionKind kind) {
         return;
     }
     selectedProfile = trained;
-    selectedActive = false;
+    // Automazione: il profilo appena creato si attiva subito e viene persistito,
+    // cosi' ogni analisi successiva lo ricarica da sola senza passi manuali
+    // (stessa logica del profilo in REAPER).
+    selectedActive = true;
+    {
+        const std::string value = kind == DetectionKind::Click ? "click" : "breath";
+        writeTextAtomic(detectorSettingsDirectory() + "\\personal_profile_active.txt", value, &error);
+    }
     wchar_t message[768] = {};
     swprintf(message, 768,
-             L"Profilo personale creato e validato.\n\n"
+             L"Profilo personale creato, validato e attivato.\n\n"
              L"Positivi: %d, negativi: %d, esempi di validazione: %d\n"
              L"Accuratezza bilanciata sul file separato: %.2f (proposte generali %.2f)\n\n"
              L"Mancati: %d (generale %d), falsi positivi: %d (generale %d).\n"
              L"Il calibratore filtra le proposte; gli eventi mancati restano da aggiungere.\n\n"
-             L"Il profilo NON modifica i pesi Respiro-en. Attivalo dal menu "
-             L"Apprendimento per applicarlo alle prossime analisi.",
+             L"Il profilo NON modifica i pesi Respiro-en. E' gia' attivo: verra' ricaricato\n"
+             L"automaticamente alle prossime analisi. Puoi disattivarlo dal menu Apprendimento.",
              trained.positives, trained.negatives, trained.validationExamples,
              trained.validationBalancedAccuracy, trained.baselineBalancedAccuracy,
              trained.validationMisses, trained.baselineMisses,
              trained.validationFalsePositives, trained.baselineFalsePositives);
     MessageBoxW(window_, message, kind==DetectionKind::Click?L"Profilo click creato":L"Profilo respiri creato",
                 MB_OK | MB_ICONINFORMATION);
-    setStatusMessage("profilo personale creato; attivalo dal menu Apprendimento");
+    setStatusMessage("profilo personale creato e attivato; ricaricato automaticamente");
+    updateCommandState();
+    updateStatusBar();
 }
 
 void EditorWindow::commandActivatePersonalProfile(bool activate, DetectionKind kind) {
@@ -4199,6 +4265,14 @@ void EditorWindow::commandActivatePersonalProfile(bool activate, DetectionKind k
         }
     }
     selectedActive = activate && selectedProfile.valid;
+    // Persiste lo stato del profilo per ricaricarlo automaticamente alle
+    // prossime aperture (stessa logica del profilo in REAPER).
+    {
+        std::string error;
+        const std::string value = selectedActive
+            ? (kind == DetectionKind::Click ? "click" : "breath") : "off";
+        writeTextAtomic(detectorSettingsDirectory() + "\\personal_profile_active.txt", value, &error);
+    }
     setStatusMessage(selectedActive ? "profilo personale attivo"
                                             : "profilo generale attivo");
     updateCommandState();
@@ -4242,13 +4316,16 @@ void EditorWindow::commandRegionAddAtSelection() {
     regione.startSample = view_.selectionStart();
     regione.endSample = view_.selectionEnd();
     regione.reductionDb = editSettings_.breathReductionDb;
-    regione.fromDetection = false;   // aggiunta manuale, non label di training
+    regione.fromDetection = false;   // aggiunta manuale
     regione.approved = true;          // inclusa subito nel piano
     regione.enabled = true;
     regione.decisionSource = "user";
-    regione.trainingEligible = false;
     regione.editMode = defaultEditMode_;
     regione.fadeMs = editFadeMs_;
+    // Automazione: aggiungere un evento a mano significa che il rilevatore se
+    // lo era perso -> "respiro mancato" automatico (etichetta di training).
+    regione.learningLabel = "missed_breath";
+    regione.trainingEligible = true;
 
     const int indice = document_.addRegion(regione);
     if (indice < 0) return;
@@ -4256,7 +4333,7 @@ void EditorWindow::commandRegionAddAtSelection() {
     view_.setSelectedRegion(indice);
     view_.refreshDocument(false);
     markDocumentChanged(false);
-    setStatusMessage("regione aggiunta sulla selezione");
+    setStatusMessage("respiro mancato aggiunto sulla selezione");
 }
 
 // ===========================================================================

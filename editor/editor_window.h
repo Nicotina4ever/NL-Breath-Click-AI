@@ -266,6 +266,8 @@ private:
     HWND stopButton_ = nullptr;
     HWND previewButton_ = nullptr;
     HWND applyButton_ = nullptr;
+    // Pulsante "?" in alto a destra: informazioni, come nel pannello REAPER.
+    HWND infoButton_ = nullptr;
     HWND gainLabel_ = nullptr;
     HWND gainSlider_ = nullptr;
     HWND gainValue_ = nullptr;
@@ -311,6 +313,8 @@ private:
     // Pannello contestuale dell'evento selezionato.
     HWND regionPanel_ = nullptr;
     HWND detectBreathQuick_ = nullptr, detectClicksQuick_ = nullptr, detectorQuick_ = nullptr;
+    HWND detectClipsQuick_ = nullptr;
+    HWND detectPlosivesQuick_ = nullptr;
     HWND regionTitle_ = nullptr;
     HWND regionCounters_ = nullptr;
     HWND regionState_ = nullptr;

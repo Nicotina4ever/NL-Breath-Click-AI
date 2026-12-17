@@ -66,6 +66,8 @@ try {
         $planArgs=@('plan',$segment,'--out',$plan,'--detector',[string]$job.detector,'--reduction-db',[string]$job.reduction_db,'--fade-ms',[string]$job.fade_ms)
         if($null -ne $job.detect_breath) { $planArgs+=@('--breaths',$(if($job.detect_breath){'1'}else{'0'})) }
         if($null -ne $job.detect_clicks) { $planArgs+=@('--clicks',$(if($job.detect_clicks){'1'}else{'0'})) }
+        if($job.detect_clips) { $planArgs+=@('--clips','1') }
+        if($job.detect_plosives) { $planArgs+=@('--plosives','1') }
         if($null -ne $job.click_sensitivity) { $planArgs+=@('--click-sensitivity',[string]$job.click_sensitivity) }
         Run-Engine -Arguments $planArgs
         if($job.profile) {

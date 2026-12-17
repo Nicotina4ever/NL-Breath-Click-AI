@@ -174,6 +174,8 @@ void WaveformView::setDocument(AudioDocument* document) {
     document_ = document;
     selectedRegion_ = -1;
     hoveredRegion_ = -1;
+    previewSamples_ = nullptr;
+    previewFrameCount_ = 0;
     clearSelection();
     playheadFrame_ = 0;
     refreshDocument(true);
@@ -206,6 +208,20 @@ void WaveformView::refreshGainCurve() {
     } else {
         gainCurve_.clear();
     }
+}
+
+void WaveformView::setPreviewAudio(const std::vector<float>* samples, int channels,
+                                   int64_t frameCount) {
+    if (samples == nullptr || frameCount <= 0 || channels <= 0) {
+        previewSamples_ = nullptr;
+        previewChannels_ = 1;
+        previewFrameCount_ = 0;
+    } else {
+        previewSamples_ = samples;
+        previewChannels_ = channels;
+        previewFrameCount_ = frameCount;
+    }
+    invalidate();
 }
 
 void WaveformView::invalidate() {
@@ -574,6 +590,81 @@ void WaveformView::drawWaveform(HDC dc, const RECT& area) {
 
     SelectObject(dc, oldPen);
     DeleteObject(wavePen);
+
+    // Sopra l'originale si disegna l'anteprima gia' modificata: e' il segnale
+    // che si verra' esportato, con la timeline compattata dai tagli. Cosi'
+    // l'utente vede subito il risultato senza dover aprire un file.
+    if (previewSamples_ && previewFrameCount_ > 0) {
+        drawPreviewWaveform(dc, area);
+    }
+}
+
+void WaveformView::drawPreviewWaveform(HDC dc, const RECT& area) {
+    const int channels = std::max(1, previewChannels_);
+    const int lanes = std::min(channels, 2);
+    const int laneHeight = std::max(1, static_cast<int>(area.bottom - area.top) / lanes);
+    const bool drawSamples = framesPerPixel_ <= 3.0;
+
+    HPEN pen = CreatePen(PS_SOLID, 1, EditorColors::kPreview);
+    HPEN oldPen = static_cast<HPEN>(SelectObject(dc, pen));
+
+    for (int lane = 0; lane < lanes; ++lane) {
+        const int channel = lanes == 1 ? 0 : lane;
+        const int laneTop = area.top + lane * laneHeight;
+        const int laneCenter = laneTop + laneHeight / 2;
+        const int halfHeight = std::max(1, laneHeight / 2 - 4);
+
+        if (drawSamples) {
+            const int64_t firstSample = std::max<int64_t>(0, firstFrame_);
+            const int64_t lastSample = std::min<int64_t>(previewFrameCount_,
+                                                         firstFrame_ + visibleFrameCount() + 2);
+            bool started = false;
+            for (int64_t frame = firstSample; frame < lastSample; ++frame) {
+                const int x = xAtFrame(frame);
+                if (x < area.left - 1 || x > area.right + 1) continue;
+                const size_t index = static_cast<size_t>(frame * channels + channel);
+                if (index >= previewSamples_->size()) break;
+                const float value = (*previewSamples_)[index];
+                const float clamped = std::max(-1.0f, std::min(1.0f,
+                    value * static_cast<float>(verticalZoom_)));
+                const int y = laneCenter - static_cast<int>(std::lround(clamped * halfHeight));
+                if (!started) { MoveToEx(dc, x, y, nullptr); started = true; }
+                else { LineTo(dc, x, y); }
+            }
+        } else {
+            // Zoom ampio: min/max per pixel, calcolato direttamente sul buffer
+            // (l'anteprima non ha una cache di picchi dedicata).
+            for (int x = area.left; x < area.right; ++x) {
+                const int64_t startFrame = frameAtX(x);
+                const int64_t endFrame = startFrame + static_cast<int64_t>(framesPerPixel_);
+                if (endFrame < 0 || startFrame > previewFrameCount_) continue;
+                float minimum = 0.0f, maximum = 0.0f;
+                bool first = true;
+                for (int64_t frame = std::max<int64_t>(0, startFrame);
+                     frame < std::min<int64_t>(previewFrameCount_, endFrame); ++frame) {
+                    const size_t index = static_cast<size_t>(frame * channels + channel);
+                    if (index >= previewSamples_->size()) break;
+                    const float v = (*previewSamples_)[index];
+                    if (first) { minimum = maximum = v; first = false; }
+                    else { minimum = std::min(minimum, v); maximum = std::max(maximum, v); }
+                }
+                if (first) continue;
+                const float lowClamped = std::max(-1.0f, std::min(1.0f,
+                    minimum * static_cast<float>(verticalZoom_)));
+                const float highClamped = std::max(-1.0f, std::min(1.0f,
+                    maximum * static_cast<float>(verticalZoom_)));
+                int y1 = laneCenter - static_cast<int>(std::lround(highClamped * halfHeight));
+                int y2 = laneCenter - static_cast<int>(std::lround(lowClamped * halfHeight));
+                if (y1 > y2) std::swap(y1, y2);
+                if (y1 == y2) --y1;
+                MoveToEx(dc, x, y1, nullptr);
+                LineTo(dc, x, y2 + 1);
+            }
+        }
+    }
+
+    SelectObject(dc, oldPen);
+    DeleteObject(pen);
 }
 
 void WaveformView::drawGainCurve(HDC dc, const RECT& area) {
@@ -648,6 +739,9 @@ void WaveformView::drawRegions(HDC dc, const RECT& area, bool backgroundOnly) {
         }
         if (region.kind==DetectionKind::Click && region.classification=="clipping") {
             fillColor=theme::kClippingSoft;edgeColor=theme::kClipping;
+        }
+        if (region.kind==DetectionKind::Click && region.classification=="plosive") {
+            fillColor=theme::kPlosiveSoft;edgeColor=theme::kPlosive;
         }
         if (region.manualOperation) {
             fillColor = theme::kManualSoft; edgeColor = theme::kManual;
@@ -1102,6 +1196,14 @@ LRESULT WaveformView::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) 
             const auto frame = static_cast<int64_t>(wParam);
             return frame >= 0 && frame < static_cast<int64_t>(gainCurve_.size())
                 ? static_cast<LRESULT>(std::llround(gainCurve_[static_cast<size_t>(frame)] * 1000000.)) : -1;
+        }
+        case WM_APP + 105: {
+            // Diagnosi test: imposta la selezione temporale in modo deterministico
+            // (wParam = frame iniziale, lParam = frame finale). Evita che il test
+            // dipenda dal mapping pixel<->frame durante il drag, che in ambiente
+            // automatizzato puo' variare con il timing del ridisegno.
+            setSelection(static_cast<int64_t>(wParam), static_cast<int64_t>(lParam));
+            return 0;
         }
 
         case WM_PAINT: {

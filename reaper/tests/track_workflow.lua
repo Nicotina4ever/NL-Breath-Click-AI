@@ -32,12 +32,12 @@ local function run()
     reaper.SetMediaItemSelected(one,true)
     reaper.Main_SaveProjectEx(0,root..'/Track review.rpp',8)
     local errors={};reaper.ShowMessageBox=function(s) errors[#errors+1]=tostring(s);return 0 end
-    local UI=dofile(here..'/../NL_Breath_Click_Studio_RC3.lua');X=UI.bridge
+    local UI=dofile(here..'/../NL_Breath_Click_Studio.lua');X=UI.bridge
     -- Start exactly as a user: no preparatory bridge analysis or synthetic state.
     UI.draw();UI.action('Analizza');wait();UI.draw()
     local st=X.state(one);local breaths,clicks=0,0
     for _,e in ipairs(st.plan.events) do if e.kind==1 then clicks=clicks+1 else breaths=breaths+1 end end
-    test(breaths>0 and clicks>0,'Fresh RC3 action detects breaths and clicks on a single real-voice item')
+    test(breaths>0 and clicks>0,'Fresh panel action detects breaths and clicks on a single real-voice item')
     test(X.status:find('respiri',1,true)~=nil,'Analysis reports explicit category counts')
     UI.filter=1;UI.order_events=nil;UI.draw();UI.action('Tutte')
     test(next(UI.selected)~=nil,'Fresh single-item panel lists selectable breaths')

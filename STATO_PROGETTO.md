@@ -1,11 +1,306 @@
-# Stato corrente — NL Breath Click Studio 1.0.4
+# Stato corrente — NL Breath Click Studio 1.0.7
 
-Release **1.0.4** (branch `codex/breath-mouth-rc3`). Versione nel binario,
-action REAPER, pannello e manifest: 1.0.4. Novita': gli interventi di
-timeline sovrapposti vengono uniti e rimossi una sola volta invece di far
-fallire l'intera anteprima ("due interventi di timeline si sovrappongono"
-rimosso). Release pubblicata su GitHub (Nicotina4ever/NL-Breath-Click-AI),
-tag v1.0.4; branch `main` e `codex/breath-mouth-rc3` aggiornate.
+## Integrazione dai core iZotope e unificazione branch — 17/12/2026
+
+Dopo l'analisi dei core DSP (iZRX12Core/iZNectar4Core): il nostro motore è
+già allineato (decisione registrata sopra). Unico gap concreto trovato:
+le classificazioni `plosive` e `clipping` non avevano etichette dedicate
+nella UI. Fatto:
+
+- **Standalone** (`editor_region_panel.cpp`): titolo "Plosiva - da verificare/
+  selezionata"; `waveform_view.cpp` + `theme.h`: colore dedicato alle plosive
+  (giallo `kPlosive`/`kPlosiveSoft`), il clipping già aveva il suo arancio.
+- **Pannello REAPER** (`BreathClickStudio.lua`): etichette `Clipping` e
+  `Plosiva` nella lista eventi (prima cadevano su "Click").
+- **README.md/README.en.md**: rimossi i riferimenti RC2 ("Cosa puoi fare nella
+  RC2", "release candidate"); ora descrivono la 1.0.7 stabile con click/clipping/
+  plosive e riparazione protetta.
+- **Verifiche**: build Release OK, CTest Release **43/43** (il test GUI
+  `bc_studio_rc2_gui` è flaky sotto carico di build: fallito una volta,
+  passato al rerun).
+- **Unificazione branch**: `main` (default su GitHub) era fermo allo stato
+  RC3 (2 commit di index.xml); il branch `codex/breath-mouth-rc3` (nome
+  storico, contiene tutta la 1.0.7) è stato unito in `main` così il repository
+  pubblico mostra lo stato reale. `index.xml` identico su entrambi i branch
+  (blob 2dc1faf), merge pulito.
+
+## Rilascio 1.0.7 — pulsante "?" standalone e allineamento UX — 17/12/2026
+
+Richiesta utente: finalizzare con restyling professionale, rieseguire i test e
+pubblicare una versione stabile scaricabile via ReaScript. Fatto:
+
+- **Pulsante "?" in alto a destra** nella toolbar della standalone
+  (`editor_window.cpp`/`.h`, comando `kHelpAbout`): apre le informazioni sul
+  programma, come nel pannello REAPER. Le info non sono piu' nascoste solo nel
+  menu. Posizionato in `layoutChildren` a `width - 42`.
+- **Versione 1.0.6 -> 1.0.7** aggiornata in tutte le fonti: `CMakeLists.txt`,
+  `scripts/distribution.py`, `scripts/package_studio.ps1`,
+  `scripts/package_reaper.py`, `reaper/BreathClickStudio.lua` (identity +
+  adapter), `reaper/NL_Breath_Click_Studio.lua`, `reaper/tests/test_lua.py`,
+  `README.md`/`README.en.md`, `packaging/*`, nuova `docs/RELEASE_1.0.7.md`.
+- **Verifiche**: CTest Release **43/43** (inclusi `bc_studio_real_mouse`,
+  `bc_studio_rc2_gui`, `bc_studio_workflow`, `bc_studio_gui_interaction`,
+  `bc_reaper_lua` con asserzione di versione 1.0.7). Build `bc_studio` OK.
+- **Bug di packaging corretto**: il pannello `BreathClickStudio.lua` fa
+  `dofile` di `bc_track_review.lua` ma il file non era in `REAPER_FILES` né nella
+  lista di `package_studio.ps1`: il download ReaPack falliva con "No such file".
+  Aggiunto a entrambe le liste (commit `702eed0`).
+- **Pubblicazione completata**: release GitHub `v1.0.7` pubblicata via API con i
+  quattro asset (standalone ZIP, REAPER ZIP, `runtime-release.json`,
+  `SHA256SUMS.txt`); `index.xml` rigenerato dal commit `702eed0` e pushato sia
+  sul branch sia su `main` (quello che ReaPack legge). `verify_distributions`
+  **passed** su cartelle pulite.
+- **Verifica end-to-end ReaPack**: `reapack_install.lua` **PASSED** — registry
+  ReaPack reale, script scaricati dal repository, backend first-use verificato
+  su HTTPS senza standalone, `source_commit=702eed0`. La versione 1.0.7 e'
+  quindi scaricabile via ReaScript dal repository.
+
+## Analisi REA dei VST3 di riferimento (dareverse) — 17/12/2026
+
+Analisi con REA/Ghidra dei 5 plugin in `dareverse` (Nectar 4 Breath Control,
+RX 12 Breath Control / De-click / De-clip / Mouth De-click). Risultato:
+
+- Tutti e 5 sono **shell VST3 x86_64 non symbols** (`PluginHooksVST3.dll`,
+  export solo `GetPluginFactory` + `PluginHookCallback`): wrapper di host
+  (iZotope PluginHook su SDK Steinberg VST3) che caricano a runtime un
+  modulo DSP esterno ("PluginCore") non presente in questi file.
+- Verificato su Nectar 4: `GetPluginFactory` (0x18001c560) → factory
+  Steinberg `CPluginFactory`, classe AudioEffect; `createInstance`
+  (FUN_180021250) → costruttore plugin (FUN_18001f960) con vftable
+  `VST3Plugin`. Nessun loop DSP/process() nel file: le stringhe
+  `PluginHook::getPluginState/setPluginState`, `dvaaudiofilterhost`,
+  "One of the files this plug-in needs cannot be found" confermano che
+  l'algoritmo sta nel core esterno. RX 12 identico per struttura
+  (stessi export, stesso DLL name, 2115584 byte ciascuno).
+- **Re-analisi 17/12 (verifica utente: nessun modulo core nelle cartelle
+  di installazione)**: la conclusione è confermata con prova diretta.
+  - Nessun overlay PE in nessun file; la sezione `IPPCODE` (~100-180 KB)
+    è decompilata e contiene **primitivi Intel IPP** (cpuid, cache/TLB,
+    memcpy allineato con loop 0x40000/0x800), non l'algoritmo del plugin.
+  - Import di tutti e 5: solo KERNEL32/USER32/ADVAPI32/SHELL32/ole32/
+    imagehlp/SHLWAPI/VERSION (231-240 funzioni, 0 delay-load) — nessuna
+    libreria DSP, nessun FFT, nessun audio API.
+  - La prova definitiva è la **risorsa PE `IZCORE/PATH`**: payload
+    `iZRX12Core.dll` (RX 12 ×4) e `iZNectar4Core.dll` (Nectar 4). Il
+    loader PluginHook cerca questa DLL a runtime; non è dentro il .vst3.
+  - Stringhe di supporto: `CorePath`, `IZCORE`, `PluginCoreCallback`,
+    `moduleWithLoadedCore`, `iZotope Ozone Log: ... plugincore load
+    failure`, "One of the files this plug-in needs cannot be found".
+- **Aggiornamento 17/12 (core TROVATI dall'utente)**: i core DSP esistono
+  nell'installazione e sono stati analizzati (sola lettura, non modificati):
+  - `J:\Program Files\iZotope\RX 12 Audio Editor\Cores\iZRX12Core.dll`
+    (955.884.032 byte, sha256 70a94c52…0918b)
+  - `J:\Program Files\iZotope\Nectar 4 Advanced\Nectar Pro\Cores\iZNectar4Core.dll`
+    (237.322.240 byte, sha256 98ce633d…ad9f308)
+  - Import: solo DLL di sistema (KERNEL32/USER32/GDI32/OPENGL32/WINHTTP/
+    bcrypt/CRYPT32/MFPlat/MFReadWrite/SETUPAPI…); il DSP è auto-contenuto,
+    nessuna libreria audio esterna. I modelli ONNX sono **embedded nel DLL**
+    (nessun file .onnx separato nell'installazione).
+- **Architettura DSP RX 12 (da stringhe/RTTI del core)**:
+  - **Breath Control** = `DeBreath` (DSP) + `BreathControlDSPSet` +
+    `BreathControlMeter` + `BreathControlView`. Rilevamento **neurale**:
+    modello `models/offline_debreath_exp030_ep29.onnx` (BRNN/mask, pesi
+    `mask.mask.N.1.bias`, `band_split_module.layers`). Parametri:
+    Sensitivity, Threshold (Absolute/Relative, dB), Attack/Release,
+    Smoothing, Amount, "Attenuation of detected breaths", "Breaths Only",
+    BreathGain/BreathLevel, Breath Reduction Readout.
+  - **De-click** = `Declicker` + `DeclickerMB` (Restoration) + `ClickDetector`
+    + `ClickInterpDFT`/`ClickInterpolator` (riparazione DFT) + `Clickometer`.
+    Parametri: Sensitivity, Bias, Residual, Widening (ms), Quality, Algorithm,
+    "Click Margin", "Click Learn" (cattura l'ambience), "Click mouthness".
+  - **De-plosive** = `Deplosive`/`DePlosive` (Shared) + `DeplosiveContext`.
+  - **Mouth De-click** = `MouthDeclick`/`DeMouth` (Shared) + `MouthDeclickContext`.
+  - **De-clip** = `Declipper`/`DeclipperCanopy` + `DeclipperHistogram` +
+    `Clipping Detection Threshold`/`Clipping Threshold`.
+  - **Denoiser** = `DenoiserSpectral` + `IterDFT` (DFT iterativa) + `LSAR` +
+    `Psychoacoust` + `LimEnvelopePsycho`; "Amount of smoothing to reduce
+    musical noise artifacts".
+  - Liste parametri per modulo: `DSP/<Module>/AutomatableParamList.csv`.
+- **Architettura DSP Nectar 4**: `BreathControl` (NectarElements::DSP) +
+  `DeBreath` + `BreathControlView` (NectarShared). Rilevamento **spettrale
+  classico** (non neurale): `FFTImpl`/`FFTPool`/`ProcessingFFTPool` (Intel IPP
+  `UFFTState_Float/Double`), `Enveloper`, `ThresholdSlider`/`ThresholdHandleType`,
+  `AutoAttackReleaseComputer`. Parametri: Attack/Release/Threshold,
+  "Attenuation of detected breaths", Absolute/Relative Threshold, Band Threshold.
+  Ha anche classificatori neurali (TFLite) per Drum/Genre/Instrument/Vocal.
+- **Conclusione**: la chain DSP è ora recuperabile dai core. RX Breath Control
+  usa un modello neurale ONNX (BRNN) per il rilevamento respiri; Nectar usa un
+  rilevatore spettrale a soglia con FFT/IPPP + envelope follower.
+- **Confronto con il nostro motore** (già presente in `core/`):
+  - Fiati: noi abbiamo regressione logistica 14 feature (`breath_model.h`) +
+    rete 14→16→1 (`breath_model_net.h`) + `BreathDetector` DSP (flatness,
+    armonicita, centroide, VAD) + `respiro_onnx` (ONNX runtime). Copre sia
+    l'approccio spettrale (Nectar) sia una forma neurale (RX), ma i nostri
+    pesi sono addestrati su ~700-5000 eventi, non su BRNN grandi.
+  - Click: noi usiamo errore di predizione 2° ordine (`click_detector.h`) +
+    `click_repair` (riparazione sample-exact) + `detectMouthClicks` +
+    `detectPlosives`. RX usa predittore + interpolazione DFT; la nostra
+    riparazione è già un'idea affine (predizione/residual).
+  - **Decisione**: il nostro motore è già allineato alle tecniche iZotope.
+    Nessun cambio di algoritmo da decompilazione; eventuali affinamenti
+    restano guidati da misure (`valuta.py`). I core sono dati proprietari
+    iZotope: non li copiamo né li distribuiamo.
+
+## Anteprima in tempo reale sulla timeline (standalone) — 17/12/2026
+
+Richiesta utente ripetuta: vedere il file modificato sulla timeline senza dover
+esportare. Fatto:
+
+- **Nuova sovrapposizione anteprima** (`waveform_view`): `setPreviewAudio()`
+  disegna sopra la forma d'onda originale il segnale gia' modificato
+  (colore `kPreview` verde), con la timeline compattata dai tagli. Il pulsante
+  **Anteprima** ora aggiorna la timeline; dopo l'anteprima il pulsante diventa
+  **Aggiorna** per ricalcolare se le regioni cambiano.
+- **Applica ed esporta** (`editor_project.cpp`): dopo l'esportazione la timeline
+  mostra il file modificato, cosi' l'utente vede subito il risultato applicato.
+- **Pulsante** rinominato in "Applica ed esporta..." (piu' largo) per chiarezza.
+- **Verifica**: CTest Release 43/43, `rc2_workflow_test.ps1` PASS,
+  `intervention_test.ps1` 35 OK / 0 falliti. `build/bin/Release` risincronizzato.
+
+## Riordino cartelle e rimozione dei nomi RC3 — 17/12/2026
+
+Richiesta utente: togliere vecchie versioni e file confondenti. Fatto:
+
+- **Rinomini** (git mv, riferimenti aggiornati): `reaper/NL_Breath_Click_Studio_RC3.lua`
+  -> `NL_Breath_Click_Studio.lua` (launcher REAPER, @version 1.0.6);
+  `editor/Prova_RC3.cmd` -> `Prova.cmd`; `editor/Ascolta_RC3.cmd` -> `Ascolta.cmd`;
+  `reaper/Prova_RC3.cmd` -> `Prova.cmd`. I due test Lua che caricavano il
+  launcher ora puntano al nuovo nome.
+- **Percorsi build senza `rc3`**: i launcher usano `build/studio_profile` e
+  `build/listening_feedback`; `preview_bootstrap.lua`/`start_preview.ps1`
+  non hanno piu' etichette RC3 (progetto `Breath and Mouth preview.rpp`,
+  finestra "NL Breath Click Studio - prova").
+- **Archivio**: note RELEASE 1.0.0-rc.2 .. 1.0.5 spostate in
+  `da eliminare/riordino_2026-12-17/` con righe in INVENTARIO.tsv.
+  Rimossa la cartella vuota `da_eliminare` alla radice del workspace.
+- **build/ ripulito**: rimossi i residui di una vecchia configurazione CMake
+  in-source (sln, vcxproj, CMakeCache, CMakeFiles, Testing, x64, lib, Release,
+  kissfft.dir, cli/core/editor/generated/standalone/tests/third_party) e lo
+  scratch GUI (`gui_driver.py`, `verify_1.0.1.json`, `capture_window.ps1`).
+  Restano solo: `studio_build` (build attiva), `bin/Release` (binari correnti
+  sincronizzati), `reaper_sandbox` (portable + un solo run `gui_collaudo`),
+  `test_work/managed` (slot nominativi), `collaudo_shots`, `collaudo_fixture.wav`,
+  `gui_collaudo.py`, `gui_preview_check.py`. Da 8 run sandbox e 8 slot diagnostici
+  rc2 restano 1 run e 7 slot.
+- **Motore allineato**: `build/bin/Release` era indietro rispetto a
+  `studio_build` (motore pre-plosive); risincronizzato, quindi i test REAPER
+  usano davvero l'engine 1.0.6.
+- Verifiche dopo il riordino: CTest Release **43/43** (i due test GUI flaky sono
+  passati al rerun), harness GUI REAPER **16/16 PASS**, `rc2_workflow_test.ps1`
+  PASS. Commit `cd64253`.
+
+**Prossima azione:** nessuna pulizia ulteriore richiesta; il workspace ha un solo
+percorso di build e un solo set di launcher. Restano da valutare solo i plugin
+di riferimento in `dareverse` (non toccati).
+
+Release **1.0.6** (branch `codex/breath-mouth-rc3`). Versione nel binario,
+action REAPER, pannello e manifest: 1.0.6. Novita': flusso base REAPER piu'
+pulito (niente trattamenti ridondanti nella modalita' base), collaudo GUI reale
+di standalone e pannello REAPER con mouse/tastiera nativi.
+
+## Collaudo GUI come utente reale — 16/12/2026
+
+Pilotate davvero le due GUI con un bridge (`build/gui_driver.py`: pywinauto +
+pyautogui + mss) e con l'harness nativo REAPER, come un operatore:
+
+- **Standalone** (`bc_studio.exe` su copia wav): finestra pulita, toolbar
+  (Importa/Analizza/Seleziona/Riproduci/Stop/Anteprima/Applica/Rileva respiri/
+  click/clipping/Profilo/?), analisi reale "12 respiri, 0 click, 0 clipping",
+  selezione evento sulla waveform, menu contestuale completo (Tipo/Seleziona/
+  Modalita'/Tutti/Ripara/Regola/Bordi/Escludi-Includi/Aggiungi), Applica apre il
+  salvataggio. `intervention_test` **35/35** (Taglia/Dimezza/Silenzia/Attenua
+  applicano e il pannello mostra "Intervento: X").
+- **REAPER** (harness nativo `ui_harness.lua`, mouse/tastiera reali): **16/16
+  check PASS** in modalita' avanzata — drag bordo, Silenzia, Ctrl+Z, Escludi ->
+  falso positivo (automazione), Spazio play/stop, Dimezza, Mantieni sync, A/B,
+  Analizza tracce. Screenshot reali della finestra del pannello.
+
+## Flusso base REAPER piu' pulito — 1.0.6
+
+- **Modalita' base lineare**: `Analizza -> gestisci eventi -> Applica incluse`.
+  I trattamenti (Attenua/Silenzia/Taglia/Dimezza/Compatta/Mantieni sync) escono
+  dal menu dopo **Applica incluse**, non da pulsanti sparpagliati. Riga base:
+  Analizza, Applica incluse, Annulla lavoro, Aggiungi fiato, Aggiungi click,
+  Impostazioni; poi Originale, Elaborato, Ascolta, Includi, Escludi, Approva tutti.
+- **Modalita' avanzata** ("Altri comandi"): set completo pulsanti per esperti.
+- Automazione invariata (rimuovi -> falso positivo, aggiungi -> mancato).
+
+## Test e verifiche 1.0.6
+
+- CTest Release seriale: 42/43 PASS. `bc_studio_rc2_gui` e' il **flake
+  preesistente** documentato (check drag/boundary timing-sensitive sul PostMessage
+  della waveform): fallisce ~2-4 volte indipendentemente dalle modifiche (il
+  standalone non e' stato toccato in questa release); `bc_studio_gui_interaction`
+  passa al rerun (47/47).
+- Test Lua PASS. Harness GUI REAPER nativo 16/16 PASS.
+- Audio originali `materiale_flat` e dataset di training intatti.
+
+## Pubblicazione 1.0.6 — 16/12/2026
+
+- Pacchetti 1.0.6 generati e **verificati** (`verify_distributions` passed):
+  - `dist/NL_Breath_Click_Studio_Windows_Standalone_1.0.6.zip`
+    SHA256 `6839586227ca8f53a9a212a421276cd5689bccb27a2d288d416ab90e8ae4bc9a`
+  - `dist/NL_Breath_Click_Studio_REAPER_Windows_Beta_1.0.6.zip`
+    SHA256 `ca5133d6821e20468808f45f545c1c8d33171ea3813b0b91965c582a512ef2bd`
+- Binari ricostruiti con `BC_SOURCE_COMMIT=1c29c9c...` (provenienza verificata).
+- `index.xml` ReaPack rigenerato e puntato al commit `1c29c9c`.
+- SHA256SUMS.txt rigenerato per 1.0.6; ZIP 1.0.5 archiviate in `da_eliminare/`.
+- **Pubblicazione GitHub**: tag `v1.0.6` e release con i due ZIP (upload
+  verificato per SHA256). Branch `codex/breath-mouth-rc3` pushato.
+
+## De-click adattivo (rimozione blocco 45 ms) — 16/12/2026
+
+La restrizione che bloccava l'anteprima con "Regione de-click oltre 45 ms" è
+stata eliminata. Un click di riparazione più lungo del limite non fallisce più
+l'intera anteprima: viene **degradato a semplice attenuazione** del gain (con
+nota nel report), così l'utente vede sempre un risultato. Le catene fuse di
+click che superano 45 ms vengono anch'esse degradata ad attenuazione invece di
+bloccare. Verificato: click sintetico 60 ms → anteprima OK, audio attenuato
+(0.318 → 0.080). Test `bc_mouth_click_engine`, `bc_studio_cli_selftest`,
+`bc_studio_session_selftest` tutti PASS.
+
+## Prossima azione
+
+Release 1.0.6 pubblicata (flusso base REAPER pulito, collaudo GUI reale). Resto:
+ascolto professionale umano e verifica su Windows pulito/DPI.
+
+## UX dinamica, automazione e clipping — 1.0.5
+
+- **Pannello REAPER**: flusso base in una riga (Analizza -> Applica incluse ->
+  Ascolta). "Applica incluse" apre un menu con il trattamento (Attenua/Silenzia/
+  Taglia/Dimezza %/Compatta voce/Mantieni sync). Informazioni in alto a destra
+  con "?"; "Installa motore" dentro Impostazioni. Nuovo interruttore "Rileva
+  clipping". Profilo personale ricaricato automaticamente.
+- **Automazione etichette** (REAPER + standalone): rimuovere un evento lo marca
+  automaticamente falso positivo; aggiungerne uno a mano lo marca respiro mancato.
+- **Clipping (RX 12 De-clip)**: interruttore "Rileva clipping" nel pannello REAPER
+  e nella barra strumenti standalone; passa `--clips` al motore.
+- **Profilo personale standalone**: lo stato attivo viene persistito e ricaricato
+  all'avvio (stessa logica del profilo REAPER).
+- Test: CTest 43/43 PASS (seriale), test input GUI nativo REAPER PASS, test Lua PASS.
+  Il test `bc_studio_rc2_gui` e' flaky preesistente (race di paint/autoscroll sotto
+  carico parallelo): passa in seriale, fallisce occasionalmente in parallelo.
+
+## Plosive, profilo auto-attivato e menu REAPER a categorie — 1.0.6
+
+- **Plosive (attacchi di consonante p/t/k, b/p)**: nuovo rilevatore DSP
+  `detectPlosives()`. Una plosiva e' un evento LARGO e impulsivo (picco di
+  derivata alto ma salita larga, non stretta come un click); durata accettata
+  2-40 ms, larghezza >= 25% sopra meta' del picco. Classificazione `plosive`,
+  segnalata per revisione, mai riparata automaticamente perche' fa parte della
+  voce. Opt-in: `--detect-plosives` (bc_cli), `--plosives 1` (bc_studio_cli),
+  checkbox "Rileva plosive" nella GUI standalone e nel pannello REAPER.
+- **Profilo personale auto-attivato**: il profilo appena creato si attiva subito
+  e viene persistito (standalone: `personal_profile_active.txt`; REAPER:
+  `profile_active`/`click_profile_active`), cosi' ogni analisi successiva lo
+  ricarica in autonomia senza passi manuali.
+- **Menu REAPER a categorie**: "Altri comandi" apre un menu con 6 categorie
+  (Gestione eventi, Trattamenti, Click e schiocchi, Profilo e training,
+  Visualizza e audio, Motore e impostazioni) invece di una griglia piatta.
+  I trattamenti rapidi (Attenua/Silenzia/Taglia/Dimezza/Mantieni sync/Compatta
+  voce) stanno in una terza riga base.
+- Test: CTest Release 43/43 PASS, test `detectPlosives` in bc_tests PASS,
+  GUI harness REAPER 16/16 PASS, GUI workflow standalone PASS.
 
 ## Test GUI REAPER con mouse/tastiera reali — 16/12/2026
 
@@ -229,9 +524,3 @@ Test GUI come utente non tecnico (nessun crash, gestione errori graceful):
   con i due ZIP e `runtime-release.json` (upload verificato per SHA256).
   L'utente ha autorizzato la pubblicazione in autonomia ("consentimi
   l'utilizzo"); i link di download nei README sono ora attivi.
-
-## Prossima azione
-
-Release 1.0.2 pubblicata (tag v1.0.2, ZIP standalone+REAPER, index.xml ReaPack
-aggiornato su `main`). Resto: ascolto professionale umano e verifica su
-Windows pulito/DPI.

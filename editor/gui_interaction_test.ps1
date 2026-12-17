@@ -300,7 +300,8 @@ Check 'il bordo destro modifica solo la fine' ($end4 -gt $end3 + 0.10 -and [math
 $centerX = XForSeconds (($start4 + $end4) / 2.0)
 ClickWave $view $centerX
 Key 0x52  # R esclude
-Check 'R segna l evento come escluso' (PanelHas $panel 'Escluso')
+# Automazione: escludere marca da solo il falso positivo.
+Check 'R esclude e marca falso positivo automatico' (PanelHas $panel 'Falso positivo')
 Check 'i contatori passano a 1 incluso e 1 escluso' ((PanelHas $panel 'Inclusi 1') -and (PanelHas $panel 'Esclusi 1'))
 Key 0x41  # A include
 Check 'A reinserisce l evento' (PanelHas $panel 'Inclusi 2')
@@ -309,7 +310,8 @@ Check 'A reinserisce l evento' (PanelHas $panel 'Inclusi 2')
 ClickWave $view $centerX
 Check 'prima di Canc la regione e selezionata' (PanelHas $panel 'Respiro selezionato')
 Key 0x2E $view  # Canc: come l'utente, con il fuoco sulla forma d onda
-Check 'Canc esclude l evento senza eliminarlo' (PanelHas $panel 'Escluso')
+# Automazione: escludere un evento lo marca da solo come falso positivo.
+Check 'Canc esclude l evento e lo marca falso positivo' (PanelHas $panel 'Falso positivo')
 Check 'i contatori restano a 2 regioni' (PanelHas $panel 'Rilevati 2')
 ClickControl ([Gui]::GetDlgItem($panel, 1313))  # Includi
 Check 'dopo Canc l evento si puo reincludere' (PanelHas $panel 'Inclusi 2')
@@ -317,7 +319,7 @@ Check 'dopo Canc l evento si puo reincludere' (PanelHas $panel 'Inclusi 2')
 # --- pulsanti contestuali: Escludi / Includi ---------------------------
 ClickWave $view $centerX
 ClickControl ([Gui]::GetDlgItem($panel, 1314))  # Escludi
-Check 'il pulsante Escludi funziona' (PanelHas $panel 'Escluso')
+Check 'il pulsante Escludi marca falso positivo automatico' (PanelHas $panel 'Falso positivo')
 ClickControl ([Gui]::GetDlgItem($panel, 1313))  # Includi
 Check 'il pulsante Includi funziona' (PanelHas $panel 'Inclusi 2')
 

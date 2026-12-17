@@ -400,4 +400,83 @@ std::vector<Detection> detectMouthClicks(const float* x,size_t count,double rate
     return out;
 }
 
+// ---------------------------------------------------------------------------
+//  Plosive (attacchi di consonante p/t/k, b/p)
+//
+//  Una plosiva e' un evento LARGO e impulsivo: ha un picco di derivata alto
+//  (come un click) ma una salita larga (non stretta come un click). Il
+//  discriminante e' la LARGHEZZA: un click occupa 1-3 campioni sopra meta'
+//  del picco, una plosiva ne occupa di piu'. Le regioni sono segnalate per
+//  revisione, mai riparate automaticamente perche' fanno parte della voce.
+// ---------------------------------------------------------------------------
+std::vector<Detection> detectPlosives(const float* x,size_t count,double rate,const DetectorSettings& settings,const std::function<bool()>& cancelled){
+    std::vector<Detection> out;
+    if(!x||count<5||!std::isfinite(rate)||rate<=0||rate>768000)return out;
+    if(!settings.detectPlosives)return out;
+    const size_t hop=std::max<size_t>(4,static_cast<size_t>(rate*.0005));
+    const size_t frames=(count+hop-1)/hop;
+    std::vector<float> peak(frames),rms(frames),level(frames),base(frames),ratios(frames);
+    std::vector<int> active(frames);
+    for(size_t f=0;f<frames;++f){
+        if((f&255)==0 && cancelled && cancelled())return {};
+        double error=0,energy=0;size_t n=0;
+        for(size_t i=std::max<size_t>(1,f*hop);i<std::min(count-1,(f+1)*hop);++i){
+            const float d=std::abs(x[i]-.5f*(x[i-1]+x[i+1]));
+            peak[f]=std::max(peak[f],d);error+=d*d;energy+=x[i]*x[i];++n;
+        }
+        rms[f]=static_cast<float>(std::sqrt(error/std::max<size_t>(1,n)));
+        level[f]=static_cast<float>(std::sqrt(energy/std::max<size_t>(1,n)));
+    }
+    std::vector<float> context;context.reserve(128);
+    // Soglia piu' bassa del click: una plosiva e' meno impulsiva di un click.
+    const float threshold=14.f-8.f*std::clamp(settings.clickSensitivity,0.f,1.f);
+    for(size_t f=0;f<frames;++f){
+        if((f&255)==0 && cancelled && cancelled())return {};
+        context.clear();
+        for(size_t j=f>60?f-60:0;j<std::min(frames,f+61);++j)
+            if(j+8<f||j>f+8)context.push_back(rms[j]);
+        if(context.empty())continue;
+        auto middle=context.begin()+context.size()/2;std::nth_element(context.begin(),middle,context.end());
+        base[f]=std::max(1e-5f,*middle);
+        ratios[f]=peak[f]/base[f];
+        active[f]=peak[f]>.001f && ratios[f]>threshold && rms[f]>base[f]*2;
+    }
+    // Durata accettata per una plosiva: 2-40 ms. Sotto 2 ms e' un click,
+    // sopra 40 ms e' un attacco di nota o un respiro.
+    const double minMs=2.0,maxMs=40.0;
+    for(size_t f=0;f<frames;){
+        if(cancelled && cancelled())return {};
+        if(!active[f]){++f;continue;}
+        const size_t begin=f;size_t end=f+1;
+        while(end<frames&&(active[end]||(end+1<frames&&active[end+1])))++end;
+        f=end;
+        const double durMs=1000.*(end-begin)*hop/rate;
+        if(durMs<minMs||durMs>maxMs)continue;
+        size_t a=std::max<size_t>(1,begin*hop),b=std::min(count-1,end*hop);
+        float maximum=0;double energy=0;
+        for(size_t j=begin;j<end;++j){maximum=std::max(maximum,peak[j]);energy+=level[j]*level[j];}
+        if(maximum<.002f)continue;
+        // Larghezza: quanti sample sopra meta' del picco. Una plosiva e' larga.
+        const float half=maximum*.5f;
+        size_t above=0;
+        for(size_t i=a;i<=b;++i)if(std::abs(x[i])>=half)++above;
+        const float width=static_cast<float>(above)/static_cast<float>(b-a+1);
+        if(width<.25f)continue; // troppo stretta: e' un click, non una plosiva
+        // Evita sovrapposizione con gli eventi gia' rilevati (click/respiro).
+        const size_t gap=static_cast<size_t>(rate*.002);
+        if(std::any_of(out.begin(),out.end(),[&](const Detection& d){
+            return static_cast<int64_t>(a)<=d.endSample+static_cast<int64_t>(gap) &&
+                static_cast<int64_t>(b)+static_cast<int64_t>(gap)>=d.startSample;
+        }))continue;
+        Detection d;d.kind=DetectionKind::Click;d.startSample=static_cast<int64_t>(a);d.endSample=static_cast<int64_t>(b);
+        d.peakScore=std::clamp(1.f-std::exp(-ratios[begin]/16.f),0.f,1.f);
+        d.meanScore=d.peakScore;d.dspScore=d.peakScore;
+        d.classification="plosive";
+        d.reason="Plosiva (attacco di consonante p/t/k, b/p): evento largo e impulsivo; far parte della voce, nessuna riparazione automatica";
+        out.push_back(std::move(d));
+    }
+    std::sort(out.begin(),out.end(),[](const Detection& a,const Detection& b){return a.startSample<b.startSample;});
+    return out;
+}
+
 } // namespace bc

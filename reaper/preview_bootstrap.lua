@@ -6,7 +6,7 @@ assert(resource:lower():match('/build/reaper_sandbox/portable$'),'Use the dedica
 if BCS_PREVIEW_DEVELOPMENT then
     local root=assert(BCS_PREVIEW_DIRECTORY):gsub('\\','/')
     assert(root:lower()==(resource:match('^(.*)/portable$')..'/experimental'):lower(),'Invalid experimental project directory')
-    local project=root..'/Breath and Mouth RC3.rpp'
+    local project=root..'/Breath and Mouth preview.rpp'
     local opened=false
     for i=0,1000 do
         local p,name=reaper.EnumProjects(i,'');if not p then break end
@@ -17,9 +17,9 @@ if BCS_PREVIEW_DEVELOPMENT then
         if reaper.file_exists(project) then reaper.Main_openProject(project)
         else
             reaper.InsertTrackAtIndex(0,false);local track=reaper.GetTrack(0,0)
-            reaper.GetSetMediaTrackInfo_String(track,'P_NAME','Breath & Mouth - prova RC3',true)
+            reaper.GetSetMediaTrackInfo_String(track,'P_NAME','Breath & Mouth - prova',true)
             local files={{root..'/fixture.wav','Voce/respiri/click sintetici'}}
-            local public=here..'/../build/rc3/public_audio/'
+            local public=here..'/../build/public_audio/'
             for _,f in ipairs{{'mouth.wav','Click di lingua reali - CC0 Xemptful'},{'mixed_voice/t_vowel.wav','Mix artificiale click reale / vocale reale'}}do
                 if reaper.file_exists(public..f[1])then files[#files+1]={public..f[1],f[2]}end
             end
@@ -35,11 +35,11 @@ if BCS_PREVIEW_DEVELOPMENT then
             reaper.Main_SaveProjectEx(0,project,8);reaper.UpdateArrange()
         end
     end
-    local engine=here..'/../build/bin/Release/bc_studio_cli.exe';assert(reaper.file_exists(engine),'Compile the RC3 engine first')
+    local engine=here..'/../build/bin/Release/bc_studio_cli.exe';assert(reaper.file_exists(engine),'Compile the engine first')
     reaper.SetExtState('BreathClickStudio','engine',engine,false)
     -- Only the test profile is affected. Do not write these preferences globally.
     _G.BCS_PANEL_NO_RUN=true;local UI=dofile(here..'/BreathClickStudio.lua');_G.BCS_PANEL_NO_RUN=nil
-    UI.open('NL Breath Click Studio - RC3 sperimentale',true)
+    UI.open('NL Breath Click Studio - prova',true)
     os.remove(root..'/ready.json') -- Regenerable preview status, never project/audio data.
     assert(UI.bridge.J.write(root..'/ready.json',{status='ready',version=UI.identity.version,engine=UI.bridge.engine(),project=project}))
     return

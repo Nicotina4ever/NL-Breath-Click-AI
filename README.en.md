@@ -4,11 +4,11 @@
 
 [Italiano](README.md) · [English](README.en.md)
 
-**Windows 10/11, 64-bit — stable release 1.0.4**
+**Windows 10/11, 64-bit — stable release 1.0.7**
 
-- **[Download Standalone](https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/download/v1.0.4/NL_Breath_Click_Studio_Windows_Standalone_1.0.4.zip)** — work without REAPER.
-- **[Download REAPER Windows Beta](https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/download/v1.0.4/NL_Breath_Click_Studio_REAPER_Windows_Beta_1.0.4.zip)** — work inside REAPER.
-- [Release notes and checksums](https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/tag/v1.0.4)
+- **[Download Standalone](https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/download/v1.0.7/NL_Breath_Click_Studio_Windows_Standalone_1.0.7.zip)** — work without REAPER.
+- **[Download REAPER Windows Beta](https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/download/v1.0.7/NL_Breath_Click_Studio_REAPER_Windows_Beta_1.0.7.zip)** — work inside REAPER.
+- [Release notes and checksums](https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/tag/v1.0.7)
 
 **[Report a problem / Suggest a feature](https://github.com/Nicotina4ever/NL-Breath-Click-AI/issues/new)**
 
@@ -39,18 +39,18 @@ needs; listening remains part of the process.
 it needs to run. You do not need Python.
 With ReaPack, the audio processing components are downloaded on first use.
 
-## Available in RC2
+## What you can do
 
 - Detect breaths and adjust their boundaries with the mouse or precise time values.
 - Select one or several events, exclude those you want to keep, and add manual edits.
 - Attenuate, silence, cut or halve breaths, with Original/Processed comparison and Undo/Redo.
-- In the standalone: import WAV, MP3 and FLAC, save projects and export WAV or MP3, including batches.
+- In the standalone: import WAV, MP3 and FLAC, save projects and export WAV or MP3, including batches; see the modified result on the timeline and apply it with one button.
 - In REAPER: edit one breath on the same take without permanent duplicate tracks; compact the voice or keep synchronization.
-- Optionally create a personal profile from explicitly confirmed corrections. Excluding an edit is separate from reporting a detection mistake.
+- Optionally create a personal profile from explicitly confirmed corrections, reloaded automatically at every start. Excluding an edit is separate from reporting a detection mistake.
 
-The standalone also includes detection and treatment of short clicks.
-**Advanced saliva-click repair and the new independent breath/click controls
-are still in development and are not included in the RC2 downloads.**
+Both versions also detect short clicks (digital, saliva, lip), clipping and
+plosives, with protected click repair: unsafe repairs are declined and the
+voice stays intact.
 
 ## Get started
 
@@ -76,7 +76,7 @@ REAPER project so the processed media is available when you reopen it.
 
 ## Before using it for a delivery
 
-RC2 is a **release candidate**, and the REAPER integration is a beta.
+Version 1.0.7 is a **stable release**, with the REAPER integration in beta.
 Start with a copy of your project and listen to edit transitions, especially
 after cutting or halving. In the standalone these operations shorten the
 file; attenuation and silence preserve its duration.
@@ -110,7 +110,7 @@ About) in the standalone, or **Informazioni** in the REAPER panel.
 
 The source on `main` includes independent breath and click analysis, protected
 repair and review, contextual audition and test tools. These features are part
-of the stable 1.0.4 release.
+of the stable 1.0.7 release.
 
 [Developer documentation](docs/DEVELOPING.md): builds, architecture, SDK/CLI,
 tests and distribution. Standalone, REAPER and the future NL Audio Suite

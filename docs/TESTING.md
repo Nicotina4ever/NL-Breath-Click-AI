@@ -26,8 +26,8 @@ rimuoverli e conserva i numeri in `managed/last_reaper_<script>.json`.
 `-KeepOpen` oppure `-WorkRoot` esplicito conservano progetto/media per ascolto.
 `verify_distributions.py` senza `--work` usa un'area temporanea auto-rimossa,
 inclusi TEMP e profili; `--work` richiede una cartella vuota da conservare.
-Feedback, chiavi cieche e sessioni umane gia' in `build/rc3` restano esclusi
-da questa politica, cosi' come portable, modelli e build di sviluppo.
+Feedback, chiavi cieche e sessioni umane restano esclusi da questa politica,
+cosi' come portable, modelli e build di sviluppo.
 Sono mantenuti controlli su PCM/durata/TimeMap, overlap, selezione e Undo,
 preview/export, persistenza atomica, sessioni/progetti, prestazioni, Unicode,
 WAV/MP3/FLAC, codec opzionale, Fusion e separazione training/validazione.
@@ -110,7 +110,7 @@ su saliva reale nel parlato o prestazioni su un corpus annotato indipendente.
 Per estratti di registrazioni autorizzate, solo copie locali:
 
 ```text
-python scripts/prepare_voice_trial.py --input <registrazione.wav> --work build/rc3/ascolto --cli build/bin/Release/bc_studio_cli.exe --seconds 8 --compare-methods
+python scripts/prepare_voice_trial.py --input <registrazione.wav> --work build/ascolto --cli build/bin/Release/bc_studio_cli.exe --seconds 8 --compare-methods
 ```
 
 Il percorso di output deve essere nuovo e sotto build. Lo script controlla
@@ -165,7 +165,7 @@ rimangono sintetiche; non occorre distribuire registrazioni private.
 
 Nuovo confronto dopo feedback: `scripts/compare_click_strategies.py --trial
 <primo-trial> --cli <CLI-nuova> --baseline-cli <CLI-precedente> --holdout
-<registrazioni-distinte> --work build/rc3/auto_selection/listening`.
+<registrazioni-distinte> --work build/auto_selection/listening`.
 Le approvazioni e gli intervalli sono identici per Auto/Lineare/Burg: non
 confrontare un filtro prudente con alternative forzate su tutti i candidati.
 La policy di ammissione va misurata separatamente dal selettore di riparazione.
@@ -174,7 +174,7 @@ da Git. Non cambiare i criteri dopo aver letto i risultati dei gruppi tenuti
 da parte. I voti locali/esportati sono preferenze d'ascolto, non label click.
 
 Decodifica: `scripts/summarize_listening_feedback.py --study <confronto>
---votes <export.json> --out build/rc3/listening_feedback/verdetto.json`.
+--votes <export.json> --out build/listening_feedback/verdetto.json`.
 Controlla identita' studio/chiave/report, scelte e scale; non addestra o
 importa etichette. Dopo aver usato i voti per cambiare il DSP, TUTTE le
 registrazioni votate diventano sviluppo, anche quelle prima tenute da parte.

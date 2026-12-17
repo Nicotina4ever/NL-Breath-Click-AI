@@ -4,11 +4,11 @@
 
 [Italiano](README.md) · [English](README.en.md)
 
-**Windows 10/11 a 64 bit — versione stabile 1.0.4**
+**Windows 10/11 a 64 bit — versione stabile 1.0.7**
 
-- **[Scarica Standalone](https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/download/v1.0.4/NL_Breath_Click_Studio_Windows_Standalone_1.0.4.zip)** — per lavorare senza REAPER.
-- **[Scarica REAPER Windows Beta](https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/download/v1.0.4/NL_Breath_Click_Studio_REAPER_Windows_Beta_1.0.4.zip)** — per lavorare dentro REAPER.
-- [Pagina della release, note e checksum](https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/tag/v1.0.4)
+- **[Scarica Standalone](https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/download/v1.0.7/NL_Breath_Click_Studio_Windows_Standalone_1.0.7.zip)** — per lavorare senza REAPER.
+- **[Scarica REAPER Windows Beta](https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/download/v1.0.7/NL_Breath_Click_Studio_REAPER_Windows_Beta_1.0.7.zip)** — per lavorare dentro REAPER.
+- [Pagina della release, note e checksum](https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/tag/v1.0.7)
 
 **[Segnala un problema / Suggerisci una funzione](https://github.com/Nicotina4ever/NL-Breath-Click-AI/issues/new)**
 
@@ -39,18 +39,18 @@ dalla registrazione e dalla revisione necessaria: l'ascolto resta parte del lavo
 necessario per funzionare. Non occorre installare Python.
 Con ReaPack i componenti per elaborare l'audio vengono scaricati al primo utilizzo.
 
-## Cosa puoi fare nella RC2
+## Cosa puoi fare
 
 - Individuare i respiri e correggerne i confini con il mouse o con valori precisi.
 - Selezionare uno o più eventi, escludere quelli da conservare e aggiungere interventi manuali.
 - Usare **Attenua**, **Silenzia**, **Taglia** e **Dimezza**, con confronto Originale/Elaborato e Undo/Redo.
-- Nella standalone: importare WAV, MP3 e FLAC, salvare il progetto ed esportare WAV o MP3, anche in batch.
+- Nella standalone: importare WAV, MP3 e FLAC, salvare il progetto ed esportare WAV o MP3, anche in batch; vedere il risultato modificato sulla timeline e applicare con un tasto.
 - In REAPER: intervenire sul singolo respiro nella stessa take, senza doppie tracce permanenti; scegliere se compattare la voce o mantenere la sincronizzazione.
-- Creare facoltativamente un profilo personale dalle correzioni confermate. Escludere un evento dall'editing non significa classificarlo come errore di rilevamento.
+- Creare facoltativamente un profilo personale dalle correzioni confermate, ricaricato automaticamente a ogni avvio. Escludere un evento dall'editing non significa classificarlo come errore di rilevamento.
 
-La standalone include anche il rilevamento e il trattamento di click brevi.
-**La riparazione avanzata degli schiocchi di saliva e i nuovi controlli
-indipendenti respiri/click sono ancora in sviluppo e non fanno parte dei download RC2.**
+Entrambe le versioni rilevano anche click brevi (digitali, di saliva, labbra),
+clipping e plosive, con riparazione protetta dei click: le riparazioni non
+sicure vengono rifiutate e la voce resta intatta.
 
 ## Inizia in pochi passaggi
 
@@ -76,7 +76,7 @@ insieme al progetto REAPER per poterlo riaprire con tutti i media elaborati.
 
 ## Prima di usarlo su una consegna
 
-La RC2 è una **release candidate**, con integrazione REAPER in beta.
+La versione 1.0.7 è una **release stabile**, con integrazione REAPER in beta.
 Inizia da una copia del progetto e ascolta i raccordi, soprattutto dopo Taglia
 o Dimezza. Nella standalone questi comandi accorciano il file; Attenua e
 Silenzia ne conservano la durata.
@@ -110,7 +110,7 @@ standalone e in **Informazioni** nel pannello REAPER.
 
 I sorgenti su `main` includono analisi separata di respiri e click, revisione e
 riparazione protetta, anteprima contestuale e strumenti di collaudo. Queste
-funzioni fanno parte della versione stabile 1.0.4.
+funzioni fanno parte della versione stabile 1.0.7.
 
 [Documentazione sviluppatori](docs/DEVELOPING.md): compilazione, architettura,
 SDK/CLI, test e distribuzione. Standalone, REAPER e la futura NL Audio Suite

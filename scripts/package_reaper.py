@@ -35,8 +35,8 @@ def main():
         payload['PROVA.md']=(root/'docs/RELEASE_1.0.1.md').read_bytes()
     if VERSION=='1.0.2':
         payload['PROVA.md']=(root/'docs/RELEASE_1.0.2.md').read_bytes()
-    if VERSION=='1.0.4':
-        payload['PROVA.md']=(root/'docs/RELEASE_1.0.4.md').read_bytes()
+    if VERSION=='1.0.7':
+        payload['PROVA.md']=(root/'docs/RELEASE_1.0.7.md').read_bytes()
     info['product']='NL Breath Click Studio - REAPER Windows Beta'
     payload['BUILD_INFO.json']=(json.dumps(info,indent=2)+'\n').encode()
     payload['PACKAGE_MANIFEST.json']=json.dumps([

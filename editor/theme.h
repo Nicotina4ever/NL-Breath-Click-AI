@@ -33,6 +33,7 @@ inline constexpr COLORREF kTextBright         = RGB(225, 232, 240);
 // --- Segnali audio ---------------------------------------------------------
 inline constexpr COLORREF kWaveform           = RGB(61, 193, 213);  // neon ciano del logo NL
 inline constexpr COLORREF kWaveformSoft       = RGB(30, 99, 110);
+inline constexpr COLORREF kPreview            = RGB(120, 220, 130); // anteprima applicata (verde chiaro)
 inline constexpr COLORREF kGainCurve          = RGB(150, 240, 170);
 inline constexpr COLORREF kPlayhead           = RGB(255, 240, 150);
 
@@ -45,6 +46,8 @@ inline constexpr COLORREF kMouthClick         = RGB(231, 21, 118); // schiocco (
 inline constexpr COLORREF kMouthClickSoft     = RGB(115, 11, 59);
 inline constexpr COLORREF kClipping           = RGB(255, 150, 40); // clipping (arancio acceso)
 inline constexpr COLORREF kClippingSoft       = RGB(128, 74, 20);
+inline constexpr COLORREF kPlosive            = RGB(255, 210, 60);  // plosiva (giallo)
+inline constexpr COLORREF kPlosiveSoft        = RGB(128, 105, 30);
 inline constexpr COLORREF kManual             = RGB(171, 131, 198); // intervento manuale (viola del logo)
 inline constexpr COLORREF kManualSoft         = RGB(85, 65, 99);
 inline constexpr COLORREF kApplied            = RGB(86, 196, 112);  // applicato (verde)

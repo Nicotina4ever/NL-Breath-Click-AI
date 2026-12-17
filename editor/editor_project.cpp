@@ -971,6 +971,10 @@ bool EditorWindow::exportActiveTrackTo(const std::string& outputPath, std::strin
     previewAudioRevision_ = document_.audioRevision();
     previewAudio_ = std::make_shared<std::vector<float>>(preview_.audio.samples);
     hasPreview_ = true;
+    // Dopo l'esportazione la timeline mostra il file modificato, cosi' l'utente
+    // vede subito il risultato applicato sulla forma d'onda.
+    view_.setPreviewAudio(&preview_.audio.samples, preview_.audio.channels,
+                          preview_.audio.frameCount());
     refreshRegionPanel(true);
     refreshTrackStatus();
     return true;

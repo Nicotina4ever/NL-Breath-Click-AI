@@ -80,6 +80,15 @@ public:
     void refreshGainCurve();
     void setGainCurveMode(GainCurveMode mode) { gainCurveMode_ = mode; refreshGainCurve(); invalidate(); }
 
+    // --- Anteprima del risultato ------------------------------------------
+    // Disegna sopra la forma d'onda originale il segnale gia' modificato
+    // (anteprima applicata), cosi' l'utente vede subito sulla timeline il file
+    // come sara' dopo l'applicazione, senza dover esportare. `samples` e'
+    // interlacciato; `frameCount` e' il numero di frame del buffer modificato.
+    // Passare frameCount == 0 per togliere l'anteprima.
+    void setPreviewAudio(const std::vector<float>* samples, int channels, int64_t frameCount);
+    bool hasPreviewOverlay() const { return previewSamples_ != nullptr; }
+
     // --- navigazione -------------------------------------------------------
     void zoomToFit();
     void zoomToSelection();
@@ -141,6 +150,7 @@ private:
     void paint(HDC target, const RECT& client);
     void drawRuler(HDC dc, const RECT& client);
     void drawWaveform(HDC dc, const RECT& area);
+    void drawPreviewWaveform(HDC dc, const RECT& area);
     void drawGainCurve(HDC dc, const RECT& area);
     void drawRegions(HDC dc, const RECT& area, bool backgroundOnly = false);
     void drawSelection(HDC dc, const RECT& area, bool outline = false);
@@ -168,6 +178,13 @@ private:
     PeakCache peaks_;
     std::vector<float> gainCurve_;
     GainCurveMode gainCurveMode_ = GainCurveMode::Legacy;
+
+    // Anteprima del risultato: buffer modificato (interlacciato) da disegnare
+    // sopra la forma d'onda originale. Non posseduto: il proprietario e' la
+    // finestra, che mantiene vivo il vettore finche' l'anteprima esiste.
+    const std::vector<float>* previewSamples_ = nullptr;
+    int previewChannels_ = 1;
+    int64_t previewFrameCount_ = 0;
 
     // Vista
     int64_t firstFrame_ = 0;
@@ -218,6 +235,7 @@ constexpr COLORREF kLaneBackground    = theme::kLaneBackground;
 constexpr COLORREF kGrid              = theme::kGrid;
 constexpr COLORREF kWaveform          = theme::kWaveform;
 constexpr COLORREF kWaveformSoft      = theme::kWaveformSoft;
+constexpr COLORREF kPreview           = theme::kPreview;
 constexpr COLORREF kBreath            = theme::kBreath;
 constexpr COLORREF kBreathSoft        = theme::kBreathSoft;
 constexpr COLORREF kClick             = theme::kClick;

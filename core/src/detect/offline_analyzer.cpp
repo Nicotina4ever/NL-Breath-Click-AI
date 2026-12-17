@@ -237,6 +237,10 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
             const auto clips = detectClipping(samples,count,sampleRate,settings,cancel);
             result.detections.insert(result.detections.end(),clips.begin(),clips.end());
         }
+        if (settings.detectPlosives) {
+            const auto plosives = detectPlosives(samples,count,sampleRate,settings,cancel);
+            result.detections.insert(result.detections.end(),plosives.begin(),plosives.end());
+        }
         if(cancel())return result;
         result.analysisSeconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-started).count();
         reportProgress(1.f,"Completato");
@@ -426,6 +430,14 @@ AnalysisResult OfflineAnalyzer::analyze(const float* samples,
     if (settings.detectClips) {
         const auto clips = detectClipping(samples,count,sampleRate,settings,cancel);
         detections.insert(detections.end(),clips.begin(),clips.end());
+    }
+
+    // ------------------------------------------------------------- plosive
+    // Attacchi di consonante p/t/k, b/p: eventi larghi e impulsivi, distinti
+    // da un click (stretto). Segnalati per revisione, mai riparati da soli.
+    if (settings.detectPlosives) {
+        const auto plosives = detectPlosives(samples,count,sampleRate,settings,cancel);
+        detections.insert(detections.end(),plosives.begin(),plosives.end());
     }
 
     // ---------------------------------------------------------------- respiri
