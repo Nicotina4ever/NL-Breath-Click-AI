@@ -532,21 +532,29 @@ try {
   $script:view=[Rc2Gui]::GetDlgItem($script:h,2000)
   $outcomePanel=[Rc2Gui]::GetDlgItem($script:h,3201)
   $outcomeState=[Rc2Gui]::GetDlgItem($outcomePanel,3108)
+  function CheckState($pattern,$message) {
+   for($i=0;$i -lt 1500;$i+=25) {
+    $text=[Rc2Gui]::Text($outcomeState)
+    if($text -like $pattern){Write-Host "RC2 OK: $message";return}
+    Start-Sleep -Milliseconds 25
+   }
+   throw "$message (stato letto: '$([Rc2Gui]::Text($outcomeState))', atteso: '$pattern')"
+  }
   ClickFrame 96050
-  Check ([Rc2Gui]::Text($outcomeState) -like 'Incluso:*') 'inclusion does not claim a successful repair before preview'
+  CheckState 'Incluso: *' 'inclusion does not claim a successful repair before preview'
   Cmd 1208
-  Check ([Rc2Gui]::Text($outcomeState) -eq 'Click intatto: protezione della voce') 'unsafe manual Linear is visibly intact for safety'
+  CheckState 'Click intatto: protezione della voce' 'unsafe manual Linear is visibly intact for safety'
   foreach($frame in @(96000,96200,96552)) {Check ((Msg $script:h 0x8142 $frame) -eq (Msg $script:h 0x8143 $frame)) 'safety refusal preserves voice PCM'}
   ClickFrame 48000
-  Check ([Rc2Gui]::Text($outcomeState) -eq 'Click riparato') 'successful Linear reconstruction is visibly repaired'
+  CheckState 'Click riparato' 'successful Linear reconstruction is visibly repaired'
   ClickFrame 144050
-  Check ([Rc2Gui]::Text($outcomeState) -eq 'Rilevato: da rivedere') 'uncertain proposal is visibly awaiting review'
+  CheckState 'Rilevato: da rivedere' 'uncertain proposal is visibly awaiting review'
   ClickFrame 96050;Cmd 2547;Cmd 1208
-  Check ([Rc2Gui]::Text($outcomeState) -eq 'Click intatto: protezione della voce') 'manual Burg retains the same protection'
+  CheckState 'Click intatto: protezione della voce' 'manual Burg retains the same protection'
   Cmd 1100
-  Check ([Rc2Gui]::Text($outcomeState) -like 'Incluso:*') 'Undo invalidates the old rendered outcome'
+  CheckState 'Incluso: *' 'Undo invalidates the old rendered outcome'
   Cmd 1208
-  Check ([Rc2Gui]::Text($outcomeState) -eq 'Click intatto: protezione della voce') 'Undo restores protected Linear outcome on re-preview'
+  CheckState 'Click intatto: protezione della voce' 'Undo restores protected Linear outcome on re-preview'
   # Clear regions deliberately does not send the preview invalidation callback.
   # Processed audition must compare the actual plan at the moment of the request.
   Cmd 1202

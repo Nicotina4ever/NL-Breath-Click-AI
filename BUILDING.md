@@ -1,7 +1,8 @@
 # Compilazione e verifica
 
 Windows 10/11 x64, Visual Studio 2022 C++/Windows SDK, CMake 3.28.6 o successivo.
-`build.ps1` cerca CMake locale/installato/PATH. `-Clean` pulisce i target CMake,
+`build.ps1` cerca il CMake incluso in Visual Studio 2022 (via `vswhere`),
+un'installazione CMake standard o il PATH. `-Clean` pulisce i target CMake,
 preserva portable e dati di prova e non crea archivi.
 
 ## Dipendenze e build DSP

@@ -48,6 +48,11 @@ dialogo di valutazione e preme normalmente Still Evaluating solo quando
 abilitato. Poi richiede finestra principale ed event loop pronti; il driver
 GUI richiede anche progetto, take e pannello utilizzabili. Timeout e modalita'
 iniziali non superate sono errori di inizializzazione, non del motore.
+L'harness GUI nativo richiede una licenza REAPER valida nella portable di
+test: `reaper-license.rk` va copiato dal profilo dell'utente in
+`build/reaper_sandbox/portable/` (dentro `build/`, escluso da Git e mai
+pacchettizzato; il profilo REAPER dell'utente non si modifica). Con la sola
+valutazione `host_ready.py` rifiuta correttamente e non invia input.
 Il gate Windows e' collaudato con countdown reale. macOS richiede accesso
 Accessibility; l'adapter X11 rileva il dialogo ma si ferma se non puo'
 provare lo stato del pulsante. Questi adapter nativi POSIX non sono collaudati
@@ -62,6 +67,15 @@ manuale residua e' mirata: nella portable isolata trascinare un bordo e
 verificarne l'aggiornamento prima del rilascio, applicare Silenzia al solo
 evento, annullare/ripristinare e provare Spazio per avvio/arresto anteprima.
 I test nativi gia' superati non certificano da soli questa interazione fisica.
+
+Nota: `editor/rc2_workflow_test.ps1` invia i clic con `WM_LBUTTONDOWN` e
+`WM_LBUTTONUP` separati. Se il mouse fisico produce un `WM_MOUSEMOVE` durante
+la cattura, `WaveformView::updateDrag` (MoveRegion/MoveEdge) applica comunque
+l'aggiornamento della regione, anche senza spostamento reale (manca una soglia
+di trascinamento), marcandola come modifica utente e aggiungendo una voce di
+Undo. Il test resta quindi sensibile al jitter del mouse finche' non verra'
+introdotta quella soglia; `CheckState` riporta lo stato letto in caso di
+errore.
 
 La portable di test usa `portable_host.lua` per eseguire richieste in istanze
 ReaScript separate nello stesso processo. Il sender verifica risorsa, HWND e

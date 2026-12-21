@@ -7,8 +7,8 @@
 #  .\build.ps1 -Clean          pulisce i target CMake, preservando portable e dati di prova
 #  .\build.ps1 -Package        crea/aggiorna il pacchetto in dist
 #
-#  Non richiede CMake o Visual Studio nel PATH: usa il toolchain locale in
-#  tools/cmake-3.28.6-windows-x86_64/ oppure CMake standard.
+#  Non richiede CMake nel PATH: usa il CMake incluso in Visual Studio 2022
+#  (individuato con vswhere) oppure un'installazione CMake standard.
 # ============================================================================
 [CmdletBinding()]
 param(
@@ -23,11 +23,18 @@ $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $build = Join-Path $root 'build'
 $cmake = $null
-foreach ($candidate in @(
-    (Join-Path $root 'tools/cmake-3.28.6-windows-x86_64\bin\cmake.exe'),
+$candidates = @(
     'C:\Program Files\CMake\bin\cmake.exe',
     'C:\Program Files (x86)\CMake\bin\cmake.exe'
-)) {
+)
+$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+if (Test-Path -LiteralPath $vswhere) {
+    $vsRoot = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+    if ($vsRoot) {
+        $candidates += (Join-Path $vsRoot 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe')
+    }
+}
+foreach ($candidate in $candidates) {
     if (Test-Path -LiteralPath $candidate) { $cmake = $candidate; break }
 }
 if (-not $cmake) {
@@ -35,7 +42,7 @@ if (-not $cmake) {
     if ($onPath) { $cmake = $onPath.Source }
 }
 if (-not $cmake) {
-    throw 'CMake non trovato: usare il toolchain locale o installare CMake.'
+    throw 'CMake non trovato: installare Visual Studio 2022 (include CMake) o CMake.'
 }
 
 Write-Host "NL Breath Click Studio — build $Config" -ForegroundColor Cyan

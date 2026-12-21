@@ -18,6 +18,8 @@ local checks=J.array();local heartbeat=0
 local function test(value,name) assert(value,name);checks[#checks+1]=name end
 local function wait() while X.busy do X.tick();heartbeat=heartbeat+1;coroutine.yield() end;assert(not X.last_error,X.last_error) end
 local function run()
+    -- I render di prova vanno nel sandbox: la cartella del progetto utente resta pulita.
+    reaper.GetSetProjectInfo_String(0,'RECORD_PATH',root,true)
     local tracks=reaper.CountTracks(0)
     test(tracks>=1,'Project opens with tracks')
     local items=J.array()
@@ -70,6 +72,7 @@ local function frame()
     if ok and coroutine.status(task)~='dead' then reaper.defer(frame);return end
     if not ok then value={status='failed',error=tostring(value),traceback=debug.traceback(task),checks=checks} end
     assert(J.write(root..'/result.json',value))
+    if value.status=='passed' and not BCS_KEEP_OPEN then reaper.defer(function() reaper.Main_OnCommand(40004,0) end) end
 end
 local opened=false
 local function boot()
