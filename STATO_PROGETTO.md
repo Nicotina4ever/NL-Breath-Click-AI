@@ -1,107 +1,125 @@
-# Stato corrente — NL Breath Click Studio 1.0.8
+# Stato corrente — NL Breath Click Studio 1.0.9
 
-Versione stabile **1.0.8** pubblicata e verificata. Questo documento registra
-solo lo stato corrente e la prossima azione; la cronologia completa dei
-stati precedenti è in [docs/STORICO_STATO.md](docs/STORICO_STATO.md).
+Versione stabile **1.0.9** pubblicata e verificata (21/12/2026). Questo
+documento registra lo stato corrente e la prossima azione; la cronologia
+completa è in [docs/STORICO_STATO.md](docs/STORICO_STATO.md).
 
-## Release 1.0.8 — pubblicazione e verifica — 17/12/2026
+## Release 1.0.9 — pubblicazione e verifica — 21/12/2026
 
-- **Pubblicata** su GitHub come release **stabile** (latest): tag `v1.0.8` al
-  commit `6c622cd`, quattro asset (standalone ZIP, REAPER ZIP,
-  `runtime-release.json`, `SHA256SUMS.txt`). URL:
-  https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/tag/v1.0.8
+- **Pubblicata** su GitHub come release **stabile** (latest): tag `v1.0.9` al
+  commit `50051c7`, quattro asset (standalone ZIP, REAPER ZIP,
+  `runtime-release.json`, `SHA256SUMS.txt`).
+  URL: https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/tag/v1.0.9
 - **SHA-256** (in `dist/SHA256SUMS.txt`):
-  - standalone `b2307eedd1c9512cb6c696ddbe869f89550ff94be7ae7154d0bb6ab399144c7b`
-  - REAPER `937c0756151a4a159fd9763987971f36292945d658d8f5d71d75a5d55117c5aa`
-- **ReaPack**: `index.xml` rigenerato dal commit `6c622cd` (commit `4983afa`),
-  pushato su `main`. Verifica end-to-end `reapack_install.lua` **PASSED** —
-  registry ReaPack reale, script scaricati dal repository, backend first-use
-  verificato su HTTPS senza standalone, `source_commit=6c622cd`. La 1.0.8 è
-  quindi scaricabile via ReaScript dal repository.
-- **Test**: build Release OK, CTest Release **43/43** (il test GUI
-  `bc_studio_rc2_gui` è flaky sotto carico di build: fallisce una volta,
-  passa al rerun — problema preesistente, non causato dalle modifiche).
-  Dipendenze verificate (110 file pinned), `verify_distributions` passed.
+  - standalone `5c03fe2cc649e64eb82c44d8e016a9ca926918f321b68ec2cb8192d20c21dc5d`
+  - REAPER `716430bc869e926c4eeeb2f9d3163326a0d99d126b6ea8942d568a095e038003`
+- **ReaPack**: `index.xml` rigenerato dal commit `50051c7` (commit `1ee9407`),
+  pushato su `main`; punta ai sorgenti del tag e al `runtime-release.json`
+  1.0.9. Il test end-to-end `reapack_install.lua` non è stato rieseguito in
+  questa sessione (vedi "Collaudo REAPER").
+- **Contenuto**: correzioni UI standalone e testi puliti; motore e flusso
+  invariati rispetto a 1.0.8.
 
-## Integrazione dai core iZotope (REA/Ghidra) — decisione registrata
+## Collaudo GUI standalone — 21/12/2026
 
-Analisi dei 5 VST3 di riferimento in `dareverse/` (Nectar 4 Breath Control,
-RX 12 Breath Control / De-click / De-clip / Mouth De-click) e dei core DSP
-esterni (`iZRX12Core.dll`, `iZNectar4Core.dll`, sola lettura, mai copiati):
+Eseguito con driver Win32 (mouse/tastiera reali + screenshot, profilo APPDATA
+isolato, copia di `materiale_flat/01-261015_1919.wav`; originale invariato,
+hash verificato prima/dopo). Evidenze e screenshot:
+`build/gui_audit/ESITO.md` e `build/gui_audit/shots/`.
 
-- Tutti e 5 i VST3 sono **shell PluginHooks** che caricano a runtime un core
-  DSP esterno; l'algoritmo non è dentro il `.vst3`. I core sono auto-contenuti
-  (DSP + modelli ONNX embedded), nessuna libreria audio esterna.
-- **RX Breath Control** usa un modello neurale ONNX (BRNN) per il rilevamento
-  respiri; **Nectar** usa un rilevatore spettrale a soglia (FFT/IPPP +
-  envelope follower). De-click: predittore + interpolazione DFT. De-clip:
-  rilevamento al full scale. De-plosive / Mouth De-click: moduli dedicati.
-- **Decisione**: il nostro motore (`core/`) è già allineato a queste tecniche —
-  respiri con regressione logistica 14 feature + rete 14→16→1 + `BreathDetector`
-  DSP + `respiro_onnx`; click con errore di predizione 2° ordine + `click_repair`
-  (riparazione sample-exact) + `detectMouthClicks` + `detectPlosives`; clipping
-  con `clip_detector`. Nessun cambio di algoritmo da decompilazione; eventuali
-  affinamenti restano guidati da misure (`valuta.py`). I core sono dati
-  proprietari iZotope: non li copiamo né li distribuiamo.
-- **Unico gap concreto** (riempito in 1.0.8): le classificazioni `plosive` e
-  `clipping` non avevano etichette dedicate nella UI. Aggiunte nella standalone
-  (`editor_region_panel.cpp`, `waveform_view.cpp`, `theme.h`: colore giallo
-  dedicato alle plosive) e nel pannello REAPER (`BreathClickStudio.lua`:
-  etichette `Clipping` e `Plosiva` nella lista eventi).
+Difetti trovati nella 1.0.8 e corretti nella 1.0.9:
 
-## Unificazione branch — 17/12/2026
+- **Barra**: `Rileva clipping` e `Rileva plosive` erano disegnati sotto
+  `Anteprima`/`Applica ed esporta...` (testo sovrapposto). Spostati a x=812 e
+  x=956 dopo `Applica` (806): ora visibili e cliccabili.
+- **Impostazioni F2**: finestra alta 660 con pulsanti inferiori (Ripristina
+  predefiniti, preset, Applica, Annulla, OK) tagliati. Portata a 700: tutti
+  visibili.
+- **Informazioni**: mostrava "Versione 1.0.8 - release candidate". Ora solo
+  "Versione 1.0.9"; `assets/breathclick.rc` senza flag prerelease e
+  `VERSION.txt` pulito.
 
-`main` (default su GitHub) era fermo a uno stato vecchio (era RC3); il branch
-`codex/breath-mouth-rc3` (nome storico di sviluppo, contiene tutta la 1.0.x)
-è stato unito in `main` con merge pulito, così il repository pubblico mostra
-lo stato reale. I branch locali obsoleti e il branch remoto
-`codex/breath-mouth-rc3` sono stati rimossi; resta solo `main` (e il branch
-sperimentale `public/portability-ci`). I tag git locali vecchi sono rimossi;
-sul GitHub restano le release pubblicate (la corrente è `v1.0.8`).
+Flussi verificati sul pacchetto 1.0.9 estratto dallo ZIP: analisi combinata
+(45 regioni: 6 respiri, 39 click, ONNX 2057 frame), selezione respiro,
+trascinamento maniglia (confini aggiornati, Undo), Attenua, Anteprima
+(5 interventi, 1 click conservato per rischio vocale), Undo/Redo, F1, F2,
+Informazioni, esportazione WAV con `.plan.json`/`.edit.json`, originale
+invariato. Anche "Rileva clipping"/"Rileva plosive" attivi via comando.
 
-## Come si usa
+## Collaudo REAPER — 21/12/2026
 
-- **Standalone**: esegui l'eseguibile, importa un `.wav`, analizza i respiri,
-  applica la riduzione (attenuazione/eliminazione/dimezzamento) sulle regioni.
-  I marker nativi possono essere spostati; il motore rilegge le posizioni
-  correnti dei marker. Anteprima in tempo reale sulla timeline e "Applica ed
-  esporta" mostrano il file modificato senza esportare a parte.
-- **REAPER**: action `NL_Breath_Click_Studio` apre il pannello. Analisi,
-  selezione regioni, applicazione e apprendimento dagli etichette.
-  Dettagli: [docs/USER_GUIDE.md](docs/USER_GUIDE.md),
-  [docs/REAPER_GUIDE.md](docs/REAPER_GUIDE.md).
+- ZIP REAPER 1.0.9 installato nella portable dedicata con `Install_REAPER.ps1`
+  (anche reinstallazione: idempotente) e con `INSTALLA_IN_REAPER.cmd`; motore
+  `1.0.9 / source_commit 50051c7`.
+- Test senza REAPER: `test_lua.py`, `test_bridge.py`, `test_host_ready.py`
+  PASS; in CTest passano `bc_reaper_lua`, `bc_reaper_bridge`,
+  `bc_reaper_startup_state`, `bc_reaper_portable_worker`.
+- **Harness GUI nativo (`ui_harness.lua -RunGuiInputTests`) NON eseguito**:
+  la portable di test REAPER mostra solo il dialogo di valutazione (58 giorni,
+  pulsante "Buy Me [4]", nessun "Still Evaluating"); `host_ready.py` rifiuta
+  correttamente e non invia input. Serve una licenza o una valutazione attiva
+  nella portable (oppure autorizzazione esplicita per usare l'installazione
+  REAPER dell'utente). Il processo REAPER avviato dal tentativo è stato chiuso.
+
+## Analisi riferimenti iZotope (REA/Ghidra) — 21/12/2026
+
+- REA 7.2.0 con provider **Ghidra 12.2 disponibile**; analizzati i wrapper
+  `.vst3` (es. RX 12 Breath Control: 7099 procedure, risorse `IZCORE/PATH` →
+  `iZRX12Core.dll`, `IZHOOK/SHORTNAME` = `RX12BREATHCTRL`).
+- I core (`iZRX12Core.dll` 956 MB, `iZNectar4Core.dll` 237 MB) restano
+  analizzati con export/import PE, RTTI e stringhe: Ghidra non completa
+  l'import del core Nectar entro 20 minuti (timeout, non OutOfMemory
+  confermato). Nessuna copia di binari/modelli/codice iZotope nel progetto.
+- Confermata l'architettura (Breath Control neurale ONNX in RX, spettrale in
+  Nectar; Declicker/ClickDetector/ClickInterpDFT; Deplosive; Declipper).
+  Il nostro motore copre le stesse famiglie: nessuna modifica DSP adottata.
+  Report: [docs/ANALISI_RIFERIMENTI_IZOTOPE.md](docs/ANALISI_RIFERIMENTI_IZOTOPE.md).
+
+## Riordino workspace — 21/12/2026
+
+Consegna unica in `K:\AI\Auto_Editing\PRODOTTO\`:
+
+```
+PRODOTTO\
+  LEGGIMI.txt
+  01_Standalone\     bc_studio.exe + guide + licenze (pronto all'uso)
+  02_REAPER\         INSTALLA_IN_REAPER.cmd, Install_REAPER.ps1, BreathClickStudio.lua, bin\...
+  NL_Breath_Click_Studio_Windows_Standalone_1.0.9.zip
+  NL_Breath_Click_Studio_REAPER_Windows_Beta_1.0.9.zip
+  SHA256SUMS.txt
+```
+
+Rimosso: `da eliminare\` (archivio note superate), `dareverse\` (copie di
+lavoro dei VST3; originali in `C:\Program Files\Common Files\VST3\iZotope\`),
+`.git`/`.gitignore`/`.mcp.json` vuoti alla radice del workspace, scratch in
+`build/` (vecchie schermate, pacchetti 1.0.8 estratti, note di rilascio
+temporanee), `docs/ACCEPTANCE_V1.md` e `docs/development/RC2_CHANGELOG.md`.
+Non toccati: `materiale_flat`, `training_data`, `python_win`, `models`,
+`third_party`, `tools/cmake`, build attiva e portable REAPER.
 
 ## Test e verifiche
 
-- **43/43 CTest Release PASS** (nessuno saltato; `bc_studio_rc2_gui` flaky
-  preesistente, passa al rerun).
-- Test marker-move standalone: `standalone/tests/test_edit_engine.py` PASS.
-- Test REAPER marker-move su audio reale: `reaper/tests/current_regions.lua`
-  PASS (harness isolato, opt-in, fuori CTest).
-- Test REAPER sul progetto utente `materiale_flat/Test_BreathClick.rpp`:
-  `reaper/tests/user_project.lua` PASS (17 check). Il progetto viene aperto
-  in sola lettura dal percorso originale (mai copiato/modificato/eliminato).
-- Harness GUI REAPER nativo (mouse/tastiera reali): 16/16 PASS.
-- Verifica end-to-end ReaPack: `reapack_install.lua` PASS (sotto).
+- **43/43 CTest Release PASS** (21/12/2026, incluso `bc_studio_rc2_gui`).
+- `verify_distributions.py` passed (report `build/verify_1.0.9.json`):
+  installazione pulita, idempotente, first-use offline, SHA errato rifiutato.
+- Test Lua/bridge/startup REAPER PASS; install ZIP REAPER nella portable OK.
+- Collaudo GUI standalone con screenshot (vedi sopra); harness GUI nativo
+  REAPER da ripetere con licenza attiva.
 - Dettagli: [docs/TESTING.md](docs/TESTING.md).
 
 ## Struttura e dati
 
 - Audio originali in `materiale_flat`: **mai modificati**, solo copie nei test.
 - Dati di addestramento in `AI_BreathClick/training_data/` (ex AI_Fiati):
-  **intoccabili** (dataset, pesi, rete, annotazioni in `_lavoro/modello`;
-  strumenti in `strumenti/`), esclusi da Git.
-- Archivio riordino unificato in `K:\AI\Auto_Editing\da eliminare\` (radice,
-  canonico) con `INVENTARIO.tsv` e `README.md`.
-- `dist/` contiene solo la 1.0.8 (ZIP standalone + REAPER, `runtime-release.json`,
-  `SHA256SUMS.txt`); le ZIP vecchie sono rimosse (gitignored, ripubblicabili).
-- `build/` contiene solo la build attiva (`studio_build`), `bin/Release`
-  (binari correnti sincronizzati), `reaper_sandbox` (portable REAPER dedicato)
-  e `test_work/managed` (slot nominativi).
+  **intoccabili**, esclusi da Git.
+- `dist/` contiene solo la 1.0.9 (ZIP standalone + REAPER, `runtime-release.json`,
+  `SHA256SUMS.txt`).
+- `PRODOTTO/` (radice workspace) è la consegna pronta: eseguibile testato e
+  pacchetto REAPER installabile.
 - Cronologia completa dei stati precedenti: [docs/STORICO_STATO.md](docs/STORICO_STATO.md).
 
 ## Prossima azione
 
-Nessuna pulizia ulteriore richiesta. Restano da completare: ascolto
-professionale umano e verifica su Windows pulito/DPI. I plugin di riferimento
-in `dareverse/` restano non toccati (sola lettura).
+Ripetere il collaudo GUI nativo REAPER (`ui_harness.lua -RunGuiInputTests`) e
+`reapack_install.lua` con una portable con licenza/valutazione attiva; restano
+l'ascolto professionale umano e la verifica su Windows pulito/DPI.

@@ -19,11 +19,13 @@ a confrontare l'architettura dei loro moduli DSP con il nostro motore.
   sono **osservati** (presenza) o **derivati** (architettura), non da
   pseudocodice completo. I nomi di classe e parametro sono evidenza diretta.
 
-## 1. Wrapper VST3 (5 file in `dareverse/`)
+## 1. Wrapper VST3 (5 file; copie di lavoro rimosse dopo l'analisi)
 
 Tutti PE32+ x86_64, ~2 MB, esportano solo `GetPluginFactory` e
 `PluginHookCallback`. La risorsa `IZCORE/PATH` indica il core caricato a
-runtime:
+runtime. Gli originali restano installati in
+`C:\Program Files\Common Files\VST3\iZotope\`; la copia locale `dareverse/`
+è stata rimossa il 21/12/2026 a riordino completato.
 
 | Wrapper | Risorsa IZCORE/PATH |
 | --- | --- |
