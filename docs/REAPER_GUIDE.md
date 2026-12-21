@@ -4,29 +4,17 @@
 
 **[Segnala un problema / Suggerisci una funzione](https://github.com/Nicotina4ever/NL-Breath-Click-AI/issues/new)**
 
-L'integrazione permette di rivedere e trattare i respiri direttamente nel
-progetto REAPER. Ogni intervento si applica alla stessa take, senza creare
-tracce duplicate permanenti. I file audio originali sul disco restano intatti.
-
-**Build locale:** respiri e click sono indipendenti. **Filtro** sceglie
-gli eventi da mostrare e **Tutte** seleziona soltanto quelli visibili, per
-includerli, escluderli o trattarli insieme. Una selezione temporale stretta
-privilegia l'evento con i confini piu' vicini, anche quando un click si
-sovrappone a un respiro. **Crea profilo**, **Profilo** e **Carica profilo**
-permettono di gestire separatamente respiri e click; richiedono correzioni
-esplicite su registrazioni indipendenti. L'esclusione editoriale non addestra.
-Nella build di sviluppo **Precedente / Successivo** e P/N nel pannello seguono
-l'ordine temporale corrente e il filtro, anche dopo una modifica ai bordi.
-**Filtro** comprende anche eventi da decidere, impulsi/schiocchi e riparazioni
-insoddisfacenti. La forma d'onda ingrandisce i click brevi per separare le
-maniglie di inizio e fine; ogni trascinamento resta annullabile.
+L'integrazione permette di rivedere e trattare i respiri, i click e le plosive
+direttamente nel progetto REAPER. Ogni intervento si applica alla stessa take,
+senza creare tracce duplicate permanenti. I file audio originali sul disco
+restano intatti.
 
 Serve **Windows 10/11 x64 e REAPER 7.x x64**. REAPER non è incluso;
 la standalone e Python non sono necessari. Scegli una delle due installazioni seguenti.
 
 ## Installazione con ZIP
 
-1. Scarica [REAPER Windows Beta 1.0.0-rc.2](https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/download/v1.0.0-rc.2/NL_Breath_Click_Studio_REAPER_Windows_Beta_1.0.0-rc.2.zip) ed estrai tutto il contenuto.
+1. Scarica [REAPER Windows Beta 1.0.9](https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/download/v1.0.9/NL_Breath_Click_Studio_REAPER_Windows_Beta_1.0.9.zip) ed estrai tutto il contenuto.
 2. In REAPER apri **Options → Show REAPER resource path**.
 3. Copia la cartella estratta in **Scripts/NL Breath Click Studio** dentro la cartella risorse, conservando le sottocartelle. Se il pannello è già aperto, chiudilo prima.
 4. Apri **Actions → Show action list → New action → Load ReaScript** e carica **BreathClickStudio.lua** dalla cartella appena copiata.
@@ -46,7 +34,7 @@ Se usi già ReaPack:
    https://raw.githubusercontent.com/Nicotina4ever/NL-Breath-Click-AI/main/index.xml
    ```
 
-2. In **Browse packages** cerca **NL Breath Click Studio** e scegli esplicitamente la versione **1.0.0-rc.2**, indicata come pre-release.
+2. In **Browse packages** cerca **NL Breath Click Studio** e installa la versione **1.0.9**.
 3. Esegui l'azione installata. Al primo avvio il pannello scarica il motore ufficiale e ne controlla l'integrità. È necessaria una connessione Internet per questo passaggio.
 4. Attendi il completamento prima di analizzare. Se il download fallisce, usa **Installa motore** per riprovare.
 
@@ -67,6 +55,31 @@ Gli eventi proposti e quelli **APPLICATI** sono distinguibili nel pannello.
 Puoi cambiare i confini anche dopo un intervento: il risultato viene aggiornato.
 Per elaborare insieme le proposte incluse resta disponibile **Applica incluse**.
 Non devi confermare o classificare individualmente tutti i respiri.
+
+Il pannello parte in modalità semplice: **Analizza**, gestione degli eventi,
+**Applica incluse** (con il menu dei trattamenti) e **Ascolta**. **Altri comandi**
+apre il menu a categorie con gli strumenti avanzati.
+
+## Respiri, click, plosive e clipping
+
+- **Rileva respiri** e **Rileva click** sono indipendenti.
+- **Rileva clipping** segnala le regioni al full scale (distorsione da clip).
+- **Rileva plosive** segnala gli attacchi di consonante esplosiva (p/t/k, b/p).
+- **Filtro** sceglie gli eventi da mostrare e **Tutte** seleziona soltanto quelli visibili, per includerli, escluderli o trattarli insieme.
+- Una selezione temporale stretta privilegia l'evento con i confini più vicini, anche quando un click si sovrappone a un respiro.
+- **Precedente / Successivo** (P/N) seguono l'ordine temporale corrente e il filtro, anche dopo una modifica ai bordi.
+
+Per i click, **RIPARATO** indica una ricostruzione eseguita;
+**INTATTO: SICUREZZA** indica che il motore ha conservato l'originale;
+**DA RIVEDERE** indica una proposta ancora da valutare. **DA APPLICARE** non
+è un trattamento già eseguito. Anche i marker brevi riportano l'esito.
+Puoi scegliere **Auto**, **Lineare** o **Burg** sul singolo evento: le
+protezioni della voce restano attive in tutti e tre. **Intatto** è la scelta
+esplicita di non riparare. Ascolta comunque il risultato: una ricostruzione
+eseguita non garantisce da sola che il difetto sia stato risolto bene.
+
+La forma d'onda ingrandisce i click brevi per separare le maniglie di inizio
+e fine; ogni trascinamento resta annullabile.
 
 ## Compattare o mantenere la sincronizzazione
 
@@ -99,30 +112,18 @@ al progetto**: contiene i media generati necessari per riaprire il lavoro.
 Gli originali non vengono riscritti; la cartella dei media elaborati non è
 una copia da eliminare durante il montaggio.
 
-anche le proposte in revisione hanno bordi visibili sulla
-take. Puoi muovere i marker direttamente in REAPER: Elaborato e Solo rimosso
-rileggono i confini attuali. Se manca un bordo, compare **BORDI DA RIVEDERE**;
-correggi quell'evento con Bordi o Usa selezione. Una proposta ambigua non
-ancora applicata non blocca le altre; se era gia' applicata, correggila
-prima di aggiornare quella take. L'esportazione delle etichette rilegge anch'essa i
-confini; segnala ed esclude dal file gli esempi ambigui, conservandoli nel progetto.
+Anche le proposte in revisione hanno bordi visibili sulla take. Se manca un
+bordo, compare **BORDI DA RIVEDERE**; correggi quell'evento con Bordi o Usa
+selezione. Una proposta ambigua non ancora applicata non blocca le altre; se
+era già applicata, correggila prima di aggiornare quella take.
 
 ## Correzioni e profilo personale
 
-**Segnala** raccoglie i comandi per respiro/click non
-rilevato, falso positivo e riparazione insoddisfacente. Per un mancato,
-traccia prima una selezione temporale; per gli altri giudizi seleziona
-l'evento. Il giudizio sulla riparazione resta distinto dalla conferma del
-click: non cambia l'audio e non addestra automaticamente il programma.
-
-Per i click, **RIPARATO** indica una ricostruzione eseguita;
-**INTATTO: SICUREZZA** indica che il motore ha conservato l'originale;
-**DA RIVEDERE** indica una proposta ancora da valutare. **DA APPLICARE** non
-e' un trattamento gia' eseguito. Anche i marker brevi riportano l'esito.
-Puoi scegliere Auto, Lineare o Burg sul singolo evento: le protezioni della
-voce restano attive in tutti e tre. Nessuna e' invece una scelta esplicita
-di non riparare. Ascolta comunque il risultato: una ricostruzione eseguita
-non garantisce da sola che il difetto sia stato risolto bene.
+**Segnala** raccoglie i comandi per respiro/click non rilevato, falso positivo
+e riparazione insoddisfacente. Per un mancato, traccia prima una selezione
+temporale; per gli altri giudizi seleziona l'evento. Il giudizio sulla
+riparazione resta distinto dalla conferma del click: non cambia l'audio e non
+addestra automaticamente il programma.
 
 L'apprendimento è facoltativo e separato dalle scelte di montaggio:
 
@@ -131,15 +132,13 @@ L'apprendimento è facoltativo e separato dalle scelte di montaggio:
 - **Mancato** conferma un evento manuale o crea un respiro dalla selezione temporale.
 - **Escludi** toglie un intervento dall'elaborazione, senza chiamarlo falso positivo.
 
-**Esporta etichette** salva le conferme in una sessione utilizzabile anche
-nella standalone. **Crea profilo** usa le conferme degli item selezionati:
-servono respiri e falsi positivi da registrazioni indipendenti. Copie e take
-con offset della stessa registrazione non contano come audio diversi.
-Se i dati non bastano, il programma spiega cosa manca.
-
-**Carica profilo** apre anche un profilo della standalone; **Profilo**
-lo attiva o disattiva per le analisi successive.
-Il profilo non modifica automaticamente i pesi del modello AI.
+**Crea profilo** (respiri e click, separatamente) usa le conferme degli item
+selezionati: servono esempi di entrambe le classi da registrazioni
+indipendenti. Copie e take con offset della stessa registrazione non contano
+come audio diversi. Se i dati non bastano, il programma spiega cosa manca.
+**Profilo** attiva o disattiva il profilo per le analisi successive;
+**Carica profilo** apre anche un profilo della standalone. Il profilo non
+modifica automaticamente i pesi del modello AI.
 
 ## Aggiornamenti e limiti
 
@@ -153,9 +152,9 @@ registrazione in corso. Per questi casi lavora, se opportuno, su una copia
 consolidata. Prova prima le tue catene FX e conserva una copia del progetto.
 Il collaudo su Windows pulito e l'ascolto professionale restano da completare.
 
-La riparazione avanzata degli schiocchi di saliva è ancora in sviluppo e non
-fa parte di questo pacchetto. Non sono ancora disponibili pacchetti nativi
-macOS o Linux.
+La riparazione degli schiocchi di saliva è inclusa ma richiede ascolto
+attento: le ricostruzioni non sicure vengono rifiutate e l'originale resta
+intatto. Non sono ancora disponibili pacchetti nativi macOS o Linux.
 
 Il comando **Motore** permette anche di scegliere un backend compatibile
 già presente, ma questa condivisione è facoltativa: nessun'altra applicazione
@@ -165,16 +164,16 @@ Breath Click deve essere installata.
 
 1. Choose either the self-contained REAPER ZIP or ReaPack; the standalone is not required.
 2. ZIP: extract all files under **Scripts/NL Breath Click Studio** in REAPER's resource folder. Load **BreathClickStudio.lua** from **Actions → Show action list → New action → Load ReaScript**.
-3. ReaPack: import the index above, select the **1.0.0-rc.2 pre-release**, then run the action. The engine downloads on first use; wait until installation finishes.
+3. ReaPack: import the index above, select version **1.0.9**, then run the action. The engine downloads on first use; wait until installation finishes.
 4. Save a copy of your project, select voice items and click **Analizza** (Analyze).
 5. Select a breath, drag its boundaries or use **Bordi** (Bounds), then apply **Attenua**, **Silenzia**, **Taglia** or **Dimezza** (Attenuate, Silence, Cut, Halve).
 6. **Compatta voce** shortens audio inside the item. **Mantieni sincronizzazione** preserves overall duration. Other items and tracks are not automatically moved.
 7. Compare **Originale/Elaborato** (Original/Processed), use Undo/Redo as needed, and save. Keep **BreathClick Media** with the project.
 
 See the ZIP's English `README.txt` for installation details.
-This is a Windows beta; advanced saliva-click repair is not included.
-Take envelopes, stretch markers, section/reverse sources and active recording
-are unsupported. Test a copy of your project before using it for a delivery.
+This is a Windows beta. Take envelopes, stretch markers, section/reverse
+sources and active recording are unsupported. Test a copy of your project
+before using it for a delivery. Saliva-click repair needs careful listening.
 
 ## Assistenza
 

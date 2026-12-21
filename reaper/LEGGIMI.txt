@@ -6,7 +6,7 @@ https://github.com/Nicotina4ever/NL-Breath-Click-AI/blob/main/docs/REAPER_GUIDE.
 Nel checkout sorgente: docs/REAPER_GUIDE.md.
 Nel pacchetto Windows: segui il README.txt incluso.
 
-Avvio rapido RC2
+Avvio rapido
 1. Installa il pacchetto REAPER Windows Beta oppure usa ReaPack.
    La standalone non è necessaria; REAPER stesso non è incluso.
 2. Carica BreathClickStudio.lua dall'elenco Actions e apri il pannello.
@@ -18,9 +18,12 @@ Avvio rapido RC2
 7. Confronta Originale/Elaborato; Undo/Redo annulla o ripete l'intervento.
    Conserva BreathClick Media insieme al progetto.
 
+Respiri, click, clipping e plosive si rilevano separatamente. Per un click
+puoi scegliere Auto, Lineare, Burg o Intatto: le protezioni della voce
+restano attive e l'originale viene conservato se la ricostruzione è incerta.
+
 Le classificazioni per il profilo personale sono facoltative:
 Conferma respiro, Falso positivo, Mancato. Escludi è solo una scelta editoriale.
-Il trattamento avanzato degli schiocchi di saliva non è incluso nella RC2.
 
 Versione e contatti: Informazioni nel pannello.
 Nicola Lanci Voice Over — info@nicolalanci.com — www.nicolalanci.com

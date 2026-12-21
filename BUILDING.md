@@ -50,11 +50,12 @@ cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-Sul tag RC2 sono obbligatori **33 test**. Il main successivo ne registra
-**37 sul ramo Windows completo**, includendo contratti di piattaforma e worker
-portabile; il conteggio headless dipende dalla piattaforma.
-Il vecchio mock degli envelope P1 e' rimosso insieme all'interfaccia superata;
-l'integrazione diretta ha il proprio collaudo REAPER reale.
+La suite Release corrente registra **43 test** (`ctest --test-dir build -N`
+per il numero esatto). La CI headless registra 24 test su Windows e 23 su
+Linux/macOS (il worker POSIX sostituisce PowerShell); GUI e REAPER nativo non
+fanno parte della matrice headless. Il vecchio mock degli envelope P1 è rimosso
+insieme all'interfaccia superata; l'integrazione diretta ha il proprio
+collaudo REAPER reale.
 La GUI richiede un desktop Windows interattivo accessibile. Un errore del
 harness non dimostra automaticamente un difetto della GUI.
 Per checkout pulito usare una build separata, `BC_STUDIO_TEST_WORK` vuota e

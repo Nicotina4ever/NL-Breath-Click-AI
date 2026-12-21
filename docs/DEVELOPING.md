@@ -10,16 +10,14 @@ Questa pagina raccoglie i riferimenti tecnici, mantenuti separati dalle guide d'
 | --- | --- |
 | [BUILDING.md](../BUILDING.md) | Toolchain, dipendenze, build DSP e AI/Fusion, test e packaging |
 | [Test e collaudo](TESTING.md) | Suite automatica, harness GUI/REAPER e verifiche manuali ancora necessarie |
-| [Criteri 1.0](ACCEPTANCE_V1.md) | Requisiti per la versione definitiva |
 | [Distribuzione](DISTRIBUTION.md) | Provenienza dei binari, manifest, checksum e pubblicazione |
 | [Redistribuzione](REDISTRIBUTION.md) | Modelli, runtime e vincoli delle dipendenze |
 | [Attribuzioni](../THIRD_PARTY_NOTICES.md) | Componenti, autori e licenze |
 
-Il [tag v1.0.8](https://github.com/Nicotina4ever/NL-Breath-Click-AI/tree/v1.0.8)
-identifica il sorgente dei pacchetti 1.0.8. La documentazione su main può ricevere
+Il [tag v1.0.9](https://github.com/Nicotina4ever/NL-Breath-Click-AI/tree/v1.0.9)
+identifica il sorgente dei pacchetti 1.0.9. La documentazione su main può ricevere
 correzioni senza modificare quel tag o i binari pubblicati.
-Le note tecniche di sviluppo sono nel [changelog](development/RC2_CHANGELOG.md);
-le [note per gli utilizzatori](RELEASE_1.0.8.md) descrivono installazione e limiti.
+Le [note di rilascio](RELEASE_1.0.9.md) descrivono novità, prova rapida e limiti.
 
 ## Architettura e integrazione
 

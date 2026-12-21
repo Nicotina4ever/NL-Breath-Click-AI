@@ -6,7 +6,7 @@ I due ZIP Windows sono indipendenti; ciascuno include il proprio backend.
 
 ## Provenienza dei pacchetti
 
-Il tag di release (es. `v1.0.8`) identifica il sorgente esatto dei binari. Configurare
+Il tag di release (es. `v1.0.9`) identifica il sorgente esatto dei binari. Configurare
 `BC_SOURCE_COMMIT` con quel commit e compilare Release; la CLI espone
 `source_commit` in `capabilities`. Il packager rifiuta un commit diverso.
 `BUILD_INFO.json`, `PACKAGE_MANIFEST.json` e gli SHA-256 identificano ogni asset.

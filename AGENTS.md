@@ -1,7 +1,7 @@
 # BreathClick: regole del repository
 
-- Riprendere da STATO_PROGETTO.md. Build in BUILDING.md; criteri in
-  docs/ACCEPTANCE_V1.md; verifiche in docs/TESTING.md.
+- Riprendere da STATO_PROGETTO.md. Build in BUILDING.md; verifiche in
+  docs/TESTING.md.
 - Completare obiettivi organici con autonomia nelle decisioni reversibili.
   Architetture, librerie e algoritmi possono evolvere con beneficio concreto,
   licenze compatibili e regressioni verificate. Evitare riscritture superflue.

@@ -1,4 +1,4 @@
-# NL Breath Click Studio — Windows Standalone 1.0.8
+# NL Breath Click Studio — Windows Standalone 1.0.9
 
 Un editor per rivedere e trattare i respiri nelle registrazioni vocali.
 Funziona senza REAPER e senza Python; l'elaborazione audio è locale.

@@ -1,10 +1,10 @@
-NL Breath Click Studio 1.0.8 — pulsanti sempre attivi e DPI per-monitor
+NL Breath Click Studio 1.0.9 — avvio rapido
 
 1. Estrai tutto lo ZIP in una cartella scrivibile e apri bc_studio.exe.
 2. Dal menu Progetto apri una cartella di WAV, MP3 o FLAC.
 3. Scegli Analizza tutti i file: le proposte sono già incluse.
-   F2 permette di attivare respiri, click oppure entrambi. I click incerti
-   richiedono revisione prima della riparazione.
+   Le caselle Rileva respiri, Rileva click / bocca, Rileva clipping e
+   Rileva plosive scelgono cosa rilevare.
 4. Rivedi i respiri: trascina i bordi per correggerli, Canc per escludere,
    A per includere di nuovo. N/P passa all'evento successivo/precedente.
 5. Seleziona Attenua, Silenzia, Taglia o Dimezza. Attenua e Silenzia

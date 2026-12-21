@@ -1,4 +1,4 @@
-NL Breath Click Studio - REAPER Windows 1.0.8 (stable)
+NL Breath Click Studio - REAPER Windows 1.0.9 (stable)
 Nicola Lanci Voice Over - info@nicolalanci.com - https://www.nicolalanci.com
 
 Windows 10/11 x64, REAPER 7.x x64. REAPER itself is NOT included.
@@ -16,8 +16,10 @@ ZIP INSTALLATION (offline)
    Scripts/NL Breath Click Studio/BreathClickStudio.lua. Run the action.
 
 REAPACK
-The public ReaPack index may still supply an older release. Use this complete
-ZIP in an isolated REAPER profile for the current 1.0.8 features.
+Extensions > ReaPack > Import repositories:
+https://raw.githubusercontent.com/Nicotina4ever/NL-Breath-Click-AI/main/index.xml
+Install NL Breath Click Studio 1.0.9 and run the action. The engine is
+downloaded and verified on first use (Internet required for that step).
 
 FIRST USE
 Save a test project, select voice items and Analyze. Select a breath in the
@@ -28,10 +30,11 @@ A/B uses the same track. Ctrl+Z/Y or panel Undo/Redo restore each operation.
 Keep BreathClick Media with your project. Originals on disk are never rewritten.
 
 BREATHS AND CLICKS
-Rileva respiri and Rileva click are independent. For a selected click use
-Ripara click, then Originale / Elaborato / Solo rimosso to compare.
-Auto preserves the audio if reconstruction is uncertain; forced alternatives
-need careful listening. See PROVA.md (Italian and English quick start).
+Rileva respiri, Rileva click, Rileva clipping and Rileva plosive are
+independent. For a selected click use Auto / Lineare / Burg / Intatto, then
+Originale / Elaborato / Solo rimosso to compare. Auto preserves the audio if
+reconstruction is uncertain; forced alternatives need careful listening.
+See PROVA.md (Italian and English quick start).
 
 OPTIONAL SHARING
 Motore can explicitly select an existing compatible bc_studio_cli.exe, including
@@ -51,4 +54,4 @@ Project MPL-2.0, third parties retain their terms. See LICENSE, LICENSES and
 THIRD_PARTY_NOTICES.md. Exact LAME source accompanies this ZIP in sources/lame.
 BUILD_INFO.json identifies the public source commit; PACKAGE_MANIFEST.json
 identifies every file. SHA-256 is supplied alongside the ZIP in GitHub Releases.
-https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/tag/v1.0.8
+https://github.com/Nicotina4ever/NL-Breath-Click-AI/releases/tag/v1.0.9
