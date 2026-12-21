@@ -186,7 +186,10 @@ click), la verifica su un Windows pulito senza Visual Studio e a DPI
 125/150%, e un eventuale giro con catene FX complesse in REAPER. Candidato
 per la prossima versione (1.0.10): soglia di trascinamento in
 `editor/waveform_view.cpp` per evitare spostamenti di regione su micro-movimenti
-del mouse durante un clic (vedi nota `bc_studio_rc2_gui`). Per riprendere:
+del mouse durante un clic (vedi nota `bc_studio_rc2_gui`). Per il porting
+diretto su Linux e macOS il passaggio e' in
+[docs/HANDOFF_POSIX.md](docs/HANDOFF_POSIX.md), con checklist separate per i
+due agenti. Per riprendere:
 `.\build.ps1 -Test` (usa CMake di Visual Studio 2022), pacchetti con
 `scripts/package_studio.ps1` + `scripts/package_reaper.py`, collaudi con
 `reaper/tests/run_isolated.ps1` (la portable in

@@ -29,10 +29,9 @@
 - Stato sintetico: checkpoint, test, problemi e prossima azione. File nuovi
   nel sottosistema appropriato; niente documenti ripetuti o audio privato.
 
-- Consolidamento 2026-12-16: i dati/strumenti di addestramento (ex AI_Fiati)
-  vivono in AI_BreathClick/training_data (ignorato Git, dati intoccabili);
-  un solo runtime Python esterno. Non duplicare o riaddestrare i dati per il
-  solo riordino. L'archivio riordino unificato e in
-  K:\AI\Auto_Editing\da eliminare (radice, escluso da Git); il vecchio
-  da_eliminare nel repo e i wav spaiati in radice vi sono stati consolidati
-  il 2026-12-16 (vedi INVENTARIO.tsv).
+- Consolidamento: i dati/strumenti di addestramento (ex AI_Fiati) vivono in
+  AI_BreathClick/training_data (ignorato Git, dati intoccabili); un solo
+  runtime Python esterno. Non duplicare o riaddestrare i dati per il solo
+  riordino. L'archivio riordino (da_eliminare/da eliminare) e' stato
+  rimosso il 2026-12-21 dopo verifica; la consegna pronta e' in
+  K:\AI\Auto_Editing\PRODOTTO\, lo stato in STATO_PROGETTO.md.

@@ -43,3 +43,11 @@ Riferimenti di licenza per le scelte successive:
 https://doc.qt.io/qt-6/licensing.html (verificare i singoli moduli, alcuni GPL-only);
 https://openssl-library.org/source/license/ (OpenSSL >=3: Apache-2.0).
 Questi componenti non sono stati aggiunti ai pacchetti Windows attuali.
+
+## Passaggio agli agenti Linux e macOS
+
+[HANDOFF_POSIX.md](HANDOFF_POSIX.md) e' il punto di partenza per un agente
+su macchina reale Linux e uno su macOS: elenca cosa esiste gia' su main
+(motore headless, worker POSIX, CI), cosa manca (installer runtime POSIX,
+pacchetto e indice ReaPack per piattaforma, harness nativo), i prerequisiti
+comuni e le checklist separate con criteri di accettazione.

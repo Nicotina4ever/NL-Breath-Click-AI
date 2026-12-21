@@ -12,6 +12,7 @@ Questa pagina raccoglie i riferimenti tecnici, mantenuti separati dalle guide d'
 | [Test e collaudo](TESTING.md) | Suite automatica, harness GUI/REAPER e verifiche manuali ancora necessarie |
 | [Distribuzione](DISTRIBUTION.md) | Provenienza dei binari, manifest, checksum e pubblicazione |
 | [Redistribuzione](REDISTRIBUTION.md) | Modelli, runtime e vincoli delle dipendenze |
+| [Handoff Linux/macOS](HANDOFF_POSIX.md) | Passaggio agli agenti su macchine reali Linux e macOS: stato, prerequisiti, checklist |
 | [Attribuzioni](../THIRD_PARTY_NOTICES.md) | Componenti, autori e licenze |
 
 Il [tag v1.0.9](https://github.com/Nicotina4ever/NL-Breath-Click-AI/tree/v1.0.9)
