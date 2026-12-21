@@ -45,8 +45,11 @@ lavoro restano quelli della 1.0.8.
 - Collaudo GUI standalone con screenshot (analisi, trattamenti, anteprima,
   Undo/Redo, esportazione, dialoghi).
 - Test Lua e bridge REAPER superati; installazione ZIP REAPER verificata e
-  idempotente. Il collaudo nativo mouse/tastiera dentro REAPER resta da
-  ripetere su una portable con valutazione attiva.
+  idempotente. Installazione ReaPack end-to-end verificata con lo ZIP REAPER
+  1.0.9 (script e motore scaricati via HTTPS al primo uso, senza standalone).
+- Collaudo nativo mouse/tastiera dentro REAPER superato (16/16: trascinamento
+  bordi, Silenzia, Undo/Redo, Spazio, Audizione, Dimezza, Mantieni sync, A/B,
+  rianalisi) e workflow sul progetto utente (17/17).
 
 ## Limiti
 

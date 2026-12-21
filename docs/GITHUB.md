@@ -21,10 +21,10 @@ segreto in file o log, nessuna configurazione globale cambiata.
 
 Verifiche di pubblicazione: build Release, CTest 43/43, dipendenze verificate
 (110 file pinned), `verify_distributions` passed, collaudo GUI standalone con
-screenshot. Test Lua/bridge/startup REAPER e installazione ZIP idempotente
-superati; collaudo GUI nativo REAPER non eseguito in questa sessione (dialogo
-di valutazione della portable di test). Dettagli in
-[STATO_PROGETTO.md](../STATO_PROGETTO.md).
+screenshot. Test Lua/bridge/startup REAPER, installazione ZIP idempotente,
+harness GUI nativo REAPER (16/16), installazione ReaPack end-to-end e workflow
+sul progetto utente (17/17) superati sulla portable di test (21/12/2026).
+Dettagli in [STATO_PROGETTO.md](../STATO_PROGETTO.md).
 
 Le release precedenti (v1.0.0-rc.2 … v1.0.8) restano sul repository come
 cronologia; la corrente è `v1.0.9`.
