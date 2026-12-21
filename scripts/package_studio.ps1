@@ -2,7 +2,7 @@
 # Build a version-checked portable candidate from an explicitly selected build.
 [CmdletBinding()]
 param(
-    [string]$Version = '1.0.8',
+    [string]$Version = '1.0.9',
     [string]$BuildDirectory = '',
     [string]$DependencyRoot = '',
     [string]$ModelDirectory = '',
@@ -89,7 +89,7 @@ if (-not $RuntimeDirectory) {
 $dlls = @(Get-ChildItem -LiteralPath $RuntimeDirectory -Filter '*.dll')
 if ($dlls.Count -eq 0) { throw 'VC++ redistributable not found; provide -RuntimeDirectory' }
 $dlls | Copy-Item -Destination $stage
-Set-Content -LiteralPath (Join-Path $stage 'VERSION.txt') -Value "NL Breath Click Studio $Version - release candidate" -Encoding UTF8
+Set-Content -LiteralPath (Join-Path $stage 'VERSION.txt') -Value "NL Breath Click Studio $Version" -Encoding UTF8
 $revision = if ($SourceCommit) { $SourceCommit } else { (& git -C $root rev-parse HEAD).Trim() }
 $buildInfo = [ordered]@{ version = $Version; source_commit = $revision; configuration = 'Release';
     platform = 'Windows x64'; onnx_runtime = (Get-Item -LiteralPath (Join-Path $build 'onnxruntime.dll')).VersionInfo.FileVersion;

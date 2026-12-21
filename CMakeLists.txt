@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(AI_BreathClick
-    VERSION 1.0.8
+    VERSION 1.0.9
     DESCRIPTION "Riduzione automatica di respiri e click in registrazioni vocali"
     LANGUAGES C CXX)
 

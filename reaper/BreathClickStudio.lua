@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: MPL-2.0
 -- @description NL Breath Click Studio - editing diretto, TimeMap e apprendimento
--- @version 1.0.8
+-- @version 1.0.9
 -- @author Nicola Lanci Voice Over
 -- @link https://www.nicolalanci.com
 -- @about Independent Windows x64 beta. ReaPack installs scripts; verified backend installs on first use.
@@ -18,7 +18,7 @@
 --   [nomain] bc_runtime.ps1
 local here=debug.getinfo(1,'S').source:sub(2):match('^(.*)[/\\]')
 local X=dofile(here..'/bc_studio_bridge.lua')
-local UI={identity={name='NL Breath Click Studio',version='1.0.8',adapter_version='1.0.8',author='Nicola Lanci Voice Over',email='info@nicolalanci.com',website='www.nicolalanci.com'},bridge=X,selected={},scroll=0,anchor=1,buttons={},last_mouse=0,refresh=-1}
+local UI={identity={name='NL Breath Click Studio',version='1.0.9',adapter_version='1.0.9',author='Nicola Lanci Voice Over',email='info@nicolalanci.com',website='www.nicolalanci.com'},bridge=X,selected={},scroll=0,anchor=1,buttons={},last_mouse=0,refresh=-1}
 function UI.event_visible(e)
     local f=UI.filter or 0
     if f==0 then return true end

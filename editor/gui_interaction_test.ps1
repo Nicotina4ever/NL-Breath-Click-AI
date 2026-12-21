@@ -227,7 +227,7 @@ Check 'Informazioni si apre' ($script:aboutHandle -ne [IntPtr]::Zero)
 if ($script:aboutHandle -ne [IntPtr]::Zero) {
     CaptureViewPng $script:aboutHandle (Join-Path $work 'informazioni.png')
     Check 'autore visibile' (PanelHas $script:aboutHandle 'Nicola Lanci Voice Over')
-    Check 'versione corrisponde al binario' ((PanelValue $script:aboutHandle 4103) -like ('Versione ' + (Get-Item $studio).VersionInfo.ProductVersion + ' *'))
+    Check 'versione corrisponde al binario' ((PanelValue $script:aboutHandle 4103) -eq ('Versione ' + (Get-Item $studio).VersionInfo.ProductVersion))
     Check 'pulsante email' ((PanelValue $script:aboutHandle 4101) -eq 'info@nicolalanci.com')
     Check 'pulsante sito' ((PanelValue $script:aboutHandle 4102) -eq 'www.nicolalanci.com')
     [void][Gui]::PostMessageW($script:aboutHandle, 0x0111, [IntPtr]2, [IntPtr]0)

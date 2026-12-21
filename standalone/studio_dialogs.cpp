@@ -17,7 +17,7 @@ namespace {
 
 INT_PTR CALLBACK aboutProc(HWND window, UINT message, WPARAM wParam, LPARAM) {
     if (message == WM_INITDIALOG) {
-        SetDlgItemTextW(window, 4103, L"Versione " BC_STUDIO_VERSION_W L" - release candidate");
+        SetDlgItemTextW(window, 4103, L"Versione " BC_STUDIO_VERSION_W);
         return TRUE;
     }
     if (message == WM_COMMAND) {

@@ -559,7 +559,9 @@ bool showSettingsDialog(HWND parent, DetectorSettings& settings,
     g_settingsDialog = &state;
 
     const int width = 940;
-    const int height = 660;
+    // I pulsanti in basso stanno a y=618..646 nel client: l'altezza deve
+    // comprendere la barra del titolo (~31 px) e lasciare margine.
+    const int height = 700;
     RECT parentRect = {};
     GetWindowRect(parent, &parentRect);
     const int x = parentRect.left + ((parentRect.right - parentRect.left) - width) / 2;
@@ -964,11 +966,13 @@ void EditorWindow::createChildren() {
     for(auto text:{L"Analisi combinata (voce)",L"Modello vocale",L"Analisi acustica"})
         SendMessageW(detectorQuick_,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(text));
     // Rilevamento clipping (RX 12 De-clip): regioni al full scale, opt-in.
+    // Posizionati dopo "Anteprima"/"Applica ed esporta..." (580-806) per non
+    // sovrapporsi ai pulsanti della stessa riga.
     detectClipsQuick_=CreateWindowExW(0,L"BUTTON",L"Rileva clipping",WS_CHILD|WS_VISIBLE|BS_AUTOCHECKBOX,
-        578,42,140,24,window_,reinterpret_cast<HMENU>(EditorCommand::kDetectClipsQuick),instance_,nullptr);
+        812,42,140,24,window_,reinterpret_cast<HMENU>(EditorCommand::kDetectClipsQuick),instance_,nullptr);
     // Rilevamento plosive (attacchi di consonante p/t/k, b/p): opt-in.
     detectPlosivesQuick_=CreateWindowExW(0,L"BUTTON",L"Rileva plosive",WS_CHILD|WS_VISIBLE|BS_AUTOCHECKBOX,
-        728,42,150,24,window_,reinterpret_cast<HMENU>(EditorCommand::kDetectPlosivesQuick),instance_,nullptr);
+        956,42,150,24,window_,reinterpret_cast<HMENU>(EditorCommand::kDetectPlosivesQuick),instance_,nullptr);
     for(auto control:{detectBreathQuick_,detectClicksQuick_,detectorQuick_,detectClipsQuick_,detectPlosivesQuick_})
         SendMessageW(control,WM_SETFONT,reinterpret_cast<WPARAM>(uiFont_),TRUE);
 
